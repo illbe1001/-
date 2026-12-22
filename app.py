@@ -642,16 +642,27 @@ def detect_easy_power_signals(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     if len(piv_l) >= 2:
         i1, i2 = piv_l[-2], piv_l[-1]
+    rsi_div = None
+    cci_div = None
+    if len(piv_l) >= 2:
+        i1, i2 = piv_l[-2], piv_l[-1]
         if 8 <= (i2 - i1) <= 65 and (n - 1 - i2) <= 12:
             mid_hi = np.max(highs[i1:i2 + 1])
             swing_pct = (mid_hi - lows[i1]) / max(1e-9, lows[i1]) * 100.0
             rsi_swing = np.nanmax(rsi[i1:i2 + 1]) - min(rsi[i1], rsi[i2])
+            cci_swing = np.nanmax(cci[i1:i2 + 1]) - min(cci[i1], cci[i2])
             progressed = (cur_p - lows[i2]) / max(1e-9, mid_hi - lows[i2])
-            if swing_pct >= 1.5 and rsi_swing >= 7.0 and cur_p < mid_hi and progressed < 0.65:
-                if lows[i2] > lows[i1] and rsi[i2] <= rsi[i1] - 3.0:
-                    return {"type": "bull", "text": "가격은 버티는데 매수 힘이 모이고 있어요 (상승 기대)"}
-                if lows[i2] < lows[i1] and rsi[i2] >= rsi[i1] + 4.0 and rsi[i1] <= 42:
-                    return {"type": "bull", "text": "바닥에서 반등 힘이 강하게 붙기 시작했어요 (매수 신호)"}
+            if swing_pct >= 1.5 and cur_p < mid_hi and progressed < 0.65:
+                if rsi_swing >= 7.0:
+                    if lows[i2] > lows[i1] and rsi[i2] <= rsi[i1] - 3.0:
+                        rsi_div = ("bull_hidden", "RSI", "가격은 버티는데 매수 힘이 모이고 있어요 (상승 기대)")
+                    elif lows[i2] < lows[i1] and rsi[i2] >= rsi[i1] + 4.0 and rsi[i1] <= 42:
+                        rsi_div = ("bull_reg", "RSI", "바닥에서 반등 힘이 강하게 붙기 시작했어요 (매수 신호)")
+                if cci_swing >= 45.0:
+                    if lows[i2] > lows[i1] and cci[i2] <= cci[i1] - 25.0:
+                        cci_div = ("bull_hidden", "CCI", "가격은 버티는데 추세 힘이 아래서 모이고 있어요 (상승 기대)")
+                    elif lows[i2] < lows[i1] and cci[i2] >= cci[i1] + 30.0 and cci[i1] <= -50:
+                        cci_div = ("bull_reg", "CCI", "바닥에서 추세 반등 힘이 강하게 붙기 시작했어요 (매수 신호)")
 
     if len(piv_h) >= 2:
         i1, i2 = piv_h[-2], piv_h[-1]
@@ -659,17 +670,35 @@ def detect_easy_power_signals(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
             mid_lo = np.min(lows[i1:i2 + 1])
             swing_pct = (highs[i1] - mid_lo) / max(1e-9, highs[i1]) * 100.0
             rsi_swing = max(rsi[i1], rsi[i2]) - np.nanmin(rsi[i1:i2 + 1])
+            cci_swing = max(cci[i1], cci[i2]) - np.nanmin(cci[i1:i2 + 1])
             progressed = (highs[i2] - cur_p) / max(1e-9, highs[i2] - mid_lo)
-            if swing_pct >= 1.5 and rsi_swing >= 7.0 and cur_p > mid_lo and progressed < 0.65:
-                if highs[i2] < highs[i1] and rsi[i2] >= rsi[i1] + 3.0:
-                    return {"type": "bear", "text": "반등해도 힘이 약해서 다시 눌릴 수 있어요 (조심)"}
-                if highs[i2] > highs[i1] and rsi[i2] <= rsi[i1] - 4.0 and rsi[i1] >= 58:
-                    return {"type": "bear", "text": "가격만 오르고 매수 힘이 빠져서 고점 주의 구간이에요"}
+            if swing_pct >= 1.5 and cur_p > mid_lo and progressed < 0.65:
+                if rsi_swing >= 7.0:
+                    if highs[i2] < highs[i1] and rsi[i2] >= rsi[i1] + 3.0:
+                        rsi_div = rsi_div or ("bear_hidden", "RSI", "반등해도 힘이 약해서 다시 눌릴 수 있어요 (조심)")
+                    elif highs[i2] > highs[i1] and rsi[i2] <= rsi[i1] - 4.0 and rsi[i1] >= 58:
+                        rsi_div = rsi_div or ("bear_reg", "RSI", "가격만 오르고 매수 힘이 빠져서 고점 주의 구간이에요")
+                if cci_swing >= 45.0:
+                    if highs[i2] < highs[i1] and cci[i2] >= cci[i1] + 25.0:
+                        cci_div = cci_div or ("bear_hidden", "CCI", "반등해도 추세 힘이 약해서 다시 눌릴 수 있어요 (조심)")
+                    elif highs[i2] > highs[i1] and cci[i2] <= cci[i1] - 30.0 and cci[i1] >= 50:
+                        cci_div = cci_div or ("bear_reg", "CCI", "가격만 오르고 추세 힘이 빠져서 고점 주의 구간이에요")
+
+    if rsi_div and cci_div:
+        if rsi_div[0].startswith("bull") and cci_div[0].startswith("bull"):
+            return {"type": "bull", "text": "RSI·CCI 두 지표 모두 매수 힘이 강하게 모이고 있어요 (강한 상승 신호)", "rsi_div": rsi_div[0], "cci_div": cci_div[0]}
+        if rsi_div[0].startswith("bear") and cci_div[0].startswith("bear"):
+            return {"type": "bear", "text": "RSI·CCI 두 지표 모두 힘이 빠지고 있어서 고점 조심 구간이에요", "rsi_div": rsi_div[0], "cci_div": cci_div[0]}
+    if rsi_div:
+        return {"type": "bull" if rsi_div[0].startswith("bull") else "bear", "text": rsi_div[2], "rsi_div": rsi_div[0], "cci_div": cci_div[0] if cci_div else None}
+    if cci_div:
+        return {"type": "bull" if cci_div[0].startswith("bull") else "bear", "text": cci_div[2], "rsi_div": None, "cci_div": cci_div[0]}
 
     r_now = rsi[-1] if not np.isnan(rsi[-1]) else 50
-    if r_now <= 32:
+    c_now = cci[-1] if not np.isnan(cci[-1]) else 0
+    if r_now <= 32 or c_now <= -110:
         return {"type": "bull", "text": "많이 빠져서 슬슬 바닥을 다지는 구간이에요 (과매도)"}
-    if r_now >= 70:
+    if r_now >= 70 or c_now >= 110:
         return {"type": "bear", "text": "단기간에 많이 올라서 조금 쉴 수 있어요 (과열 주의)"}
     return {"type": "neu", "text": "과열이나 급락 신호 없이 무난하게 흘러가고 있어요"}
 
@@ -1562,24 +1591,41 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any
             score += 18
             tags.append("바닥 3중 웅크림")
 
-    # 4. RSI (all 5 states)
+    # 4. RSI & CCI (일반·히든 상승/하락 4종 모두)
     sig = detect_easy_power_signals(cs)
     rsis = calc_rsi(closes, 14)
     recent_lo = float(np.min(lows[-20:]))
     not_launched = (closes[-1] - recent_lo) / max(1e-9, recent_lo) <= 0.09
-    if sig["type"] == "bull":
-        if "버티는데" in sig["text"]:
-            score += 28 if not_launched else 22
-            tags.append("RSI 히든상승 누적" if not_launched else "RSI 히든상승")
-        else:
-            score += 25
-            tags.append("RSI 일반상승 바닥반전")
-    elif sig["type"] == "bear":
+    r_d = sig.get("rsi_div")
+    c_d = sig.get("cci_div")
+    if r_d == "bull_hidden":
+        score += 28 if not_launched else 22
+        tags.append("RSI 히든상승 누적" if not_launched else "RSI 히든상승")
+    elif r_d == "bull_reg":
+        score += 25
+        tags.append("RSI 일반상승 바닥반전")
+    elif r_d in ("bear_hidden", "bear_reg"):
         score -= 25
         tags.append("RSI 하락다이버 주의")
-    elif not np.isnan(rsis[-1]) and not np.isnan(rsis[-2]) and rsis[-1] < 48 and rsis[-1] > rsis[-2] and not_launched:
-        score += 15
-        tags.append("RSI 상승누적·출발전")
+    if c_d == "bull_hidden":
+        score += 22 if not_launched else 18
+        tags.append("CCI 히든상승")
+    elif c_d == "bull_reg":
+        score += 20
+        tags.append("CCI 일반상승")
+    elif c_d in ("bear_hidden", "bear_reg"):
+        score -= 20
+        tags.append("CCI 하락다이버 주의")
+    if not r_d and not c_d:
+        if sig["type"] == "bull":
+            score += 18
+            tags.append("RSI·CCI 과매도 바닥")
+        elif sig["type"] == "bear":
+            score -= 18
+            tags.append("과열 주의")
+        elif not np.isnan(rsis[-1]) and not np.isnan(rsis[-2]) and rsis[-1] < 48 and rsis[-1] > rsis[-2] and not_launched:
+            score += 15
+            tags.append("RSI 상승누적·출발전")
 
     # 5. Ichimoku Cloud trend filter (internal score/trend only, no jargon in UI)
     ichi = calc_ichimoku_cloud(cs)

@@ -963,10 +963,18 @@ function renderResult(d){
       const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
       const sent1m = sessionStorage.getItem(nkey) || '';
       if(currentMode === 'scalp' || currentMode === 'day'){
+        const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
+        const cur = Number(d.price_display || 0);
+        const eMax = Number(dz.entry_max || dz.entry || 0);
+        if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
+          const arrived = cur <= eMax;
+          new Notification(`⚡ ${currentMode==='scalp'?'초단타':'단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, { body: `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.` });
+          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
+        }
         const ss = es.summary_short;
         if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
           new Notification(`⚡ 1분봉 진입 신호 · ${d.name}`, { body: ss.text });
-          sessionStorage.setItem(nkey, sent1m + ',' + currentQuery);
+          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
         }
       } else if(currentMode === 'swing_long'){
         const sw = (d.modes?.swing_long?.zones) || {};
@@ -2159,20 +2167,28 @@ async function renderAlertsView(){
     const curP = Number(d.price_display);
     const cur = d.currency || 'KRW';
     const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
+    const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
     const tp1 = sw.tp1 || sw.sc1;
+    const stopP = sw.stop;
     const buys = [
       { label: '1차 매수존', val: sw.buy1 },
       { label: '2차 매수존', val: sw.buy2 },
       { label: '3차 매수존', val: sw.buy3 },
     ].filter(x => x.val && x.val > 0);
-    const nearBuy = buys.find(b => Math.abs(b.val - curP) / curP <= 0.03);
+    const nearBuy = buys.find(b => Math.abs(b.val - curP) / curP <= 0.025);
     const hasHold = Boolean(localStorage.getItem('hold_avg_' + fItem.query));
+    const dEntry = Number(dy.entry_max || dy.entry || 0);
     if(nearBuy){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `💧 ${nearBuy.label}(${fmtHoldRange(nearBuy.val, cur)}) 근처·도달! 분할 매수 체크하세요.` });
+      const arr = Math.abs(nearBuy.val - curP) / curP <= 0.006;
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `💧 스윙 ${nearBuy.label}(${fmtHoldRange(nearBuy.val, cur)}) ${arr?'도착':'근접'}! 매수 준비하세요.` });
+    } else if(dEntry > 0 && curP <= dEntry * 1.008){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `⚡ 단타 진입가(${fmtHoldPrice(dEntry, cur)}) ${curP<=dEntry?'도착':'근접'}! 매수 준비하세요.` });
+    } else if(stopP && curP <= stopP * 1.025){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🚨 스윙 손절가(${fmtHoldPrice(stopP, cur)}) ${curP<=stopP?'이탈':'근접'}! 손절 체크하세요.` });
     } else if(!hasHold && tp1 && curP >= tp1){
       favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `⏭️ 타점 지나감 · 목표가(${fmtHoldPrice(tp1, cur)}) 먼저 도달 (새 자리 확인)` });
-    } else if(tp1 && curP >= tp1 * 0.97){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🟡 1차 목표가(${fmtHoldRange(tp1, cur)}) 근처·도달!` });
+    } else if(tp1 && curP >= tp1 * 0.975){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🎯 스윙 1차 익절가(${fmtHoldRange(tp1, cur)}) ${curP>=tp1?'도달':'근접'}! 익절 준비하세요.` });
     }
   });
   if(!favAlerts.length){
@@ -2271,9 +2287,48 @@ function toggleTheme(){
       else syncPaperPracticePrices();
       checkStrongPickSignals();
       checkHoldingAlertsBg();
+      checkFavAlertsBg();
     }
   }, 60000);
 })();
+
+async function checkFavAlertsBg(){
+  const pref = loadAlertPref();
+  if(!pref.fav || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const favs = loadFavs();
+  if(!favs.length) return;
+  const nkey = 'notified_fav_' + new Date().toISOString().slice(0,13);
+  for(const fItem of favs.slice(0, 8)){
+    try{
+      const j = await fetch('api/analyze?q=' + encodeURIComponent(fItem.query)).then(x=>x.json());
+      if(!j.ok || !j.data) continue;
+      const d = j.data;
+      const curP = Number(d.price_display || 0);
+      const cur = d.currency || 'KRW';
+      const sw = (d.modes?.swing_long?.zones) || {};
+      const dy = (d.modes?.day?.zones) || {};
+      const tp1 = sw.tp1 || sw.sc1;
+      const stopP = sw.stop;
+      const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
+      const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
+      const dEntry = Number(dy.entry_max || dy.entry || 0);
+      const sent = sessionStorage.getItem(nkey) || '';
+      if(nearBuy && !sent.includes('fbuy_' + fItem.query)){
+        new Notification(`💧 스윙 매수존 ${Math.abs(nearBuy-curP)/curP<=0.006?'도착':'근접'}! · ${d.name}`, { body: `매수존(${fmtHoldPrice(nearBuy, cur)})에 왔어요! 매수 준비하세요.` });
+        sessionStorage.setItem(nkey, sent + ',fbuy_' + fItem.query);
+      } else if(dEntry > 0 && curP <= dEntry * 1.008 && !sent.includes('fdy_' + fItem.query)){
+        new Notification(`⚡ 단타 진입가 ${curP<=dEntry?'도착':'근접'}! · ${d.name}`, { body: `단타 진입가(${fmtHoldPrice(dEntry, cur)}) 근처예요! 매수 준비하세요.` });
+        sessionStorage.setItem(nkey, sent + ',fdy_' + fItem.query);
+      } else if(stopP && curP <= stopP * 1.025 && !sent.includes('fsl_' + fItem.query)){
+        new Notification(`🚨 스윙 손절가 ${curP<=stopP?'이탈':'근접'}! · ${d.name}`, { body: `손절가(${fmtHoldPrice(stopP, cur)}) 근처·이탈! 손절 체크하세요.` });
+        sessionStorage.setItem(nkey, sent + ',fsl_' + fItem.query);
+      } else if(tp1 && curP >= tp1 * 0.975 && !sent.includes('ftp_' + fItem.query)){
+        new Notification(`🎯 스윙 익절가 ${curP>=tp1?'도달':'근접'}! · ${d.name}`, { body: `1차 익절가(${fmtHoldPrice(tp1, cur)}) 근처·도달! 익절 준비하세요.` });
+        sessionStorage.setItem(nkey, sent + ',ftp_' + fItem.query);
+      }
+    }catch(_){}
+  }
+}
 
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();

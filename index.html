@@ -1924,9 +1924,12 @@ function renderPicks(){
           const up = it.chg_pct >= 0;
           const rk = idx===0 ? '🥇 1위' : (idx===1 ? '🥈 2위' : (idx===2 ? '🥉 3위' : `${idx+1}위`));
           const probBadge = it.prob ? `<span class="badge ${it.prob>=70?'b-bull':'b-warn'}" style="margin-left:6px">상승확률 ${it.prob}%</span>` : '';
+          const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
+          const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
           return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
               <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${probBadge}</div>
+              ${statusLine}
               <div style="font-size:13px;color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
             </div>
             <div style="text-align:right;flex-shrink:0">

@@ -1677,7 +1677,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             cur = float(t.get("trade_price", 0))
             if vol_krw > 0 and cur > 0:
                 filtered.append((vol_krw, t))
-        lim = 25 if deep else 10
+        lim = 25 if deep else 6
         top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:lim]]
 
         def _scan_coin(t):
@@ -1701,10 +1701,10 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             except Exception:
                 return None
 
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=12 if deep else 10)
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=5)
         try:
             futs = [ex.submit(_scan_coin, t) for t in top_coins]
-            concurrent.futures.wait(futs, timeout=11.0 if deep else 4.0)
+            concurrent.futures.wait(futs, timeout=25.0 if deep else 8.0)
             c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
@@ -1780,10 +1780,12 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         except Exception:
             return None
 
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=12 if deep else 10)
+    if not deep:
+        cands = cands[:6]
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=5)
     try:
         futs = [ex.submit(_st, it) for it in cands]
-        concurrent.futures.wait(futs, timeout=11.0 if deep else 4.5)
+        concurrent.futures.wait(futs, timeout=25.0 if deep else 8.0)
         rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
     finally:
         ex.shutdown(wait=False, cancel_futures=True)

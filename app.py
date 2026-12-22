@@ -1046,6 +1046,7 @@ def build_tight_short_plan(
     is_scalp: bool,
     usdt_tone: str = "neu",
     is_coin: bool = False,
+    max_entry_u: float = 0.0,
 ) -> Dict[str, Any]:
     # 1) Moving average trend vs counter-trend filter
     ref_cs = entry_cs if (is_scalp and len(entry_cs) >= 60) else (trend_cs if len(trend_cs) >= 60 else c1h)
@@ -1088,6 +1089,11 @@ def build_tight_short_plan(
     if entry_u >= cur_price:
         entry_u = fib500 if fib500 < cur_price else (fib618 if fib618 < cur_price else cur_price * 0.995)
         fib_lbl = "피보 0.5 지지" if entry_u == fib500 else "피보 0.618 지지"
+
+    # Cap day entry so its upper bound never exceeds scalp's upper bound
+    entry_buf = 0.0035 if is_scalp else 0.006
+    if not is_scalp and max_entry_u > 0 and entry_u * (1.0 + entry_buf) > max_entry_u:
+        entry_u = max_entry_u / (1.0 + entry_buf)
 
     # Enforce realistic stop distance for spot (coin vs stock, scalp vs day)
     if is_coin:
@@ -1396,9 +1402,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         c4h = resample_candles(c1h, 4)
         macro_mood = fetch_macro_mood()
         usdt_tone = (macro_mood.get("usdt_d") or {}).get("tone", "neu")
+        scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True)
+        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, max_entry_u=scalp_plan["zones"]["entry_max"] / mult)
         modes = {
-            "scalp": build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True),
-            "day": build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True),
+            "scalp": scalp_plan,
+            "day": day_plan,
             "swing_long": build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True),
         }
 
@@ -1524,9 +1532,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     )
 
     c4h = resample_candles(c1h, 4)
+    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False)
+    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, max_entry_u=scalp_plan["zones"]["entry_max"])
     modes = {
-        "scalp": build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False),
-        "day": build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False),
+        "scalp": scalp_plan,
+        "day": day_plan,
         "swing_long": build_fib_swing_long(c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False),
     }
 

@@ -18,16 +18,14 @@
   --amber:#D97706;--amber-bg:rgba(217,119,6,.12);
   --green:#059669;--green-bg:rgba(5,150,105,.11);
 }
-@media(prefers-color-scheme:dark){
-  :root{
-    --ground:#101114;--card:#1B1D22;--fill:rgba(255,255,255,.08);
-    --text:#F4F5F7;--quiet:#B6BAC4;--faint:#7E8490;
-    --key:#F4F5F7;--on-key:#111214;
-    --red:#FB7185;--red-bg:rgba(251,113,133,.16);
-    --blue:#60A5FA;--blue-bg:rgba(96,165,250,.16);
-    --amber:#FBBF24;--amber-bg:rgba(251,191,36,.16);
-    --green:#34D399;--green-bg:rgba(52,211,153,.16);
-  }
+html[data-theme="dark"]{
+  --ground:#101114;--card:#1B1D22;--fill:rgba(255,255,255,.08);
+  --text:#F4F5F7;--quiet:#B6BAC4;--faint:#7E8490;
+  --key:#F4F5F7;--on-key:#111214;
+  --red:#FB7185;--red-bg:rgba(251,113,133,.16);
+  --blue:#60A5FA;--blue-bg:rgba(96,165,250,.16);
+  --amber:#FBBF24;--amber-bg:rgba(251,191,36,.16);
+  --green:#34D399;--green-bg:rgba(52,211,153,.16);
 }
 *{box-sizing:border-box}
 body{
@@ -170,6 +168,10 @@ body{
 </head>
 <body>
 <div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 2px">
+    <span style="font-size:17px;font-weight:900;letter-spacing:-.3px">📈 효도타점</span>
+    <button id="theme-btn" class="chip" onclick="toggleTheme()" style="margin:0;padding:6px 12px;font-size:12.5px">🌙 어둡게</button>
+  </div>
   <div class="cat-bar">
     <div class="cat-row-4">
       <button class="cat-btn" id="c-favs" onclick="switchCat('favs')">⭐ 즐겨찾기</button>
@@ -416,8 +418,9 @@ function switchCat(cat){
     renderChips();
     const list = cat === 'favs' ? loadFavs() : ((categoriesData && categoriesData[cat]) || []);
     if(cat === 'favs' && list.length === 0){
-      document.getElementById('result').classList.add('hidden');
-      document.getElementById('status').classList.add('hidden');
+      document.getElementById('body').classList.add('hidden');
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('err-box').classList.add('hidden');
     } else if(list.length){
       runAnalyze(list[0].query);
     }
@@ -1316,7 +1319,20 @@ async function renderAlertsView(){
   }
 }
 
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  const btn = document.getElementById('theme-btn');
+  if(btn) btn.textContent = t === 'dark' ? '☀️ 밝게' : '🌙 어둡게';
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  try{ localStorage.setItem('hyodo_theme', next); }catch(_){}
+  applyTheme(next);
+}
+
 (function init(){
+  try{ applyTheme(localStorage.getItem('hyodo_theme') || 'light'); }catch(_){ applyTheme('light'); }
   const initData = window.initialData || {};
   renderTopAlertBanner(initData.upcoming_alert);
   if(!initData.upcoming_alert){

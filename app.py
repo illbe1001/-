@@ -1748,12 +1748,15 @@ def api_picks():
             except Exception:
                 return None
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        try:
             c_fut = [ex.submit(_scan_coin, t) for t in top_coins]
             s_fut = [ex.submit(_st, it) for it in st_cands]
-            concurrent.futures.wait(c_fut + s_fut, timeout=5.5)
+            concurrent.futures.wait(c_fut + s_fut, timeout=5.0)
             c_res = [f.result() for f in c_fut if f.done() and not f.exception() and f.result() is not None]
             s_rows = [f.result() for f in s_fut if f.done() and not f.exception() and f.result() is not None]
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
 
         coin_scalp = sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
         coin_swing = sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]

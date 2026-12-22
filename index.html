@@ -1276,6 +1276,15 @@ function buyPaperPracticeNow(alloc){
   savePaperState(st);
   if(msgEl){ msgEl.style.color = 'var(--green)'; msgEl.textContent = `🎮 ${lastData.name} ${fmtHoldPrice(cur, lastData.currency)} 즉시 모의매수 완료!`; }
 }
+function _paperDateKey(ts){
+  const d = ts ? new Date(ts) : new Date();
+  const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  return `${kst.getFullYear()}-${String(kst.getMonth()+1).padStart(2,'0')}-${String(kst.getDate()).padStart(2,'0')}`;
+}
+let paperPeriod = 'day';
+let paperDayVal = _paperDateKey();
+function setPaperPeriod(p){ paperPeriod = p; renderPaperPractice(false); }
+function setPaperDay(v){ if(v){ paperDayVal = v; renderPaperPractice(false); } }
 function cancelPaperPending(id){
   const st = loadPaperState();
   st.pending = st.pending.filter(x => x.id !== id);
@@ -1295,7 +1304,8 @@ function sellPaperManual(id){
   st.closed.unshift({
     name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason: '수동 매도',
     entry: pos.entry, exit: exitP, currency: pos.currency,
-    retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime()
+    retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime(),
+    closedDate: _paperDateKey(), closedTs: Date.now()
   });
   savePaperState(st);
   renderPaperPractice(false);
@@ -1353,7 +1363,8 @@ async function syncPaperPracticePrices(qMap){
       st.closed.unshift({
         name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason,
         entry: pos.entry, exit: cur, currency: pos.currency,
-        retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime()
+        retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime(),
+        closedDate: _paperDateKey(), closedTs: Date.now()
       });
       changed = true;
       if('Notification' in window && Notification.permission === 'granted'){
@@ -1426,12 +1437,42 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
   }
 
   if(st.closed.length){
-    html += `<div style="font-size:13px;font-weight:800;margin:12px 0 6px">🧾 최근 청산 내역 (${st.closed.length}건)</div><div class="row-list">` +
-      st.closed.slice(0, 8).map(c => `
-        <div class="row-item">
-          <span class="row-l">${c.name} <small style="color:var(--quiet)">(${c.reason} · ${c.closedAt})</small></span>
-          <span class="row-r" style="color:${c.pnl>=0?'var(--red)':'var(--blue)'}">${c.retPct>=0?'+':''}${c.retPct}% (${c.pnl>=0?'+':''}${c.pnl.toLocaleString()}원)</span>
-        </div>`).join('') + `</div>`;
+    const todayKey = _paperDateKey();
+    const weekAgo = Date.now() - 7 * 86400000;
+    const monthPrefix = todayKey.slice(0, 7);
+    const filtered = st.closed.filter(c => {
+      const dk = c.closedDate || todayKey;
+      if(paperPeriod === 'day') return dk === (paperDayVal || todayKey);
+      if(paperPeriod === 'week') return (c.closedTs || Date.now()) >= weekAgo;
+      if(paperPeriod === 'month') return dk.startsWith(monthPrefix);
+      return true;
+    });
+    const pWins = filtered.filter(c => c.pnl > 0).length;
+    const pLosses = filtered.filter(c => c.pnl <= 0).length;
+    const pPnl = filtered.reduce((s, c) => s + Number(c.pnl || 0), 0);
+    const pRate = filtered.length ? ((pWins / filtered.length) * 100).toFixed(1) + '%' : '-';
+    const pTabs = [
+      {id:'day', lbl:'일별'}, {id:'week', lbl:'주별'}, {id:'month', lbl:'월별'}, {id:'all', lbl:'전체'}
+    ];
+    html += `
+      <div style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div style="font-size:13px;font-weight:800">🧾 기간별 청산 내역</div>
+          ${paperPeriod === 'day' ? `<input type="date" value="${paperDayVal}" onchange="setPaperDay(this.value)" style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text)" />` : ''}
+        </div>
+        <div class="mode-tabs" style="margin-bottom:8px">
+          ${pTabs.map(t => `<button class="mode-btn ${paperPeriod===t.id?'active':''}" style="padding:7px 4px;font-size:12.5px" onclick="setPaperPeriod('${t.id}')">${t.lbl}</button>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:12.5px;font-weight:700;margin-bottom:8px">
+          <span>승률 ${pRate} (${pWins}승 ${pLosses}패 · ${filtered.length}건)</span>
+          <span style="color:${pPnl>=0?'var(--red)':'var(--blue)'}">실현 ${pPnl>=0?'+':''}${pPnl.toLocaleString()}원</span>
+        </div>
+        ${filtered.length ? `<div class="row-list">` + filtered.slice(0, 30).map(c => `
+          <div class="row-item">
+            <span class="row-l">${c.name} <small style="color:var(--quiet)">(${c.reason} · ${c.closedAt})</small></span>
+            <span class="row-r" style="color:${c.pnl>=0?'var(--red)':'var(--blue)'}">${c.retPct>=0?'+':''}${c.retPct}% (${c.pnl>=0?'+':''}${c.pnl.toLocaleString()}원)</span>
+          </div>`).join('') + `</div>` : `<div style="font-size:12.5px;color:var(--quiet);padding:6px 0">선택한 기간에는 청산 내역이 없어요.</div>`}
+      </div>`;
   }
 
   if(!st.pending.length && !st.open.length && !st.closed.length){

@@ -2050,10 +2050,23 @@ function renderTopAlertBanner(ev){
   const el = document.getElementById('top-alert-banner');
   if(!el) return;
   const kst = new Date(Date.now() + 9 * 3600000);
-  const hhmm = kst.getUTCHours() * 100 + kst.getUTCMinutes();
+  const hh = kst.getUTCHours();
+  const mm = kst.getUTCMinutes();
+  const hhmm = hh * 100 + mm;
   if(hhmm >= 830 && hhmm < 930){
     el.classList.remove('hidden');
     el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:30 한정)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:40~08:55</b>: 전날 미장·코인·관심종목 자리 미리 체크<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)<br>· <b>09:05~09:20</b>: 1·5분봉 첫 눌림 + 거래량 붙을 때만 진입</span></div>`;
+    return;
+  }
+  if([0, 4, 12, 16, 20].includes(hh) && mm >= 50){
+    const isDayClose = (hh === 8);
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(239,68,68,.4)" onclick="switchCat('alerts')">⏳ <strong>큰 봉(${isDayClose?'일봉':'4시간봉'}) 마감 ${60-mm}분 전</strong><br><span style="font-weight:500;opacity:.92">마감 직전엔 방향 흔들기(휩쏘)가 잦아요. 정각 마감 확정 보고 들어가세요!</span></div>`;
+    return;
+  }
+  if(hhmm >= 1130 && hhmm < 1330){
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(148,163,184,.4)" onclick="switchCat('alerts')">🍱 <strong>점심시간 흐름 조용 (11:30~13:30)</strong><br><span style="font-weight:500;opacity:.92">수급이 빠져 횡보·가짜 신호가 많아요. 무리한 추격보다 눌림·오후 수급을 기다리세요.</span></div>`;
     return;
   }
   const pref = loadAlertPref();

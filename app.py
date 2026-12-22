@@ -1588,8 +1588,8 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     }
 
 
-_SEARCH_CACHE: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
-_SYMBOLS_CACHE: Tuple[float, List[Dict[str, str]]] = (0.0, [])
+_SEARCH_CACHE: Dict[str, tuple] = {}
+_SYMBOLS_CACHE: tuple = (0.0, [])
 
 
 @app.get("/api/symbols")

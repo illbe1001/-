@@ -1748,11 +1748,11 @@ def api_picks():
             except Exception:
                 return None
 
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=24)
         try:
             c_fut = [ex.submit(_scan_coin, t) for t in top_coins]
             s_fut = [ex.submit(_st, it) for it in st_cands]
-            concurrent.futures.wait(c_fut + s_fut, timeout=5.0)
+            concurrent.futures.wait(c_fut + s_fut, timeout=8.0)
             c_res = [f.result() for f in c_fut if f.done() and not f.exception() and f.result() is not None]
             s_rows = [f.result() for f in s_fut if f.done() and not f.exception() and f.result() is not None]
         finally:
@@ -1770,8 +1770,9 @@ def api_picks():
             "scalp": {"coins": coin_scalp, "kr_stocks": kr_scalp, "us_stocks": us_scalp},
             "swing": {"coins": coin_swing, "kr_stocks": kr_swing, "us_stocks": us_swing},
         }
-        _PICKS_CACHE["ts"] = now
-        _PICKS_CACHE["data"] = payload
+        if coin_swing and kr_swing and us_swing:
+            _PICKS_CACHE["ts"] = now
+            _PICKS_CACHE["data"] = payload
         return jsonify(payload)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400

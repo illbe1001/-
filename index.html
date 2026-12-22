@@ -1251,6 +1251,19 @@ function reservePaperPractice(alloc){
   savePaperState(st);
   if(msgEl){ msgEl.style.color = 'var(--green)'; msgEl.textContent = `🎯 ${lastData.name} 자동매수 예약 완료! (${fmtHoldPrice(t.entry, lastData.currency)} 이하 닿으면 체결)`; }
 }
+function _paperHour(){
+  const kst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+  return kst.getHours();
+}
+function _paperSnap(d){
+  if(!d) return { signalTone: 'warn', trendTone: 'warn', isSmallCap: false, entryHour: _paperHour() };
+  return {
+    signalTone: ((d.easy_signals || {}).summary_short || {}).type || 'warn',
+    trendTone: (d.verdict || {}).tone || 'warn',
+    isSmallCap: Boolean(d.small_cap_warn) || !d.mcap_info,
+    entryHour: _paperHour(),
+  };
+}
 function buyPaperPracticeNow(alloc){
   if(!lastData || !currentQuery) return;
   const st = loadPaperState();
@@ -1268,10 +1281,12 @@ function buyPaperPracticeNow(alloc){
   if(cur <= 0) return;
   st.cash -= alloc;
   st.pending = st.pending.filter(x => x.query !== currentQuery);
+  const sn = _paperSnap(lastData);
   st.open.push({
     id: Date.now(), query: currentQuery, name: lastData.name, kind: lastData.kind,
     currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: t.label,
-    alloc, entry: cur, stop: t.stop, tp: t.tp, lastPrice: cur, entryTime: _paperTime()
+    alloc, entry: cur, stop: t.stop, tp: t.tp, lastPrice: cur, entryTime: _paperTime(),
+    signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
   });
   savePaperState(st);
   if(msgEl){ msgEl.style.color = 'var(--green)'; msgEl.textContent = `🎮 ${lastData.name} ${fmtHoldPrice(cur, lastData.currency)} 즉시 모의매수 완료!`; }
@@ -1301,11 +1316,14 @@ function sellPaperManual(id){
   const pnl = Math.round(pos.alloc * netRet);
   st.cash += (pos.alloc + pnl);
   st.open.splice(idx, 1);
+  const fee = Math.round(pos.alloc * 0.001);
   st.closed.unshift({
     name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason: '수동 매도',
     entry: pos.entry, exit: exitP, currency: pos.currency,
-    retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime(),
-    closedDate: _paperDateKey(), closedTs: Date.now()
+    retPct: Number((netRet * 100).toFixed(2)), pnl, fee,
+    signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
+    isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
+    closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
   });
   savePaperState(st);
   renderPaperPractice(false);
@@ -1333,11 +1351,13 @@ async function syncPaperPracticePrices(qMap){
     if(d && Number(d.price_display) > 0 && Number(d.price_display) <= pd.targetEntry && st.cash >= pd.alloc){
       const cur = Number(d.price_display);
       st.cash -= pd.alloc;
+      const sn = _paperSnap(d);
       st.open.push({
         id: Date.now() + Math.floor(Math.random()*100),
         query: pd.query, name: pd.name, kind: pd.kind, currency: pd.currency,
         mode: pd.mode, modeLabel: pd.modeLabel, alloc: pd.alloc,
-        entry: cur, stop: pd.stop, tp: pd.tp, lastPrice: cur, entryTime: _paperTime()
+        entry: cur, stop: pd.stop, tp: pd.tp, lastPrice: cur, entryTime: _paperTime(),
+        signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
       });
       changed = true;
       if('Notification' in window && Notification.permission === 'granted'){
@@ -1360,11 +1380,14 @@ async function syncPaperPracticePrices(qMap){
       const netRet = ((cur - pos.entry) / pos.entry) - 0.001;
       const pnl = Math.round(pos.alloc * netRet);
       st.cash += (pos.alloc + pnl);
+      const fee = Math.round(pos.alloc * 0.001);
       st.closed.unshift({
         name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason,
         entry: pos.entry, exit: cur, currency: pos.currency,
-        retPct: Number((netRet * 100).toFixed(2)), pnl, closedAt: _paperTime(),
-        closedDate: _paperDateKey(), closedTs: Date.now()
+        retPct: Number((netRet * 100).toFixed(2)), pnl, fee,
+        signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
+        isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
+        closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
       });
       changed = true;
       if('Notification' in window && Notification.permission === 'granted'){
@@ -1471,7 +1494,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
           <div class="row-item">
             <span class="row-l">${c.name} <small style="color:var(--quiet)">(${c.reason} · ${c.closedAt})</small></span>
             <span class="row-r" style="color:${c.pnl>=0?'var(--red)':'var(--blue)'}">${c.retPct>=0?'+':''}${c.retPct}% (${c.pnl>=0?'+':''}${c.pnl.toLocaleString()}원)</span>
-          </div>`).join('') + `</div>` : `<div style="font-size:12.5px;color:var(--quiet);padding:6px 0">선택한 기간에는 청산 내역이 없어요.</div>`}
+          </div>`).join('') + `</div>` + renderPaperReview(filtered) : `<div style="font-size:12.5px;color:var(--quiet);padding:6px 0">선택한 기간에는 청산 내역이 없어요.</div>`}
       </div>`;
   }
 
@@ -1479,6 +1502,80 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
     html += `<div style="font-size:13px;color:var(--quiet);padding:8px 0">아직 연습 매수한 종목이 없어요. 아무 종목 화면에서 <strong>🎯 타점 오면 자동 모의매수</strong> 또는 <strong>🎮 지금 바로 모의매수</strong>를 눌러 보세요!</div>`;
   }
   box.innerHTML = html;
+}
+
+function _statLine(arr, label){
+  if(!arr.length) return `${label}: 없음`;
+  const w = arr.filter(x => x.pnl > 0).length;
+  const pnl = arr.reduce((s, x) => s + Number(x.pnl || 0), 0);
+  const rate = ((w / arr.length) * 100).toFixed(0);
+  return `${label} ${arr.length}전 ${w}승 (${rate}% · ${pnl>=0?'+':''}${pnl.toLocaleString()}원)`;
+}
+
+function renderPaperReview(list){
+  if(!list || !list.length) return '';
+  const sigBull = list.filter(x => x.signalTone === 'bull');
+  const sigWait = list.filter(x => x.signalTone !== 'bull');
+  const trBull = list.filter(x => x.trendTone === 'bull');
+  const trCounter = list.filter(x => x.trendTone !== 'bull');
+  const largeCap = list.filter(x => !x.isSmallCap);
+  const smallCap = list.filter(x => x.isSmallCap);
+
+  const byMode = {
+    '⚡ 초단타': list.filter(x => (x.modeLabel || '').includes('초단타')),
+    '🔥 단타': list.filter(x => (x.modeLabel || '') === '🔥 단타'),
+    '🌊 스윙·장기': list.filter(x => (x.modeLabel || '').includes('스윙')),
+  };
+  const modeStr = Object.entries(byMode).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' / ') || '-';
+
+  const slotOf = h => (h >= 8 && h < 12) ? '오전(08~12)' : (h >= 12 && h < 18) ? '낮(12~18)' : (h >= 18 || h < 2) ? '밤(18~02)' : '새벽(02~08)';
+  const slots = {'오전(08~12)':[], '낮(12~18)':[], '밤(18~02)':[], '새벽(02~08)':[]};
+  list.forEach(x => { const s = slotOf(Number(x.entryHour ?? 12)); slots[s].push(x); });
+  const timeStr = Object.entries(slots).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' / ') || '-';
+
+  const winArr = list.filter(x => x.pnl > 0);
+  const lossArr = list.filter(x => x.pnl <= 0);
+  const avgWin = winArr.length ? (winArr.reduce((s,x)=>s+x.retPct,0) / winArr.length) : 0;
+  const avgLoss = lossArr.length ? Math.abs(lossArr.reduce((s,x)=>s+x.retPct,0) / lossArr.length) : 0;
+  const rrTxt = (avgWin > 0 && avgLoss > 0) ? `1 : ${(avgWin / avgLoss).toFixed(2)}` : (avgWin > 0 ? '손실 없음' : '수익 없음');
+  const cntAutoTp = list.filter(x => x.reason === '자동 익절').length;
+  const cntAutoSl = list.filter(x => x.reason === '자동 손절').length;
+  const cntManual = list.filter(x => x.reason === '수동 매도').length;
+
+  const sorted = [...list].sort((a,b) => b.pnl - a.pnl);
+  const best = sorted[0], worst = sorted[sorted.length - 1];
+  const totalFee = list.reduce((s, x) => s + Number(x.fee || 1000), 0);
+
+  const tips = [];
+  if(smallCap.length >= 2 && smallCap.reduce((s,x)=>s+x.pnl,0) < 0){
+    tips.push('시총 작은 급등주·소형 알트 비중이 높아 위아래 흔들림에 손절이 잦았어요. 우량·메이저 위주로 줄여보세요.');
+  }
+  if(sigWait.length > sigBull.length && sigWait.reduce((s,x)=>s+x.pnl,0) < 0){
+    tips.push('1분봉 신호가 다 안 맞은 대기·주의 자리에서 미리 들어가 손실이 늘었어요. 🟢 신호 뜰 때까지 기다려 보세요.');
+  }
+  if(avgLoss > 0 && avgWin > 0 && avgWin < avgLoss){
+    tips.push(`평균 익절(+${avgWin.toFixed(1)}%)보다 평균 손절(-${avgLoss.toFixed(1)}%)이 커요. 익절 타점까지 조금 더 버티고 손절은 칼같이 끊으세요.`);
+  }
+  if(byMode['⚡ 초단타'].length >= 4 && byMode['⚡ 초단타'].reduce((s,x)=>s+x.pnl,0) < 0){
+    tips.push('초단타 잦은 진입으로 수수료와 짧은 손절이 쌓였어요. 15분봉 이상 단타 비율을 늘려보세요.');
+  }
+  if(!tips.length){
+    tips.push(list.reduce((s,x)=>s+x.pnl,0) >= 0 ? '전반적으로 타점과 손익비 관리가 잘 맞았어요! 지금 진입 기준을 그대로 유지해 보세요.' : '손실 구간을 줄이려면 추세 일치(🟢) + 손익비 1:1.5 이상 자리만 골라 들어가 보세요.');
+  }
+
+  return `
+    <div style="margin-top:12px;padding:12px;border-radius:14px;background:var(--fill);font-size:12.5px;line-height:1.55">
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">📊 상세 매매 복기 리포트</div>
+      <div><strong>1. 신호 일치별:</strong> ${_statLine(sigBull, '🟢 진입 유리')} · ${_statLine(sigWait, '🟡🔴 대기·주의')}</div>
+      <div><strong>2. 추세별:</strong> ${_statLine(trBull, '상승 추세')} · ${_statLine(trCounter, '조정·역추세')}</div>
+      <div><strong>3. 종목 체급:</strong> ${_statLine(largeCap, '우량·대형')} · ${_statLine(smallCap, '소형·급등')}</div>
+      <div style="color:var(--quiet)">   ↳ 최고: ${best.name}(${best.retPct>=0?'+':''}${best.retPct}%) · 최저: ${worst.name}(${worst.retPct>=0?'+':''}${worst.retPct}%)</div>
+      <div><strong>4. 모드별:</strong> ${modeStr}</div>
+      <div><strong>5. 시간대별:</strong> ${timeStr}</div>
+      <div><strong>6. 손익비·청산:</strong> 평균 익절 +${avgWin.toFixed(2)}% / 손실 -${avgLoss.toFixed(2)}% (손익비 ${rrTxt}) · 자동익절 ${cntAutoTp} / 손절 ${cntAutoSl} / 수동 ${cntManual}</div>
+      <div><strong>7. 빈도·수수료:</strong> 총 ${list.length}건 · 누적 가상 수수료 약 ${totalFee.toLocaleString()}원</div>
+      <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 처방: ${tips.join(' ')}</div>
+    </div>`;
 }
 
 function renderHoldingResult(avg){

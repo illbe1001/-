@@ -672,15 +672,16 @@ function getSessionTimeHint(kind, q){
     const isKr = (q || '').endsWith('.KS') || (q || '').endsWith('.KQ');
     if(isKr){
       if(hm >= 520 && hm < 540) return '🌅 [아침 단타 준비] 8:40~8:55엔 나스닥 마감과 타점만 체크하세요. (8시대 프리마켓은 호가가 얇아 패스!)';
-      if(hm >= 540 && hm <= 545) return '🌅 [09:00 개장 직후] 9:00~9:05는 갭·물량 쏟아지는 시간이라 구경 후 9:05~9:20 눌림을 노리세요.';
-      if(hm > 545 && hm <= 570) return '🌅 [09:05~09:30] 초반 흔들림 지나고 1·5분봉 1차 눌림·골크 자리만 잡으세요.';
+      if(hm >= 510 && hm <= 550) return '⚠️ [개장 전후 휩쏘 주의] 09:00~09:10은 시초가 갭·물량 털기가 심해 손절선 아래로 크게 밀릴 수 있어요. 09:10 이후 눌림 확인 뒤 들어가세요.';
+      if(hm > 550 && hm <= 570) return '🌅 [09:10~09:30] 초반 흔들림 지나고 1·5분봉 1차 눌림·골크 자리만 잡으세요.';
       if(hm > 570 && hm < 630) return '⏰ 지금(오전 본장)은 거래량이 살아 있어 추세 따라 단타하기 좋은 시간대예요.';
       if(hm >= 630 && hm <= 810) return '⏰ 지금(점심시간대)은 거래량이 줄어 횡보하거나 슬금슬금 눌리기 쉬워요.';
       if(hm >= 870 && hm <= 920) return '⏰ 지금(장 마감 전)은 수급이 다시 붙어 오후 반등·추세가 잘 나오는 시간대예요.';
       if(hm > 810 && hm < 870) return '⏰ 지금은 오후장 전환 구간이에요. 마감 수급 붙는지 보고 들어가세요.';
       return '⏰ 지금은 한국주식 정규장(09:00~15:30) 외 시간이라 직전 종가 기준이에요.';
     }
-    if(hm >= 1350 || hm <= 30) return '⏰ 지금(미장 개장 직후)은 변동성이 커서 윗·아랫꼬리 털기에 주의하세요.';
+    if(hm >= 1350 && hm <= 1425) return '⚠️ [프리마켓·본장 개장 주의] 23:30 본장 시작 직후엔 큰 갭·휩쏘로 손절선을 뚫고 밀릴 수 있어요. 23:45 이후 안정된 뒤 들어가세요.';
+    if(hm > 1425 || hm <= 30) return '⏰ 지금(미장 개장 직후)은 변동성이 크니 손절가·비중을 꼭 지키세요.';
     if(hm >= 90 && hm <= 240) return '⏰ 지금(새벽 중반)은 거래량이 잠깐 식으며 눌림목·횡보가 자주 나와요.';
     if(hm >= 300 && hm <= 360) return '⏰ 지금(마감 전 파워아워)은 추세 방향으로 한 번 더 힘 있게 움직이는 시간대예요.';
     return '⏰ 지금은 미국 정규장 전후 시간대라 프리마켓·직전 본장 흐름 기준이에요.';
@@ -2048,6 +2049,11 @@ function renderTopAlertBanner(ev){
   if(hhmm >= 830 && hhmm < 930){
     el.classList.remove('hidden');
     el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:30 한정)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:40~08:55</b>: 전날 미장·코인·관심종목 자리 미리 체크<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)<br>· <b>09:05~09:20</b>: 1·5분봉 첫 눌림 + 거래량 붙을 때만 진입</span></div>`;
+    return;
+  }
+  if(hhmm >= 2320 && hhmm < 2345){
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(239,68,68,.45)" onclick="switchCat('alerts')">⚠️ <strong>미국장 개장(23:30) 전후 갭·휩쏘 주의</strong><br><span style="font-weight:500;opacity:.92">프리마켓~23:45 사이엔 본장 갭으로 손절선이 뚫리기 쉬워요. 초단타·단타 신규 진입은 <b>23:45 이후</b>로 기다리세요!</span></div>`;
     return;
   }
   if([0, 4, 12, 16, 20].includes(hh) && mm >= 50){

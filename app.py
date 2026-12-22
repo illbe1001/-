@@ -1588,6 +1588,27 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     }
 
 
+_SEARCH_CACHE: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
+_SYMBOLS_CACHE: Tuple[float, List[Dict[str, str]]] = (0.0, [])
+
+
+@app.get("/api/symbols")
+def api_symbols():
+    global _SYMBOLS_CACHE
+    now = time.time()
+    if _SYMBOLS_CACHE[1] and (now - _SYMBOLS_CACHE[0]) < 3600:
+        return jsonify(items=_SYMBOLS_CACHE[1])
+    items: List[Dict[str, str]] = []
+    for it in get_upbit_krw_list():
+        items.append({"query": it["coin"], "label": f"{it['name']} ({it['coin']})", "tag": "코인"})
+    for sym, nm in US_NAME_MAP.items():
+        items.append({"query": sym, "label": nm, "tag": "미국주식"})
+    for sym, nm in KR_NAME_MAP.items():
+        items.append({"query": sym, "label": f"{nm} ({sym.split('.')[0]})", "tag": "한국주식"})
+    _SYMBOLS_CACHE = (now, items)
+    return jsonify(items=items)
+
+
 @app.get("/api/search")
 def api_search():
     q = (request.args.get("q") or "").strip()
@@ -1595,6 +1616,10 @@ def api_search():
         return jsonify(items=[])
     q_clean = re.sub(r"\s+", "", q)
     q_up = q.upper()
+    now = time.time()
+    cached = _SEARCH_CACHE.get(q_up)
+    if cached and (now - cached[0]) < 300:
+        return jsonify(items=cached[1])
     out = []
 
     up_list = get_upbit_krw_list()
@@ -1619,7 +1644,7 @@ def api_search():
             out.append({"query": sym, "label": nm, "tag": "미국주식"})
 
     try:
-        r = requests.get("https://ac.stock.naver.com/ac", params={"q": q, "target": "stock"}, headers=HEADERS, timeout=2.5)
+        r = requests.get("https://ac.stock.naver.com/ac", params={"q": q, "target": "stock"}, headers=HEADERS, timeout=1.2)
         if r.status_code == 200:
             for it in r.json().get("items", []):
                 code = it.get("code", "")
@@ -1632,7 +1657,11 @@ def api_search():
     except Exception:
         pass
 
-    return jsonify(items=out[:12])
+    res = out[:12]
+    _SEARCH_CACHE[q_up] = (now, res)
+    if len(_SEARCH_CACHE) > 200:
+        _SEARCH_CACHE.clear()
+    return jsonify(items=res)
 
 
 def _stoch_kd(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray, kp: int, sp: int, dp: int):

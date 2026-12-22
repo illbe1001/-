@@ -520,21 +520,36 @@ function renderChips(){
   }
 }
 
+let _lastSuggestKey = '';
 function renderSuggestBox(items){
   const box = document.getElementById('ac-box');
-  if(!items || !items.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  if(!items || !items.length){ _lastSuggestKey = ''; box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const key = items.map(x => x.query).join('|');
+  if(key === _lastSuggestKey && !box.classList.contains('hidden')) return;
+  _lastSuggestKey = key;
   box.innerHTML = items.map(it =>
-    `<button class="ac-item" onclick="pickSuggest('${it.query}')">
+    `<button class="ac-item" onclick="pickSuggest('${it.query.replace(/'/g,"\\'")}')">
       <span>${it.label}</span><span class="ac-tag">${it.tag}</span>
     </button>`
   ).join('');
   box.classList.remove('hidden');
 }
 
+function getSearchPool(){
+  try{
+    const extra = JSON.parse(localStorage.getItem('hyodo_symbol_pool') || '[]');
+    if(Array.isArray(extra) && extra.length){
+      const seen = new Set(LOCAL_SEARCH_POOL.map(x => x.query.toUpperCase()));
+      return LOCAL_SEARCH_POOL.concat(extra.filter(x => x.query && !seen.has(x.query.toUpperCase())));
+    }
+  }catch(_){}
+  return LOCAL_SEARCH_POOL;
+}
+
 function getLocalSuggest(q){
   const qc = q.replace(/\s+/g,'').toLowerCase();
   const starts = [], contains = [];
-  for(const it of LOCAL_SEARCH_POOL){
+  for(const it of getSearchPool()){
     const lc = it.label.replace(/\s+/g,'').toLowerCase();
     const qu = it.query.toLowerCase();
     if(lc.startsWith(qc) || qu.startsWith(qc)) starts.push(it);
@@ -547,10 +562,12 @@ async function fetchSuggest(q){
   const box = document.getElementById('ac-box');
   if(!q || q.length < 1){
     if(acAbort) acAbort.abort();
+    _lastSuggestKey = '';
     box.classList.add('hidden'); box.innerHTML = ''; return;
   }
   const local = getLocalSuggest(q);
   if(local.length) renderSuggestBox(local);
+  if(local.length >= 6 && /^[a-zA-Z0-9]+$/.test(q)) return;
   try{
     if(acAbort) acAbort.abort();
     acAbort = new AbortController();
@@ -610,6 +627,9 @@ async function runAnalyze(qOverride, silent=false){
       return;
     }
     clientAnalyzeCache[q.toUpperCase()] = { ts: Date.now(), data: js.data };
+    if(q.toUpperCase() === 'BTC'){
+      try{ localStorage.setItem('hyodo_last_btc', JSON.stringify(js.data)); }catch(_){}
+    }
     lastData = js.data;
     renderChips();
     renderResult(js.data);
@@ -2258,7 +2278,30 @@ function toggleTheme(){
     acTimer = setTimeout(() => fetchSuggest(val), 180);
   });
   renderChips();
-  runAnalyze(initData.default_query || 'BTC');
+  // 저장된 BTC 스냅샷이 있으면 0ms 즉시 표시 후 뒤에서 최신 시세로 조용히 갱신
+  const defQ = initData.default_query || 'BTC';
+  let showedInstant = false;
+  if(defQ === 'BTC'){
+    try{
+      const snap = JSON.parse(localStorage.getItem('hyodo_last_btc') || 'null');
+      if(snap && snap.symbol){
+        lastData = snap;
+        renderResult(snap);
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('body').classList.remove('hidden');
+        showedInstant = true;
+      }
+    }catch(_){}
+  }
+  runAnalyze(defQ, showedInstant);
+  // 전체 코인·주요 주식 검색 목록을 백그라운드에서 1회 캐싱 (0ms 검색)
+  setTimeout(() => {
+    fetch('api/symbols').then(r=>r.json()).then(js=>{
+      if(js.items && js.items.length){
+        try{ localStorage.setItem('hyodo_symbol_pool', JSON.stringify(js.items)); }catch(_){}
+      }
+    }).catch(()=>{});
+  }, 800);
   setInterval(async () => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
     if(isMainVisible && currentQuery && lastData && !document.hidden){
@@ -2278,16 +2321,20 @@ function toggleTheme(){
       }catch(_){}
     }
   }, 10000);
+  let bgTick = 0;
   setInterval(() => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
     const isHoldsVisible = !document.getElementById('view-holds').classList.contains('hidden');
     if(!document.hidden){
+      bgTick++;
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
       if(isHoldsVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
-      checkStrongPickSignals();
-      checkHoldingAlertsBg();
-      checkFavAlertsBg();
+      if(bgTick % 2 === 0){
+        checkStrongPickSignals();
+        checkHoldingAlertsBg();
+        checkFavAlertsBg();
+      }
     }
   }, 60000);
 })();

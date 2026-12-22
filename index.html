@@ -879,6 +879,21 @@ function openFromHold(q, kind){
   runAnalyze(q);
 }
 
+function getWaveOutlook(d, isGain){
+  const w = (d && d.waves && d.waves.weekly) || {};
+  const dy = (d && d.waves && d.waves.daily) || {};
+  const isBull = (w.bias === 'bull' || (!d.is_down && dy.bias === 'bull'));
+  const isBase = ((w.phase || '').includes('조정') || (w.phase || '').includes('바닥'));
+  if(!isGain){
+    if(isBull) return '🟢 상승 파동 흐름이라 기다리거나 물타기로 본전 탈출 가능성이 높아요.';
+    if(isBase) return '🟡 바닥·조정 다지는 중이라 시간 두고 분할 물타기하면 탈출 노려볼 수 있어요.';
+    return '🔴 큰 파동이 하락 중이라 본전 회복까지 시간이 꽤 오래 걸릴 수 있어요.';
+  } else {
+    if(isBull) return '🟢 상승 파동이 살아 있어서 목표가까지 분할 익절하며 들고 가기 좋아요.';
+    return '🟡 큰 파동이 아직 조정·하락 쪽이라 수익 줄 때 절반 이상 먼저 챙기세요.';
+  }
+}
+
 function toggleHoldDetail(idx){
   const el = document.getElementById('hold-det-' + idx);
   if(el) el.classList.toggle('hidden');
@@ -963,7 +978,8 @@ async function renderHoldingsView(){
         </div>
       </div>
       <div id="hold-det-${idx}" class="hidden" style="padding-top:10px;border-top:1px solid rgba(128,128,128,.16);font-size:13.5px;line-height:1.55" onclick="event.stopPropagation()">
-        <div style="margin-bottom:8px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div>
+        <div style="margin-bottom:6px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div>
+        <div style="margin-bottom:8px;font-weight:700">${getWaveOutlook(d, isGain)}</div>
         ${detailHtml}
         <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
       </div>
@@ -1016,6 +1032,7 @@ function renderHoldingResult(avg){
         <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
         <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
       </div>
+      <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px;font-weight:700">${getWaveOutlook(lastData, isGain)}</div>
       <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px">${action1}</div>
       <div style="font-size:13.5px;line-height:1.5">${action2}</div>
     </div>`;

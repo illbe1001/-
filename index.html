@@ -564,6 +564,7 @@ function pickSuggest(q){
   runAnalyze(q);
 }
 
+const clientAnalyzeCache = {};
 async function runAnalyze(qOverride, silent=false){
   document.getElementById('ac-box').classList.add('hidden');
   const inp = document.getElementById('q-input');
@@ -580,6 +581,15 @@ async function runAnalyze(qOverride, silent=false){
   const loadEl = document.getElementById('loading');
   const bodyEl = document.getElementById('body');
   errEl.classList.add('hidden');
+  const cached = clientAnalyzeCache[q.toUpperCase()];
+  if(!silent && cached && (Date.now() - cached.ts) < 50000){
+    lastData = cached.data;
+    renderChips();
+    renderResult(cached.data);
+    loadEl.classList.add('hidden');
+    bodyEl.classList.remove('hidden');
+    return;
+  }
   if(!silent){
     loadEl.classList.remove('hidden');
     bodyEl.classList.add('hidden');
@@ -595,6 +605,7 @@ async function runAnalyze(qOverride, silent=false){
       errEl.classList.remove('hidden');
       return;
     }
+    clientAnalyzeCache[q.toUpperCase()] = { ts: Date.now(), data: js.data };
     lastData = js.data;
     renderChips();
     renderResult(js.data);
@@ -870,7 +881,7 @@ function renderResult(d){
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
         </div>
       </div>
-      <div class="hero-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
+      <div class="hero-price" id="hero-live-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
       ${usdLine}
       <div class="hero-sub">${subTxt}</div>
       ${mcapLine}
@@ -2111,6 +2122,25 @@ function toggleTheme(){
   });
   renderChips();
   runAnalyze(initData.default_query || 'BTC');
+  setInterval(async () => {
+    const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
+    if(isMainVisible && currentQuery && lastData && !document.hidden){
+      try{
+        const r = await fetch(`api/price?q=${encodeURIComponent(currentQuery)}`);
+        const j = await r.json();
+        if(j.ok && j.price > 0){
+          lastData.price_display = j.price;
+          const isCoin = lastData.kind === 'coin';
+          const cur = lastData.currency || 'KRW';
+          const pTxt = isCoin ? fmtKrw(j.price) : fmtStock(j.price, cur);
+          const up = (lastData.chg_pct || 0) >= 0;
+          const el = document.getElementById('hero-live-price');
+          if(el) el.innerHTML = `${pTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${lastData.chg_pct}%</span>`;
+          initHoldingBox();
+        }
+      }catch(_){}
+    }
+  }, 10000);
   setInterval(() => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
     const isHoldsVisible = !document.getElementById('view-holds').classList.contains('hidden');

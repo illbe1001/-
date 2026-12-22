@@ -2030,7 +2030,7 @@ def api_analyze():
         key = q.upper()
         now = time.time()
         ent = _ANALYZE_CACHE.get(key)
-        if ent and (now - ent["ts"]) < 45:
+        if ent and (now - ent["ts"]) < 75:
             return jsonify(ok=True, data=ent["data"])
         data = analyze_for_parents(q)
         _ANALYZE_CACHE[key] = {"ts": now, "data": data}
@@ -2040,6 +2040,44 @@ def api_analyze():
         return jsonify(ok=True, data=data)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
+
+
+@app.get("/api/price")
+def api_price():
+    q = (request.args.get("q") or "BTC").strip()
+    try:
+        info = resolve_input(q)
+        if info["kind"] == "coin":
+            c = info["coin"]
+            p = fetch_upbit_price(c)
+            if p is not None and p > 0:
+                return jsonify(ok=True, price=p, currency="KRW")
+            r = requests.get("https://www.okx.com/api/v5/market/ticker", params={"instId": f"{c}-USDT"}, headers=HEADERS, timeout=3)
+            if r.status_code == 200:
+                rows = r.json().get("data") or []
+                if rows:
+                    usd = float(rows[0]["last"])
+                    fx = fetch_usdkrw() or 1360.0
+                    return jsonify(ok=True, price=usd * fx, currency="KRW")
+        else:
+            sym = info["symbol"]
+            cur = info.get("currency", "USD")
+            if sym.endswith((".KS", ".KQ")) and not sym.startswith("^"):
+                code = sym.split(".")[0]
+                r = requests.get(f"https://m.stock.naver.com/api/stock/{code}/basic", headers=HEADERS, timeout=3)
+                if r.status_code == 200:
+                    cp = str(r.json().get("closePrice") or "").replace(",", "")
+                    if cp:
+                        return jsonify(ok=True, price=float(cp), currency="KRW")
+            r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}", params={"interval": "1d", "range": "2d"}, headers=HEADERS, timeout=4)
+            if r.status_code == 200:
+                meta = (r.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
+                mp = meta.get("regularMarketPrice")
+                if mp is not None:
+                    return jsonify(ok=True, price=round(float(mp), 2), currency=cur)
+        return jsonify(ok=False), 404
+    except Exception:
+        return jsonify(ok=False), 400
 
 
 if __name__ == "__main__":

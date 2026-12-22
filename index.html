@@ -274,6 +274,8 @@ let defaultCategoriesData = null;
 let picksCache = null;
 let acTimer = null;
 let acAbort = null;
+let analyzeAbort = null;
+let analyzeReqId = 0;
 const LOCAL_SEARCH_POOL = [
   {query:'BTC',label:'비트코인 (BTC)',tag:'코인'},{query:'ETH',label:'이더리움 (ETH)',tag:'코인'},
   {query:'XRP',label:'엑스알피(리플) (XRP)',tag:'코인'},{query:'SOL',label:'솔라나 (SOL)',tag:'코인'},
@@ -532,6 +534,10 @@ async function runAnalyze(qOverride, silent=false){
   if(qOverride !== undefined && !silent) inp.value = '';
   if(!silent) renderChips();
 
+  if(analyzeAbort) analyzeAbort.abort();
+  analyzeAbort = new AbortController();
+  const myReqId = ++analyzeReqId;
+
   const errEl = document.getElementById('err-box');
   const loadEl = document.getElementById('loading');
   const bodyEl = document.getElementById('body');
@@ -542,8 +548,9 @@ async function runAnalyze(qOverride, silent=false){
   }
 
   try{
-    const res = await fetch(`api/analyze?q=${encodeURIComponent(q)}`);
+    const res = await fetch(`api/analyze?q=${encodeURIComponent(q)}`, { signal: analyzeAbort.signal });
     const js = await res.json();
+    if(myReqId !== analyzeReqId) return;
     loadEl.classList.add('hidden');
     if(!js.ok){
       errEl.textContent = js.error || '종목을 불러오지 못했어요.';

@@ -738,10 +738,6 @@ function toggleModePosition(mode, isChecked){
     lockedTargetText: m.target || m.sc1 || m.target1 || '',
     lockedTarget2Text: m.sc2 || m.target2 || ''
   };
-    lockedStopText: m.stop || '',
-    lockedTargetText: m.target || m.sc1 || m.target1 || '',
-    lockedTarget2Text: m.sc2 || m.target2 || ''
-  };
   try{
     localStorage.setItem('hold_avg_' + currentQuery, String(entryVal));
     localStorage.setItem('hold_meta_' + currentQuery, JSON.stringify(meta));

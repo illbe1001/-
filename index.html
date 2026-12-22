@@ -240,12 +240,20 @@ body{
           <span class="row-l">🎯 내 보유 종목 매수존·익절가 근접 알림</span>
           <input type="checkbox" id="al-price" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
+        <label class="row-item" style="cursor:pointer">
+          <span class="row-l">⭐ 즐겨찾기 종목 매수존·목표가 알림</span>
+          <input type="checkbox" id="al-fav" onchange="saveAlertPref()" style="width:20px;height:20px" />
+        </label>
       </div>
       <button class="chip" id="web-push-btn" onclick="toggleBrowserNotify()" style="display:block;width:100%;text-align:center;margin-top:12px;font-weight:800;padding:10px">🔔 브라우저(크롬) 알림 허용하기</button>
     </div>
     <div class="card">
       <h3 class="sec-title">🎯 내 보유 종목 타점 알림</h3>
       <div id="alerts-price-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
+    </div>
+    <div class="card">
+      <h3 class="sec-title">⭐ 즐겨찾기 종목 매수존·목표가 알림</h3>
+      <div id="alerts-fav-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
     </div>
     <div class="card">
       <h3 class="sec-title">📅 다가오는 증시·코인 큰 일정 (CPI·FOMC·고용)</h3>
@@ -1135,15 +1143,20 @@ function openFromPick(q, kind){
 function loadAlertPref(){
   try{
     const raw = localStorage.getItem('parents_alert_pref');
-    if(raw) return JSON.parse(raw);
+    if(raw){
+      const p = JSON.parse(raw);
+      if(p.fav === undefined) p.fav = true;
+      return p;
+    }
   }catch(_){}
-  return { macro: true, price: true };
+  return { macro: true, price: true, fav: true };
 }
 
 function saveAlertPref(){
   const m = document.getElementById('al-macro')?.checked ?? true;
   const p = document.getElementById('al-price')?.checked ?? true;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p })); }catch(_){}
+  const f = document.getElementById('al-fav')?.checked ?? true;
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p, fav: f })); }catch(_){}
   renderTopAlertBanner(window.initialData?.upcoming_alert);
 }
 
@@ -1181,11 +1194,14 @@ async function renderAlertsView(){
   const pref = loadAlertPref();
   const mEl = document.getElementById('al-macro');
   const pEl = document.getElementById('al-price');
+  const fEl = document.getElementById('al-fav');
   if(mEl) mEl.checked = !!pref.macro;
   if(pEl) pEl.checked = !!pref.price;
+  if(fEl) fEl.checked = pref.fav !== false;
 
   const evBody = document.getElementById('alerts-events-body');
   const prBody = document.getElementById('alerts-price-body');
+  const fvBody = document.getElementById('alerts-fav-body');
 
   try{
     const res = await fetch('api/events');
@@ -1246,6 +1262,57 @@ async function renderAlertsView(){
     prBody.innerHTML = `<div class="pick-list">` + alerts.map(a =>
       `<div class="pick-btn" style="cursor:default"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></div>`
     ).join('') + `</div>`;
+  }
+
+  // 즐겨찾기 종목 매수존·목표가 알림
+  const favs = loadFavs();
+  if(!favs.length){
+    fvBody.innerHTML = `아직 즐겨찾기한 종목이 없어요. 원하는 종목에서 <strong>☆ 즐겨찾기</strong>를 눌러두면 매수존에 왔을 때 여기서 바로 알려드려요!`;
+    return;
+  }
+  const favResList = await Promise.all(favs.map(async fItem => {
+    try{
+      const r = await fetch(`api/analyze?q=${encodeURIComponent(fItem.query)}`);
+      const j = await r.json();
+      if(j.ok && j.data) return { fItem, d: j.data };
+    }catch(_){}
+    return null;
+  }));
+  const favAlerts = [];
+  favResList.filter(Boolean).forEach(({fItem, d}) => {
+    const curP = Number(d.price_display);
+    const cur = d.currency || 'KRW';
+    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
+    const tp1 = sw.tp1 || sw.sc1;
+    const buys = [
+      { label: '1차 매수존', val: sw.buy1 },
+      { label: '2차 매수존', val: sw.buy2 },
+      { label: '3차 매수존', val: sw.buy3 },
+    ].filter(x => x.val && x.val > 0);
+    const nearBuy = buys.find(b => Math.abs(b.val - curP) / curP <= 0.03);
+    if(nearBuy){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `💧 ${nearBuy.label}(${fmtHoldRange(nearBuy.val, cur)}) 근처·도달! 분할 매수 체크하세요.` });
+    } else if(tp1 && curP >= tp1 * 0.97){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🟡 1차 목표가(${fmtHoldRange(tp1, cur)}) 근처·도달!` });
+    }
+  });
+  if(!favAlerts.length){
+    fvBody.innerHTML = `즐겨찾기한 ${favs.length}개 종목 중 지금 매수존(±3%)이나 1차 목표가에 바짝 다가온 종목은 없어요. (정상 대기 중)`;
+  } else {
+    fvBody.innerHTML = `<div class="pick-list">` + favAlerts.map(a =>
+      `<button class="pick-btn" onclick="openFromPick('${a.query}','${a.kind}')"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></button>`
+    ).join('') + `</div>`;
+    if(pref.fav !== false && 'Notification' in window && Notification.permission === 'granted'){
+      try{
+        const key = 'notified_fav_' + new Date().toISOString().slice(0,10);
+        const sent = sessionStorage.getItem(key) || '';
+        const first = favAlerts[0];
+        if(!sent.includes(first.query)){
+          new Notification(`⭐ 효도타점 · ${first.name}`, { body: first.msg });
+          sessionStorage.setItem(key, sent + ',' + first.query);
+        }
+      }catch(_){}
+    }
   }
 }
 

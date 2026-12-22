@@ -1057,18 +1057,23 @@ def build_tight_short_plan(
         "15분봉 파동 기준, 하루~며칠 들고 가는 자리예요. 손절가만 지키면 파동 한 마디를 노릴 수 있어요."
     )
 
+    entry_buf = 0.0035 if is_scalp else 0.006
+    entry_lo = entry_u * (1.0 - entry_buf)
+    entry_hi = entry_u * (1.0 + entry_buf)
     tp_buf = 0.008 if is_scalp else 0.015
     return {
         "split": False,
         "mode_note": mode_note,
         "basis": basis_str,
-        "entry": _p(entry_u),
-        "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl}",
-        "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}%)",
+        "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
+        "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl} · 진입 범위",
+        "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
         "target": f"{_fmt_range(tp_u * (1 - tp_buf), tp_u * (1 + tp_buf), mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
         "warn": None,
         "zones": {
             "entry": entry_u * mult,
+            "entry_min": entry_lo * mult,
+            "entry_max": entry_hi * mult,
             "stop": stop_u * mult,
             "tp": tp_u * mult,
         },

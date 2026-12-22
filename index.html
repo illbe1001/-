@@ -258,6 +258,10 @@ body{
           <span class="row-l">⭐ 즐겨찾기 종목 매수존·목표가 알림</span>
           <input type="checkbox" id="al-fav" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
+        <label class="row-item" style="cursor:pointer">
+          <span class="row-l">🚀 추천 종목 중 '1분봉 골크 + 강한 상승' 알림</span>
+          <input type="checkbox" id="al-pick" onchange="saveAlertPref()" style="width:20px;height:20px" />
+        </label>
       </div>
       <button class="chip" id="web-push-btn" onclick="toggleBrowserNotify()" style="display:block;width:100%;text-align:center;margin-top:12px;font-weight:800;padding:10px">🔔 브라우저(크롬) 알림 허용하기</button>
     </div>
@@ -722,8 +726,8 @@ function renderPlanBox(){
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="reservePaperPractice(1000000)">🎯 타점 오면 자동 모의매수</button>
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="buyPaperPracticeNow(1000000)">🎮 지금 바로 모의매수 (100만)</button>
-      <button class="chip" style="padding:10px 12px;font-weight:700;border-radius:12px" onclick="switchCat('holds')">내 연습장 보러가기 →</button>
     </div>
+    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('holds')">🎮 내 매매 연습장 보러가기</button>
     <div id="paper-action-msg" style="font-size:12.5px;color:var(--green);margin-top:6px;font-weight:700"></div>`;
 }
 
@@ -1431,8 +1435,12 @@ async function syncPaperPracticePrices(qMap){
     const cur = d ? Number(d.price_display) : 0;
     if(cur > 0 && pd.tp && cur >= pd.tp){
       st.missed = st.missed || [];
-      st.missed.unshift({ name: pd.name, query: pd.query, kind: pd.kind, modeLabel: pd.modeLabel, tp: pd.tp, currency: pd.currency, at: _paperTime() });
-      st.missed = st.missed.slice(0, 10);
+      st.missed.unshift({
+        name: pd.name, query: pd.query, kind: pd.kind, modeLabel: pd.modeLabel,
+        tp: pd.tp, currency: pd.currency, at: _paperTime(),
+        missedDate: _paperDateKey(), missedTs: Date.now()
+      });
+      st.missed = st.missed.slice(0, 30);
       changed = true;
       if('Notification' in window && Notification.permission === 'granted'){
         try{ new Notification(`⏭️ 타점 지나감 (예약 취소) · ${pd.name}`, { body: `진입가 안 오고 목표가(${fmtHoldPrice(pd.tp, pd.currency)}) 먼저 도달해 자동 취소됐어요.` }); }catch(_){}
@@ -1555,7 +1563,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
       }).join('') + `</div>`;
   }
 
-  if(st.closed.length){
+  if(st.closed.length || (st.missed && st.missed.length)){
     const todayKey = _paperDateKey();
     const weekAgo = Date.now() - 7 * 86400000;
     const monthPrefix = todayKey.slice(0, 7);
@@ -1563,6 +1571,13 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
       const dk = c.closedDate || todayKey;
       if(paperPeriod === 'day') return dk === (paperDayVal || todayKey);
       if(paperPeriod === 'week') return (c.closedTs || Date.now()) >= weekAgo;
+      if(paperPeriod === 'month') return dk.startsWith(monthPrefix);
+      return true;
+    });
+    const filteredMissed = (st.missed || []).filter(m => {
+      const dk = m.missedDate || todayKey;
+      if(paperPeriod === 'day') return dk === (paperDayVal || todayKey);
+      if(paperPeriod === 'week') return (m.missedTs || Date.now()) >= weekAgo;
       if(paperPeriod === 'month') return dk.startsWith(monthPrefix);
       return true;
     });
@@ -1576,21 +1591,22 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
     html += `
       <div style="margin-top:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <div style="font-size:13px;font-weight:800">🧾 기간별 청산 내역</div>
+          <div style="font-size:13px;font-weight:800">🧾 기간별 청산·복기 내역</div>
           ${paperPeriod === 'day' ? `<input type="date" value="${paperDayVal}" onchange="setPaperDay(this.value)" style="font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text)" />` : ''}
         </div>
         <div class="mode-tabs" style="margin-bottom:8px">
           ${pTabs.map(t => `<button class="mode-btn ${paperPeriod===t.id?'active':''}" style="padding:7px 4px;font-size:12.5px" onclick="setPaperPeriod('${t.id}')">${t.lbl}</button>`).join('')}
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:12.5px;font-weight:700;margin-bottom:8px">
-          <span>승률 ${pRate} (${pWins}승 ${pLosses}패 · ${filtered.length}건)</span>
+          <span>승률 ${pRate} (${pWins}승 ${pLosses}패 · 놓침 ${filteredMissed.length}건)</span>
           <span style="color:${pPnl>=0?'var(--red)':'var(--blue)'}">실현 ${pPnl>=0?'+':''}${pPnl.toLocaleString()}원</span>
         </div>
         ${filtered.length ? `<div class="row-list">` + filtered.slice(0, 30).map(c => `
           <div class="row-item">
             <span class="row-l">${c.name} <small style="color:var(--quiet)">(${c.reason} · ${c.closedAt})</small></span>
             <span class="row-r" style="color:${c.pnl>=0?'var(--red)':'var(--blue)'}">${c.retPct>=0?'+':''}${c.retPct}% (${c.pnl>=0?'+':''}${c.pnl.toLocaleString()}원)</span>
-          </div>`).join('') + `</div>` + renderPaperReview(filtered) : `<div style="font-size:12.5px;color:var(--quiet);padding:6px 0">선택한 기간에는 청산 내역이 없어요.</div>`}
+          </div>`).join('') + `</div>` : ''}
+        ${(filtered.length || filteredMissed.length) ? renderPaperReview(filtered, filteredMissed) : `<div style="font-size:12.5px;color:var(--quiet);padding:6px 0">선택한 기간에는 청산·지나감 내역이 없어요.</div>`}
       </div>`;
   }
 
@@ -1608,8 +1624,16 @@ function _statLine(arr, label){
   return `${label} ${arr.length}전 ${w}승 (${rate}% · ${pnl>=0?'+':''}${pnl.toLocaleString()}원)`;
 }
 
-function renderPaperReview(list){
-  if(!list || !list.length) return '';
+function renderPaperReview(list, missedList = []){
+  if((!list || !list.length) && (!missedList || !missedList.length)) return '';
+  if(!list || !list.length){
+    return `
+      <div style="margin-top:12px;padding:12px;border-radius:14px;background:var(--fill);font-size:12.5px;line-height:1.55">
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:6px">📊 상세 매매 복기 리포트</div>
+        <div><strong>⏭️ 타점 지나감 (목표가 먼저 도달):</strong> ${missedList.length}건 (${missedList.map(m=>m.name).join(', ')})</div>
+        <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 처방: 진입 타점까지 안 오고 목표가를 먼저 찍은 종목이 ${missedList.length}건 있어요. 추격 매수는 피하되, 1분봉 골크 뜰 때 진입 범위 상단을 활용하는 것도 방법이에요.</div>
+      </div>`;
+  }
   const sigBull = list.filter(x => x.signalTone === 'bull');
   const sigWait = list.filter(x => x.signalTone !== 'bull');
   const trBull = list.filter(x => x.trendTone === 'bull');
@@ -1655,9 +1679,15 @@ function renderPaperReview(list){
   if(byMode['⚡ 초단타'].length >= 4 && byMode['⚡ 초단타'].reduce((s,x)=>s+x.pnl,0) < 0){
     tips.push('초단타 잦은 진입으로 수수료와 짧은 손절이 쌓였어요. 15분봉 이상 단타 비율을 늘려보세요.');
   }
+  if(missedList.length >= 2){
+    tips.push(`진입 타점 안 오고 목표가가 먼저 도달해 놓친 종목이 ${missedList.length}건 있어요. 1분봉 골크 시 진입 범위 상단 활용을 검토해 보세요.`);
+  }
   if(!tips.length){
     tips.push(list.reduce((s,x)=>s+x.pnl,0) >= 0 ? '전반적으로 타점과 손익비 관리가 잘 맞았어요! 지금 진입 기준을 그대로 유지해 보세요.' : '손실 구간을 줄이려면 추세 일치(🟢) + 손익비 1:1.5 이상 자리만 골라 들어가 보세요.');
   }
+  const missedLine = missedList.length
+    ? `<div><strong>8. 놓친 타점 (목표가 먼저 도달):</strong> ${missedList.length}건 (${missedList.slice(0,5).map(m=>m.name).join(', ')})</div>`
+    : `<div><strong>8. 놓친 타점 (목표가 먼저 도달):</strong> 0건</div>`;
 
   return `
     <div style="margin-top:12px;padding:12px;border-radius:14px;background:var(--fill);font-size:12.5px;line-height:1.55">
@@ -1670,6 +1700,7 @@ function renderPaperReview(list){
       <div><strong>5. 시간대별:</strong> ${timeStr}</div>
       <div><strong>6. 손익비·청산:</strong> 평균 익절 +${avgWin.toFixed(2)}% / 손실 -${avgLoss.toFixed(2)}% (손익비 ${rrTxt}) · 자동익절 ${cntAutoTp} / 손절 ${cntAutoSl} / 수동 ${cntManual}</div>
       <div><strong>7. 빈도·수수료:</strong> 총 ${list.length}건 · 누적 가상 수수료 약 ${totalFee.toLocaleString()}원</div>
+      ${missedLine}
       <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 처방: ${tips.join(' ')}</div>
     </div>`;
 }
@@ -1859,9 +1890,14 @@ function renderPicks(){
     us_stocks: ['미국주식 추천', 'stock'],
   }[currentPickSub] || ['코인 추천', 'coin'];
   const [title, kind] = meta;
+  const pref = loadAlertPref();
+  const pickOn = !!pref.pickStrong;
   body.innerHTML = `
     <div style="margin-top:4px">
-      <div style="font-size:15px;font-weight:800;margin-bottom:8px">${title}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="font-size:15px;font-weight:800">${title}</div>
+        <button class="chip" onclick="togglePickStrongAlert()" style="font-size:12px;font-weight:800;${pickOn?'border:1.5px solid var(--green);color:var(--green)':''}">${pickOn?'🔔 1분봉 강한상승 알림 켜짐':'🔕 1분봉 강한상승 알림 받기'}</button>
+      </div>
       <div class="row-list">
         ${(items||[]).length ? (items||[]).map((it, idx) => {
           const up = it.chg_pct >= 0;
@@ -1904,15 +1940,57 @@ function loadAlertPref(){
       return p;
     }
   }catch(_){}
-  return { macro: true, price: true, fav: true };
+  return { macro: true, price: true, fav: true, pickStrong: false };
 }
 
 function saveAlertPref(){
   const m = document.getElementById('al-macro')?.checked ?? true;
   const p = document.getElementById('al-price')?.checked ?? true;
   const f = document.getElementById('al-fav')?.checked ?? true;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p, fav: f })); }catch(_){}
+  const ps = document.getElementById('al-pick')?.checked ?? false;
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p, fav: f, pickStrong: ps })); }catch(_){}
   renderTopAlertBanner(window.initialData?.upcoming_alert);
+}
+
+function togglePickStrongAlert(){
+  const pref = loadAlertPref();
+  const next = !pref.pickStrong;
+  if(next && 'Notification' in window && Notification.permission !== 'granted'){
+    Notification.requestPermission().then(res => {
+      if(res === 'granted'){
+        pref.pickStrong = true;
+        try{ localStorage.setItem('parents_alert_pref', JSON.stringify(pref)); }catch(_){}
+        renderPicks();
+        checkStrongPickSignals();
+      }
+    });
+    return;
+  }
+  pref.pickStrong = next;
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify(pref)); }catch(_){}
+  renderPicks();
+  if(next) checkStrongPickSignals();
+}
+
+async function checkStrongPickSignals(){
+  const pref = loadAlertPref();
+  if(!pref.pickStrong || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const items = ((picksData[currentCategory === 'picks_scalp' ? 'scalp' : 'swing'] || {})[currentPickSub]) || [];
+  for(const it of items.slice(0, 3)){
+    try{
+      const js = await fetch('api/analyze?q=' + encodeURIComponent(it.query)).then(r=>r.json());
+      if(!js.ok || !js.data) continue;
+      const ss = (js.data.easy_signals || {}).summary_short || {};
+      if(ss.type === 'bull'){
+        const nkey = 'notified_pick_1m_' + new Date().toISOString().slice(0,13);
+        const sent = sessionStorage.getItem(nkey) || '';
+        if(!sent.includes(it.query)){
+          new Notification(`🚀 1분봉 골크 + 강한 상승! · ${js.data.name}`, { body: ss.text });
+          sessionStorage.setItem(nkey, sent + ',' + it.query);
+        }
+      }
+    }catch(_){}
+  }
 }
 
 function renderTopAlertBanner(ev){
@@ -1950,9 +2028,11 @@ async function renderAlertsView(){
   const mEl = document.getElementById('al-macro');
   const pEl = document.getElementById('al-price');
   const fEl = document.getElementById('al-fav');
+  const pkEl = document.getElementById('al-pick');
   if(mEl) mEl.checked = !!pref.macro;
   if(pEl) pEl.checked = !!pref.price;
   if(fEl) fEl.checked = pref.fav !== false;
+  if(pkEl) pkEl.checked = !!pref.pickStrong;
 
   const evBody = document.getElementById('alerts-events-body');
   const prBody = document.getElementById('alerts-price-body');
@@ -2148,6 +2228,7 @@ function toggleTheme(){
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
       if(isHoldsVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
+      checkStrongPickSignals();
     }
   }, 60000);
 })();

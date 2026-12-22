@@ -1655,7 +1655,7 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any
 _PICKS_SUB_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
-def _scan_picks_sub(sub: str) -> Dict[str, Any]:
+def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
     if sub == "coins":
         up_list = get_upbit_krw_list()
         krw_coins = {f"KRW-{x['coin']}": x["name"] for x in up_list}
@@ -1675,7 +1675,8 @@ def _scan_picks_sub(sub: str) -> Dict[str, Any]:
             cur = float(t.get("trade_price", 0))
             if vol_krw > 0 and cur > 0:
                 filtered.append((vol_krw, t))
-        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:10]]
+        lim = 25 if deep else 10
+        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:lim]]
 
         def _scan_coin(t):
             try:
@@ -1698,10 +1699,10 @@ def _scan_picks_sub(sub: str) -> Dict[str, Any]:
             except Exception:
                 return None
 
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=12 if deep else 10)
         try:
             futs = [ex.submit(_scan_coin, t) for t in top_coins]
-            concurrent.futures.wait(futs, timeout=4.0)
+            concurrent.futures.wait(futs, timeout=11.0 if deep else 4.0)
             c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
@@ -1718,6 +1719,26 @@ def _scan_picks_sub(sub: str) -> Dict[str, Any]:
             ("105560.KS", "KB금융", "KRW"), ("000270.KS", "기아", "KRW"),
             ("035720.KS", "카카오", "KRW"), ("005490.KS", "POSCO홀딩스", "KRW"),
         ]
+        if deep:
+            seen_kr = {x[0].split(".")[0] for x in cands}
+            for mkt, suf in (("KOSDAQ", ".KQ"), ("KOSPI", ".KS")):
+                try:
+                    qr = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize=12", headers=HEADERS, timeout=3.0).json()
+                    added = 0
+                    for x in qr.get("stocks") or []:
+                        code = x.get("itemCode") or ""
+                        nm = x.get("stockName") or ""
+                        if not code or code in seen_kr or not code.isdigit():
+                            continue
+                        if any(etf in nm for etf in ("KODEX", "TIGER", "KBSTAR", "ACE", "SOL ", "RISE", "PLUS", "인버스", "레버리지", "선물", "ETN")):
+                            continue
+                        seen_kr.add(code)
+                        cands.append((f"{code}{suf}", nm, "KRW"))
+                        added += 1
+                        if added >= 5:
+                            break
+                except Exception:
+                    pass
     else:
         cands = [
             ("NVDA", "NVDA (엔비디아)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"),
@@ -1726,6 +1747,13 @@ def _scan_picks_sub(sub: str) -> Dict[str, Any]:
             ("SOXL", "SOXL (반도체 3배)", "USD"), ("AAPL", "AAPL (애플)", "USD"),
             ("MSFT", "MSFT (마이크로소프트)", "USD"), ("META", "META (메타)", "USD"),
         ]
+        if deep:
+            cands.extend([
+                ("IONQ", "IONQ (아이온큐)", "USD"), ("RKLB", "RKLB (로켓랩)", "USD"),
+                ("SMCI", "SMCI (슈퍼마이크로)", "USD"), ("TQQQ", "TQQQ (나스닥 3배)", "USD"),
+                ("MARA", "MARA (마라홀딩스)", "USD"), ("RIOT", "RIOT (라이엇)", "USD"),
+                ("SOUN", "SOUN (사운드하운드)", "USD"), ("ARM", "ARM", "USD"),
+            ])
 
     def _st(it):
         sym, nm, cur = it
@@ -1750,10 +1778,10 @@ def _scan_picks_sub(sub: str) -> Dict[str, Any]:
         except Exception:
             return None
 
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=12 if deep else 10)
     try:
         futs = [ex.submit(_st, it) for it in cands]
-        concurrent.futures.wait(futs, timeout=4.5)
+        concurrent.futures.wait(futs, timeout=11.0 if deep else 4.5)
         rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
@@ -1771,10 +1799,10 @@ def api_picks():
         now = time.time()
         if sub in ("coins", "kr_stocks", "us_stocks"):
             ent = _PICKS_SUB_CACHE.get(sub)
-            if not fresh and ent and (now - ent["ts"]) < 300 and ent["data"]["swing"]:
+            if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]["swing"]:
                 d = ent["data"]
             else:
-                d = _scan_picks_sub(sub)
+                d = _scan_picks_sub(sub, deep=False)
                 if d["swing"]:
                     _PICKS_SUB_CACHE[sub] = {"ts": now, "data": d}
             return jsonify(ok=True, sub=sub, scalp={sub: d["scalp"]}, swing={sub: d["swing"]})
@@ -1782,10 +1810,10 @@ def api_picks():
         out_scalp, out_swing = {}, {}
         for k in ("coins", "kr_stocks", "us_stocks"):
             ent = _PICKS_SUB_CACHE.get(k)
-            if not fresh and ent and (now - ent["ts"]) < 300 and ent["data"]["swing"]:
+            if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]["swing"]:
                 d = ent["data"]
             else:
-                d = _scan_picks_sub(k)
+                d = _scan_picks_sub(k, deep=False)
                 if d["swing"]:
                     _PICKS_SUB_CACHE[k] = {"ts": now, "data": d}
             out_scalp[k] = d["scalp"]
@@ -1799,7 +1827,7 @@ def _warm_picks_bg():
     while True:
         for k in ("coins", "kr_stocks", "us_stocks"):
             try:
-                d = _scan_picks_sub(k)
+                d = _scan_picks_sub(k, deep=True)
                 if d["swing"]:
                     _PICKS_SUB_CACHE[k] = {"ts": time.time(), "data": d}
             except Exception:

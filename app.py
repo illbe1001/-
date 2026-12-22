@@ -1652,26 +1652,20 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any
     return {"score": score, "prob": prob, "tags": tags, "count": cnt}
 
 
-_PICKS_CACHE = {"ts": 0.0, "data": None}
+_PICKS_SUB_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
-@app.get("/api/picks")
-def api_picks():
-    try:
-        now = time.time()
-        if _PICKS_CACHE["data"] is not None and (now - _PICKS_CACHE["ts"]) < 300:
-            return jsonify(_PICKS_CACHE["data"])
-
+def _scan_picks_sub(sub: str) -> Dict[str, Any]:
+    if sub == "coins":
         up_list = get_upbit_krw_list()
         krw_coins = {f"KRW-{x['coin']}": x["name"] for x in up_list}
         ticks = []
         all_keys = list(krw_coins.keys())
         for i in range(0, len(all_keys), 100):
             part = ",".join(all_keys[i : i + 100])
-            res = requests.get(f"https://api.upbit.com/v1/ticker?markets={part}", timeout=5).json()
+            res = requests.get(f"https://api.upbit.com/v1/ticker?markets={part}", timeout=3.5).json()
             if isinstance(res, list):
                 ticks.extend(res)
-
         filtered = []
         for t in ticks:
             m = t.get("market", "")
@@ -1681,7 +1675,7 @@ def api_picks():
             cur = float(t.get("trade_price", 0))
             if vol_krw > 0 and cur > 0:
                 filtered.append((vol_krw, t))
-        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:12]]
+        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:10]]
 
         def _scan_coin(t):
             try:
@@ -1704,98 +1698,118 @@ def api_picks():
             except Exception:
                 return None
 
-        st_cands = [
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+        try:
+            futs = [ex.submit(_scan_coin, t) for t in top_coins]
+            concurrent.futures.wait(futs, timeout=4.0)
+            c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        return {
+            "scalp": sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5],
+            "swing": sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5],
+        }
+
+    if sub == "kr_stocks":
+        cands = [
             ("005930.KS", "삼성전자", "KRW"), ("000660.KS", "SK하이닉스", "KRW"),
             ("373220.KS", "LG에너지솔루션", "KRW"), ("005380.KS", "현대차", "KRW"),
             ("035420.KS", "NAVER", "KRW"), ("068270.KS", "셀트리온", "KRW"),
             ("105560.KS", "KB금융", "KRW"), ("000270.KS", "기아", "KRW"),
+            ("035720.KS", "카카오", "KRW"), ("005490.KS", "POSCO홀딩스", "KRW"),
+        ]
+    else:
+        cands = [
             ("NVDA", "NVDA (엔비디아)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"),
             ("PLTR", "PLTR (팔란티어)", "USD"), ("MSTR", "MSTR (마이크로스트래티지)", "USD"),
             ("COIN", "COIN (코인베이스)", "USD"), ("AMD", "AMD", "USD"),
             ("SOXL", "SOXL (반도체 3배)", "USD"), ("AAPL", "AAPL (애플)", "USD"),
+            ("MSFT", "MSFT (마이크로소프트)", "USD"), ("META", "META (메타)", "USD"),
         ]
-        seen_kr = {x[0].split(".")[0] for x in st_cands if x[2] == "KRW"}
-        for mkt, suf in (("KOSDAQ", ".KQ"), ("KOSPI", ".KS")):
-            try:
-                qr = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize=8", headers=HEADERS, timeout=3.0).json()
-                added = 0
-                for x in qr.get("stocks") or []:
-                    code = x.get("itemCode") or ""
-                    nm = x.get("stockName") or ""
-                    if not code or code in seen_kr or not code.isdigit():
-                        continue
-                    if any(etf in nm for etf in ("KODEX", "TIGER", "KBSTAR", "ACE", "SOL ", "RISE", "PLUS", "인버스", "레버리지", "선물", "ETN")):
-                        continue
-                    seen_kr.add(code)
-                    st_cands.append((f"{code}{suf}", nm, "KRW"))
-                    added += 1
-                    if added >= 2:
-                        break
-            except Exception:
-                pass
 
-        def _st(it):
-            sym, nm, cur = it
-            try:
-                c15 = fetch_yahoo_candles(sym, "15m")
-                c1d = fetch_yahoo_candles(sym, "1d")
-                if len(c1d) < 40:
-                    return None
-                sc_s = score_pick_signals(c15 if len(c15) >= 40 else c1d, "단타")
-                sc_w = score_pick_signals(c1d, "스윙")
-                last, prev = c1d[-1]["c"], c1d[-2]["c"]
-                chg = round((last - prev) / prev * 100.0, 2)
-                base = {
-                    "query": sym, "name": nm,
-                    "price_txt": fmt_krw_str(last) if cur == "KRW" else f"${last:,.2f}",
-                    "chg_pct": chg,
-                }
-                return (
-                    {**base, "score": sc_s["score"], "prob": sc_s["prob"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
-                    {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
-                )
-            except Exception:
-                return None
-
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=24)
+    def _st(it):
+        sym, nm, cur = it
         try:
-            c_fut = [ex.submit(_scan_coin, t) for t in top_coins]
-            s_fut = [ex.submit(_st, it) for it in st_cands]
-            concurrent.futures.wait(c_fut + s_fut, timeout=8.0)
-            c_res = [f.result() for f in c_fut if f.done() and not f.exception() and f.result() is not None]
-            s_rows = [f.result() for f in s_fut if f.done() and not f.exception() and f.result() is not None]
-        finally:
-            ex.shutdown(wait=False, cancel_futures=True)
+            c15 = fetch_yahoo_candles(sym, "15m")
+            c1d = fetch_yahoo_candles(sym, "1d")
+            if len(c1d) < 40:
+                return None
+            sc_s = score_pick_signals(c15 if len(c15) >= 40 else c1d, "단타")
+            sc_w = score_pick_signals(c1d, "스윙")
+            last, prev = c1d[-1]["c"], c1d[-2]["c"]
+            chg = round((last - prev) / prev * 100.0, 2)
+            base = {
+                "query": sym, "name": nm,
+                "price_txt": fmt_krw_str(last) if cur == "KRW" else f"${last:,.2f}",
+                "chg_pct": chg,
+            }
+            return (
+                {**base, "score": sc_s["score"], "prob": sc_s["prob"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
+                {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
+            )
+        except Exception:
+            return None
 
-        coin_scalp = sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
-        coin_swing = sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
-        kr_scalp = sorted([x[0] for x in s_rows if x[0]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
-        kr_swing = sorted([x[1] for x in s_rows if x[1]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
-        us_scalp = sorted([x[0] for x in s_rows if not x[0]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
-        us_swing = sorted([x[1] for x in s_rows if not x[1]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+    try:
+        futs = [ex.submit(_st, it) for it in cands]
+        concurrent.futures.wait(futs, timeout=4.5)
+        rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    return {
+        "scalp": sorted([x[0] for x in rows], key=lambda x: x["score"], reverse=True)[:5],
+        "swing": sorted([x[1] for x in rows], key=lambda x: x["score"], reverse=True)[:5],
+    }
 
-        payload = {
-            "ok": True,
-            "scalp": {"coins": coin_scalp, "kr_stocks": kr_scalp, "us_stocks": us_scalp},
-            "swing": {"coins": coin_swing, "kr_stocks": kr_swing, "us_stocks": us_swing},
-        }
-        if coin_swing and kr_swing and us_swing:
-            _PICKS_CACHE["ts"] = now
-            _PICKS_CACHE["data"] = payload
-        return jsonify(payload)
+
+@app.get("/api/picks")
+def api_picks():
+    sub = request.args.get("sub")
+    fresh = request.args.get("fresh") == "1"
+    try:
+        now = time.time()
+        if sub in ("coins", "kr_stocks", "us_stocks"):
+            ent = _PICKS_SUB_CACHE.get(sub)
+            if not fresh and ent and (now - ent["ts"]) < 300 and ent["data"]["swing"]:
+                d = ent["data"]
+            else:
+                d = _scan_picks_sub(sub)
+                if d["swing"]:
+                    _PICKS_SUB_CACHE[sub] = {"ts": now, "data": d}
+            return jsonify(ok=True, sub=sub, scalp={sub: d["scalp"]}, swing={sub: d["swing"]})
+
+        out_scalp, out_swing = {}, {}
+        for k in ("coins", "kr_stocks", "us_stocks"):
+            ent = _PICKS_SUB_CACHE.get(k)
+            if not fresh and ent and (now - ent["ts"]) < 300 and ent["data"]["swing"]:
+                d = ent["data"]
+            else:
+                d = _scan_picks_sub(k)
+                if d["swing"]:
+                    _PICKS_SUB_CACHE[k] = {"ts": now, "data": d}
+            out_scalp[k] = d["scalp"]
+            out_swing[k] = d["swing"]
+        return jsonify(ok=True, scalp=out_scalp, swing=out_swing)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
 
 
 def _warm_picks_bg():
-    try:
-        requests.get("http://127.0.0.1:" + str(os.environ.get("PORT", 8080)) + "/api/picks", timeout=12)
-    except Exception:
-        pass
+    while True:
+        for k in ("coins", "kr_stocks", "us_stocks"):
+            try:
+                d = _scan_picks_sub(k)
+                if d["swing"]:
+                    _PICKS_SUB_CACHE[k] = {"ts": time.time(), "data": d}
+            except Exception:
+                pass
+            time.sleep(1.5)
+        time.sleep(240)
 
 
 import threading as _threading
-_threading.Timer(2.0, _warm_picks_bg).start()
+_threading.Thread(target=_warm_picks_bg, daemon=True).start()
 
 
 MACRO_EVENTS_KST = [

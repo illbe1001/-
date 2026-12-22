@@ -1248,7 +1248,7 @@ function renderFeeCfgBox(){
 
 const PAPER_KEY = 'hyodo_paper_v1';
 function loadPaperState(){
-  const def = { seed: 10000000, cash: 10000000, pending: [], open: [], closed: [] };
+  const def = { seed: 10000000, cash: 10000000, pending: [], open: [], closed: [], missed: [] };
   try{
     const raw = localStorage.getItem(PAPER_KEY);
     if(!raw) return def;
@@ -1259,6 +1259,7 @@ function loadPaperState(){
       pending: Array.isArray(p.pending) ? p.pending : [],
       open: Array.isArray(p.open) ? p.open : [],
       closed: Array.isArray(p.closed) ? p.closed : [],
+      missed: Array.isArray(p.missed) ? p.missed : [],
     };
   }catch(_){ return def; }
 }
@@ -1409,8 +1410,18 @@ async function syncPaperPracticePrices(qMap){
   const stillPending = [];
   for(const pd of st.pending){
     const d = fetched[pd.query];
-    if(d && Number(d.price_display) > 0 && Number(d.price_display) <= pd.targetEntry && st.cash >= pd.alloc){
-      const cur = Number(d.price_display);
+    const cur = d ? Number(d.price_display) : 0;
+    if(cur > 0 && pd.tp && cur >= pd.tp){
+      st.missed = st.missed || [];
+      st.missed.unshift({ name: pd.name, query: pd.query, kind: pd.kind, modeLabel: pd.modeLabel, tp: pd.tp, currency: pd.currency, at: _paperTime() });
+      st.missed = st.missed.slice(0, 10);
+      changed = true;
+      if('Notification' in window && Notification.permission === 'granted'){
+        try{ new Notification(`⏭️ 타점 지나감 (예약 취소) · ${pd.name}`, { body: `진입가 안 오고 목표가(${fmtHoldPrice(pd.tp, pd.currency)}) 먼저 도달해 자동 취소됐어요.` }); }catch(_){}
+      }
+      continue;
+    }
+    if(cur > 0 && cur <= pd.targetEntry && st.cash >= pd.alloc){
       st.cash -= pd.alloc;
       const sn = _paperSnap(d);
       st.open.push({
@@ -1497,6 +1508,11 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
           </div>
           <button class="chip" onclick="cancelPaperPending(${p.id})">예약취소</button>
         </div>`).join('') + `</div>`;
+  }
+
+  if(st.missed && st.missed.length){
+    html += `<div style="font-size:12.5px;color:var(--quiet);margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--fill)">⏭️ <strong>타점 지나감 (자동 예약 취소):</strong> ` +
+      st.missed.slice(0, 3).map(m => `${m.name}(${m.at})`).join(' · ') + `</div>`;
   }
 
   if(st.open.length){
@@ -2006,8 +2022,11 @@ async function renderAlertsView(){
       { label: '3차 매수존', val: sw.buy3 },
     ].filter(x => x.val && x.val > 0);
     const nearBuy = buys.find(b => Math.abs(b.val - curP) / curP <= 0.03);
+    const hasHold = Boolean(localStorage.getItem('hold_avg_' + fItem.query));
     if(nearBuy){
       favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `💧 ${nearBuy.label}(${fmtHoldRange(nearBuy.val, cur)}) 근처·도달! 분할 매수 체크하세요.` });
+    } else if(!hasHold && tp1 && curP >= tp1){
+      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `⏭️ 타점 지나감 · 목표가(${fmtHoldPrice(tp1, cur)}) 먼저 도달 (새 자리 확인)` });
     } else if(tp1 && curP >= tp1 * 0.97){
       favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🟡 1차 목표가(${fmtHoldRange(tp1, cur)}) 근처·도달!` });
     }

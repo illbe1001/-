@@ -863,10 +863,11 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]
     co, ch, cl_p, ccl, crng, cbody, cup, cdn, cpos, cret = _stats(cur)
     _, _, _, _, p2rng, p2body, _, _, _, p2ret = _stats(prev2)
 
-    # 1. 고점권 도지 또는 긴 윗꼬리 유성형 (전일 또는 금일)
+    # 1. 고점권 도지 또는 긴 윗꼬리 유성형 (전일 또는 금일 — 단, 금일 강한 양봉으로 몸통이 꽉 찬 경우는 제외)
     prev_high_doji = ppos >= 0.65 and (pbody <= prng * 0.22 or pup >= prng * 0.55)
     cur_high_doji = cpos >= 0.68 and (cup >= crng * 0.58 or (cbody <= crng * 0.18 and cpos >= 0.72))
-    if prev_high_doji or cur_high_doji:
+    cur_clean_bull = (ccl > co) and (cret >= 0.018) and (cup <= crng * 0.38)
+    if cur_high_doji or (prev_high_doji and not cur_clean_bull):
         return {
             "score_delta": -18,
             "pct_delta": -7,
@@ -875,28 +876,35 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]
             "warn": "일봉 고점권 도지·윗꼬리 캔들이 떠서 단기 차익실현(꺾임) 위험이 있어요.",
         }
 
-    # 2. 전일 일봉 뚜렷한 음봉
-    if pcl < po and (pret <= -0.018 or (pbody >= prng * 0.55 and pret <= -0.008)):
-        return {
-            "score_delta": -16,
-            "pct_delta": -6,
-            "tone": "bear",
-            "tag": "전일 일봉 음봉 주의",
-            "warn": "전날 일봉이 음봉으로 마감해 시초가·추가 눌림 주의가 필요해요.",
-        }
-
-    # 3. 바닥권 모닝스타(샛별형) / 망치형 / 강한 양봉 반등
+    # 2. 오늘 봉이 어제 음봉을 무효화한 반전·강한 양봉 (장악형 / 샛별형 / 망치형 / 강한 양봉 반등)
+    is_bull_engulfing = (pcl < po) and (ccl > co) and (ccl >= po) and (cbody >= prng * 0.45) and (cup <= crng * 0.45)
     is_morning_star = (p2ret <= -0.012) and (pbody <= prng * 0.28) and (ccl > co and cret >= 0.012)
     is_hammer = (cpos <= 0.45 and cdn >= crng * 0.55 and ccl >= co) or (ppos <= 0.45 and pdn >= prng * 0.55 and pcl >= po)
-    is_strong_bull = (ccl > co and cret >= 0.022 and cpos <= 0.75)
-    if is_morning_star or is_hammer or is_strong_bull:
-        tag = "일봉 샛별형 반등" if is_morning_star else ("일봉 망치형 반등" if is_hammer else "일봉 양봉 반등")
+    is_strong_bull = (ccl > co and cret >= 0.020 and cup <= crng * 0.45)
+    if is_bull_engulfing or is_morning_star or is_hammer or is_strong_bull:
+        tag = (
+            "일봉 양봉 장악 반등"
+            if is_bull_engulfing
+            else ("일봉 샛별형 반등" if is_morning_star else ("일봉 망치형 반등" if is_hammer else "일봉 양봉 반등"))
+        )
         return {
             "score_delta": 14,
             "pct_delta": 5,
             "tone": "bull",
             "tag": tag,
             "warn": "",
+        }
+
+    # 3. 전일 일봉 뚜렷한 음봉 + 오늘도 아직 반등이 약할 때만 주의
+    prev_bear = (pcl < po) and (pret <= -0.018 or (pbody >= prng * 0.55 and pret <= -0.008))
+    cur_weak = (ccl <= co) or (cret < 0.010 and ccl < po)
+    if prev_bear and cur_weak:
+        return {
+            "score_delta": -16,
+            "pct_delta": -6,
+            "tone": "bear",
+            "tag": "전일 일봉 음봉 주의",
+            "warn": "전날 일봉이 음봉으로 마감했고 오늘도 뚜렷한 반등이 없어 추가 눌림 주의가 필요해요.",
         }
 
     return {"score_delta": 0, "pct_delta": 0, "tone": "neu", "tag": "", "warn": ""}

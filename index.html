@@ -621,6 +621,80 @@ function renderPlanBox(){
       </div>
       ${scHtml}`;
   }
+
+  const lm = getLockedMeta(currentQuery);
+  const isLockedHere = !!(lm && lm.locked && lm.mode === currentMode);
+  const modeNames = { scalp: '⚡ 초단타', day: '🔥 단타', swing_long: '🌊 스윙·장기' };
+  const otherLockedNote = (lm && lm.locked && lm.mode !== currentMode)
+    ? `<div style="font-size:12px;color:var(--warn);margin-top:3px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
+    : '';
+  box.innerHTML += `
+    <label style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
+      <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${currentMode}', this.checked)" style="width:20px;height:20px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:800">${isLockedHere ? `☑️ ${modeNames[currentMode]} 진입 완료 · 내 보유에 고정 저장됨 (${lm.lockedAt || ''})` : `☐ ${modeNames[currentMode]} 포지션 진입 완료 (내 보유로 넘기기)`}</div>
+        <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.4">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : '체크하면 지금 시점의 진입가·손절가·익절 목표가가 그대로 고정 저장돼요.'}</div>
+        ${otherLockedNote}
+      </div>
+    </label>`;
+}
+
+function getLockedMeta(q){
+  try{
+    const raw = localStorage.getItem('hold_meta_' + q);
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(_){ return null; }
+}
+
+function toggleModePosition(mode, isChecked){
+  if(!lastData || !currentQuery) return;
+  if(!isChecked){
+    try{
+      localStorage.removeItem('hold_avg_' + currentQuery);
+      localStorage.removeItem('hold_meta_' + currentQuery);
+    }catch(_){}
+    const inp = document.getElementById('avg-input');
+    if(inp) inp.value = '';
+    const hr = document.getElementById('hold-result');
+    if(hr) hr.innerHTML = '';
+    renderPlanBox();
+    return;
+  }
+  const m = (lastData.modes && lastData.modes[mode]) || {};
+  const z = m.zones || {};
+  const entryVal = Number(lastData.price_display);
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const modeNames = { scalp: '초단타', day: '단타', swing_long: '스윙·장기' };
+  const tp1 = z.tp || z.tp1 || z.sc1 || null;
+  const tp2 = z.tp2 || z.sc2 || null;
+  const meta = {
+    query: currentQuery,
+    name: lastData.name || currentQuery,
+    avg: entryVal,
+    currency: lastData.currency || 'KRW',
+    kind: lastData.kind || 'coin',
+    locked: true,
+    mode,
+    modeLabel: modeNames[mode] || mode,
+    lockedAt: `${hh}:${mm}`,
+    lockedStop: z.stop || null,
+    lockedTp1: tp1,
+    lockedTp2: tp2,
+    lockedStopText: m.stop || '',
+    lockedTargetText: m.target || m.sc1 || m.target1 || '',
+    lockedTarget2Text: m.sc2 || m.target2 || ''
+  };
+  try{
+    localStorage.setItem('hold_avg_' + currentQuery, String(entryVal));
+    localStorage.setItem('hold_meta_' + currentQuery, JSON.stringify(meta));
+  }catch(_){}
+  const inp = document.getElementById('avg-input');
+  if(inp) inp.value = entryVal;
+  renderHoldingResult(entryVal);
+  renderPlanBox();
 }
 
 function renderTfGroup(tfs, groupId, defaultIdx){
@@ -823,11 +897,14 @@ function calcHolding(){
       localStorage.removeItem('hold_meta_' + currentQuery);
     }catch(_){}
     document.getElementById('hold-result').innerHTML = '';
+    renderPlanBox();
     return;
   }
   try{
+    const prev = getLockedMeta(currentQuery) || {};
     localStorage.setItem('hold_avg_' + currentQuery, String(val));
     localStorage.setItem('hold_meta_' + currentQuery, JSON.stringify({
+      ...prev,
       query: currentQuery,
       name: lastData.name || currentQuery,
       avg: val,
@@ -929,17 +1006,24 @@ async function renderHoldingsView(){
     const isGain = pct >= 0;
     const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
     const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
-    const tp1 = sw.tp1 || sw.sc1 || dy.tp || curP * 1.12;
-    const tp2 = sw.tp2 || sw.sc2 || curP * 1.25;
-    const stopP = sw.stop || curP * 0.85;
+    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (sw.tp1 || sw.sc1 || dy.tp || curP * 1.12);
+    const tp2 = (item.locked && item.lockedTp2) ? item.lockedTp2 : (sw.tp2 || sw.sc2 || curP * 1.25);
+    const stopP = (item.locked && item.lockedStop) ? item.lockedStop : (sw.stop || curP * 0.85);
+    const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊');
+    const lockedTag = item.locked ? `<span class="badge b-warn" style="margin-left:4px;font-size:11px">${modeEmoji} ${item.modeLabel || ''} · ${item.lockedAt || ''} 고정</span>` : '';
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
     const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
-    const tip = isGain
-      ? (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`)
-      : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`;
+    const tip = item.locked
+      ? (curP >= tp1 ? `🎯 고정 익절가 도달 (${fmtHoldPrice(tp1, cur)})` : (curP <= stopP ? `🚨 고정 손절선 이탈 (${fmtHoldPrice(stopP, cur)})` : `📌 고정 익절 ${fmtHoldPrice(tp1, cur)} · 손절 ${fmtHoldPrice(stopP, cur)}`))
+      : (isGain
+        ? (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`)
+        : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`);
 
     let detailHtml = '';
+    if(item.locked){
+      detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
+    }
     if(isGain){
       detailHtml = `
         <div style="margin-bottom:6px">🟡 <strong>1차 목표가(절반 익절):</strong> ${fmtHoldRange(tp1, cur)}<br><span style="color:var(--quiet)">여기 오면 욕심내지 말고 절반 먼저 수익 챙기세요.</span></div>
@@ -968,7 +1052,7 @@ async function renderHoldingsView(){
     return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:8px" onclick="toggleHoldDetail(${idx})">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
-          <div style="font-size:16px;font-weight:800">${d.name} <span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
+          <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${d.name}</span>${lockedTag}<span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
           <div style="font-size:13px;color:var(--quiet);margin-top:3px">내 평단 ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)}</div>
           <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
         </div>
@@ -994,11 +1078,15 @@ function renderHoldingResult(avg){
   const cur = lastData.currency || 'KRW';
   const pct = ((curP - avg) / avg) * 100;
   const isGain = pct >= 0;
+  const lm = getLockedMeta(currentQuery);
   const sw = (lastData.modes && lastData.modes.swing_long && lastData.modes.swing_long.zones) || {};
   const dy = (lastData.modes && lastData.modes.day && lastData.modes.day.zones) || {};
-  const tp1 = sw.tp1 || sw.sc1 || dy.tp || curP * 1.12;
-  const tp2 = sw.tp2 || sw.sc2 || curP * 1.25;
-  const stopP = sw.stop || curP * 0.85;
+  const tp1 = (lm && lm.locked && lm.lockedTp1) ? lm.lockedTp1 : (sw.tp1 || sw.sc1 || dy.tp || curP * 1.12);
+  const tp2 = (lm && lm.locked && lm.lockedTp2) ? lm.lockedTp2 : (sw.tp2 || sw.sc2 || curP * 1.25);
+  const stopP = (lm && lm.locked && lm.lockedStop) ? lm.lockedStop : (sw.stop || curP * 0.85);
+  const lockedBar = (lm && lm.locked)
+    ? `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:6px">📌 <strong>${lm.modeLabel} (${lm.lockedAt || ''}) 고정 타점</strong> · 손절 ${fmtHoldPrice(stopP, cur)} · 익절 ${fmtHoldPrice(tp1, cur)}${lm.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</div>`
+    : '';
   const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
   const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
   const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
@@ -1032,6 +1120,7 @@ function renderHoldingResult(avg){
         <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
         <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
       </div>
+      ${lockedBar}
       <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px;font-weight:700">${getWaveOutlook(lastData, isGain)}</div>
       <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px">${action1}</div>
       <div style="font-size:13.5px;line-height:1.5">${action2}</div>

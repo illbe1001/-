@@ -23,6 +23,7 @@ CATEGORY_PRESETS = {
         {"label": "스타크넷", "query": "STRK"},
     ],
     "kr_stocks": [
+        {"label": "코스피", "query": "^KS11"},
         {"label": "삼성전자", "query": "005930.KS"},
         {"label": "SK하이닉스", "query": "000660.KS"},
         {"label": "LG에너지솔루션", "query": "373220.KS"},
@@ -34,6 +35,7 @@ CATEGORY_PRESETS = {
         {"label": "NAVER", "query": "035420.KS"},
     ],
     "us_stocks": [
+        {"label": "나스닥", "query": "^IXIC"},
         {"label": "AAPL (애플)", "query": "AAPL"},
         {"label": "NVDA (엔비디아)", "query": "NVDA"},
         {"label": "MSFT (마이크로소프트)", "query": "MSFT"},
@@ -51,6 +53,7 @@ UPBIT_NAME_MAP = {
 }
 
 US_NAME_MAP = {
+    "^IXIC": "나스닥 지수",
     "AAPL": "AAPL (애플)", "NVDA": "NVDA (엔비디아)", "MSFT": "MSFT (마이크로소프트)",
     "AMZN": "AMZN (아마존)", "GOOGL": "GOOGL (구글)", "META": "META (메타)",
     "TSLA": "TSLA (테슬라)", "SOXL": "SOXL (반도체 3배)", "PLTR": "PLTR (팔란티어)",
@@ -59,6 +62,7 @@ US_NAME_MAP = {
 }
 
 KR_NAME_MAP = {
+    "^KS11": "코스피 지수",
     "005930.KS": "삼성전자", "000660.KS": "SK하이닉스", "373220.KS": "LG에너지솔루션",
     "207940.KS": "삼성바이오로직스", "005380.KS": "현대차", "000270.KS": "기아",
     "068270.KS": "셀트리온", "105560.KS": "KB금융", "035420.KS": "NAVER",
@@ -81,6 +85,8 @@ STOCK_ALIASES = {
     "애플": "AAPL", "엔비디아": "NVDA", "마이크로소프트": "MSFT",
     "아마존": "AMZN", "구글": "GOOGL", "메타": "META", "테슬라": "TSLA",
     "금": "411060.KS", "KRX금현물": "411060.KS", "골드": "GLD", "국제금": "GC=F",
+    "코스피": "^KS11", "코스피지수": "^KS11", "KOSPI": "^KS11",
+    "나스닥": "^IXIC", "나스닥지수": "^IXIC", "NASDAQ": "^IXIC",
 }
 
 COIN_RULES_USD = {
@@ -291,10 +297,12 @@ def resolve_input(raw_q: str) -> Dict[str, str]:
         return {"kind": "coin", "coin": c, "name": get_upbit_krw_names().get(c, c)}
     if q_clean in STOCK_ALIASES:
         s = STOCK_ALIASES[q_clean]
-        cur = "KRW" if s.endswith((".KS", ".KQ")) else "USD"
+        cur = "KRW" if (s.endswith((".KS", ".KQ")) or s in KR_NAME_MAP) else "USD"
         nm = US_NAME_MAP.get(s, q_clean) if cur == "USD" else KR_NAME_MAP.get(s, q_clean)
         return {"kind": "stock", "symbol": s, "name": nm, "currency": cur}
 
+    if q_up in KR_NAME_MAP:
+        return {"kind": "stock", "symbol": q_up, "name": KR_NAME_MAP[q_up], "currency": "KRW"}
     if q_up in US_NAME_MAP:
         return {"kind": "stock", "symbol": q_up, "name": US_NAME_MAP[q_up], "currency": "USD"}
     if q_up.startswith("KRW-"):

@@ -837,12 +837,81 @@ def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
     }
 
 
+def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    if not d_cs or len(d_cs) < 4:
+        return {"score_delta": 0, "pct_delta": 0, "tone": "neu", "tag": "", "warn": ""}
+    win = d_cs[-10:]
+    hi10 = max(float(c["h"]) for c in win)
+    lo10 = min(float(c["l"]) for c in win)
+    span10 = max(1e-9, hi10 - lo10)
+
+    prev = d_cs[-2]
+    cur = d_cs[-1]
+    prev2 = d_cs[-3]
+
+    def _stats(c):
+        o, h, l, cl = float(c["o"]), float(c["h"]), float(c["l"]), float(c["c"])
+        rng = max(1e-9, h - l)
+        body = abs(cl - o)
+        up_w = h - max(o, cl)
+        dn_w = min(o, cl) - l
+        pos = (cl - lo10) / span10
+        ret = (cl - o) / max(1e-9, o)
+        return o, h, l, cl, rng, body, up_w, dn_w, pos, ret
+
+    po, ph, pl, pcl, prng, pbody, pup, pdn, ppos, pret = _stats(prev)
+    co, ch, cl_p, ccl, crng, cbody, cup, cdn, cpos, cret = _stats(cur)
+    _, _, _, _, p2rng, p2body, _, _, _, p2ret = _stats(prev2)
+
+    # 1. 고점권 도지 또는 긴 윗꼬리 유성형 (전일 또는 금일)
+    prev_high_doji = ppos >= 0.65 and (pbody <= prng * 0.22 or pup >= prng * 0.55)
+    cur_high_doji = cpos >= 0.68 and (cup >= crng * 0.58 or (cbody <= crng * 0.18 and cpos >= 0.72))
+    if prev_high_doji or cur_high_doji:
+        return {
+            "score_delta": -18,
+            "pct_delta": -7,
+            "tone": "bear",
+            "tag": "고점 도지·위꼬리 주의",
+            "warn": "일봉 고점권 도지·윗꼬리 캔들이 떠서 단기 차익실현(꺾임) 위험이 있어요.",
+        }
+
+    # 2. 전일 일봉 뚜렷한 음봉
+    if pcl < po and (pret <= -0.018 or (pbody >= prng * 0.55 and pret <= -0.008)):
+        return {
+            "score_delta": -16,
+            "pct_delta": -6,
+            "tone": "bear",
+            "tag": "전일 일봉 음봉 주의",
+            "warn": "전날 일봉이 음봉으로 마감해 시초가·추가 눌림 주의가 필요해요.",
+        }
+
+    # 3. 바닥권 모닝스타(샛별형) / 망치형 / 강한 양봉 반등
+    is_morning_star = (p2ret <= -0.012) and (pbody <= prng * 0.28) and (ccl > co and cret >= 0.012)
+    is_hammer = (cpos <= 0.45 and cdn >= crng * 0.55 and ccl >= co) or (ppos <= 0.45 and pdn >= prng * 0.55 and pcl >= po)
+    is_strong_bull = (ccl > co and cret >= 0.022 and cpos <= 0.75)
+    if is_morning_star or is_hammer or is_strong_bull:
+        tag = "일봉 샛별형 반등" if is_morning_star else ("일봉 망치형 반등" if is_hammer else "일봉 양봉 반등")
+        return {
+            "score_delta": 14,
+            "pct_delta": 5,
+            "tone": "bull",
+            "tag": tag,
+            "warn": "",
+        }
+
+    return {"score_delta": 0, "pct_delta": 0, "tone": "neu", "tag": "", "warn": ""}
+
+
 def summarize_tf_group(
     tfs: List[Dict[str, Any]],
     label: str,
     entry_hint: Optional[str] = None,
     c1m_cs: Optional[List[Dict[str, Any]]] = None,
+    daily_candle: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
+    cdl_delta = int((daily_candle or {}).get("pct_delta") or 0)
+    cdl_tag = (daily_candle or {}).get("tag") or ""
+    cdl_suffix = f" · 🕯️ {cdl_tag}" if cdl_tag else ""
     if "단타" in label and len(tfs) >= 4:
         t1 = tfs[0]
         upper = tfs[1:]
@@ -864,7 +933,7 @@ def summarize_tf_group(
             for k in ("rsi", "stoch", "macd")
         )
         entry_pct = (e_pts / 3.0) * 100.0
-        pct = round(max(12.0, min(90.0, upper_pct * 0.65 + entry_pct * 0.35)))
+        pct = round(max(12.0, min(90.0, upper_pct * 0.65 + entry_pct * 0.35 + cdl_delta)))
 
         vol_txt = ""
         if c1m_cs and len(c1m_cs) >= 22:
@@ -875,34 +944,39 @@ def summarize_tf_group(
                 vol_txt = " · 1분봉 거래량↑"
 
         pos_ref = f"위 진입 범위({entry_hint})" if entry_hint else "위 초단타·단타 진입 범위"
-        if upper_pct >= 56 and e_bull >= 2:
+        if upper_pct >= 56 and e_bull >= 2 and cdl_delta >= 0:
             return {
                 "pct": pct, "type": "bull",
-                "text": f"🟢 지금 진입 유리 (약 {pct}%) · 5·15분 흐름에 1분봉 신호 {e_bull}개 겹침{vol_txt}. {pos_ref} 부근이면 노려보세요!",
+                "text": f"🟢 지금 진입 유리 (약 {pct}%) · 5·15분 흐름에 1분봉 신호 {e_bull}개 겹침{vol_txt}{cdl_suffix}. {pos_ref} 부근이면 노려보세요!",
+            }
+        if upper_pct >= 56 and e_bull >= 2 and cdl_delta < 0:
+            return {
+                "pct": pct, "type": "warn",
+                "text": f"🟡 분봉은 좋으나 일봉 주의 (약 {pct}%) · 1·5·15분 신호는 떴지만{cdl_suffix}. 비중 줄이고 손절선 짧게 보세요!",
             }
         if upper_pct >= 52 and e_bull == 1:
             return {
                 "pct": pct, "type": "warn",
-                "text": f"🟡 반등 시동 (약 {pct}%) · 5·15분은 좋고 1분봉 신호 1개 막 뜸{vol_txt}. {pos_ref} 안에서 1개 더 겹치면 좋아요.",
+                "text": f"🟡 반등 시동 (약 {pct}%) · 5·15분은 좋고 1분봉 신호 1개 막 뜸{vol_txt}{cdl_suffix}. {pos_ref} 안에서 1개 더 겹치면 좋아요.",
             }
         if upper_pct >= 52 and e_bull == 0:
             return {
                 "pct": pct, "type": "warn",
-                "text": f"🟡 자리 대기 (약 {pct}%) · 5·15분 흐름은 좋은데 1분봉 눌림 중이에요. {pos_ref}에서 1분봉 골크 나올 때 진입!",
+                "text": f"🟡 자리 대기 (약 {pct}%) · 5·15분 흐름은 좋은데 1분봉 눌림 중이에요{cdl_suffix}. {pos_ref}에서 1분봉 골크 나올 때 진입!",
             }
         if upper_pct < 45 and e_bull >= 2:
             return {
                 "pct": pct, "type": "warn",
-                "text": f"🟡 역추세 단타 주의 (약 {pct}%) · 1분봉은 튀지만 5·15·60분 힘이 약해요. 짧게만 먹고 손절선 칼같이!",
+                "text": f"🟡 역추세 단타 주의 (약 {pct}%) · 1분봉은 튀지만 5·15·60분 힘이 약해요{cdl_suffix}. 짧게만 먹고 손절선 칼같이!",
             }
         if pct < 42 or (upper_pct < 45 and e_bear >= 2):
             return {
                 "pct": pct, "type": "bear",
-                "text": f"🔴 진입 보류 (약 {pct}%) · 1·5·15·60분 모두 하락 힘이 강해요. 바닥 다질 때까지 쉬어가세요.",
+                "text": f"🔴 진입 보류 (약 {pct}%) · 1·5·15·60분 모두 하락 힘이 강해요{cdl_suffix}. 바닥 다질 때까지 쉬어가세요.",
             }
         return {
             "pct": pct, "type": "warn",
-            "text": f"🟡 관망 (약 {pct}%) · 힘겨루기 구간이에요. {pos_ref}에서 1분봉 골크 나올 때만 들어가세요.",
+            "text": f"🟡 관망 (약 {pct}%) · 힘겨루기 구간이에요{cdl_suffix}. {pos_ref}에서 1분봉 골크 나올 때만 들어가세요.",
         }
 
     pts, total = 0.0, 0.0
@@ -914,13 +988,13 @@ def summarize_tf_group(
                 pts += 1.0
             elif tp in ("warn", "neu"):
                 pts += 0.48 if tp == "warn" else 0.45
-    pct = round(max(12.0, min(88.0, (pts / max(1.0, total)) * 100.0)))
+    pct = round(max(12.0, min(88.0, (pts / max(1.0, total)) * 100.0 + cdl_delta)))
     if pct >= 60:
-        return {"pct": pct, "type": "bull", "text": f"{label} 상승 확률 약 {pct}% · 매수 쪽 힘이 우세해요"}
+        return {"pct": pct, "type": "bull", "text": f"{label} 상승 확률 약 {pct}% · 매수 쪽 힘이 우세해요{cdl_suffix}"}
     if pct >= 42:
         wait_txt = "단타 진입가까지 기다려 보세요" if "단타" in label else "분할 매수존까지 기다려 보세요"
-        return {"pct": pct, "type": "warn", "text": f"{label} 상승 확률 약 {pct}% · 반반이라 {wait_txt}"}
-    return {"pct": pct, "type": "bear", "text": f"{label} 상승 확률 약 {pct}% · 아직 하락 쪽 힘이 강해 조심하세요"}
+        return {"pct": pct, "type": "warn", "text": f"{label} 상승 확률 약 {pct}% · 반반이라 {wait_txt}{cdl_suffix}"}
+    return {"pct": pct, "type": "bear", "text": f"{label} 상승 확률 약 {pct}% · 아직 하락 쪽 힘이 강해 조심하세요{cdl_suffix}"}
 
 
 def zigzag_pivots(candles: List[Dict[str, Any]], pct: float) -> List[Dict[str, Any]]:
@@ -1413,6 +1487,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         rule_note = "비트코인은 비트스탬프 월봉·주봉 대파동과 피보나치 기준으로 1·2·3차 매수존을 잡았어요." if coin == "BTC" else "스윙·장기는 월·주·일봉 큰 파동 + 피보나치 기준으로 1·2·3차 매수존과 손절을 잡았어요."
 
         pwr_d = detect_easy_power_signals(d_cs)
+        cdl_d = analyze_daily_candle(d_cs)
+        if cdl_d["warn"]:
+            for mk in ("scalp", "day"):
+                w_prev = modes[mk].get("warn") or ""
+                modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
         pwr_h = detect_easy_power_signals(c1h)
         trend_d = calc_easy_trend(np.array([c["c"] for c in d_cs]))
         timing_d = calc_easy_timing(np.array([c["h"] for c in d_cs]), np.array([c["l"] for c in d_cs]), np.array([c["c"] for c in d_cs]))
@@ -1469,11 +1548,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "power_daily": pwr_d, "power_hourly": pwr_h,
                 "trend": trend_d, "timing": timing_d,
                 "trend_short": trend_short, "timing_short": timing_short,
-                "overlap_scalp": score_pick_signals(c15, "단타"),
-                "overlap_swing": score_pick_signals(d_cs, "스윙"),
+                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=d_cs),
+                "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
                 "short_tfs": s_tfs, "long_tfs": l_tfs,
-                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
-                "summary_long": summarize_tf_group(l_tfs, "장투"),
+                "daily_candle": cdl_d,
+                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
+                "summary_long": summarize_tf_group(l_tfs, "장투", daily_candle=cdl_d),
             },
             "chart": chart_krw,
         }
@@ -1541,6 +1621,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     }
 
     pwr_d = detect_easy_power_signals(d_cs)
+    cdl_d = analyze_daily_candle(d_cs)
+    if cdl_d["warn"]:
+        for mk in ("scalp", "day"):
+            w_prev = modes[mk].get("warn") or ""
+            modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
     pwr_h = detect_easy_power_signals(c1h)
     trend_d = calc_easy_trend(np.array([c["c"] for c in d_cs]))
     timing_d = calc_easy_timing(np.array([c["h"] for c in d_cs]), np.array([c["l"] for c in d_cs]), np.array([c["c"] for c in d_cs]))
@@ -1588,11 +1673,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "power_daily": pwr_d, "power_hourly": pwr_h,
             "trend": trend_d, "timing": timing_d,
             "trend_short": trend_short, "timing_short": timing_short,
-            "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타"),
-            "overlap_swing": score_pick_signals(d_cs, "스윙"),
+            "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=d_cs),
+            "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
             "short_tfs": s_tfs, "long_tfs": l_tfs,
-            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
-            "summary_long": summarize_tf_group(l_tfs, "장투"),
+            "daily_candle": cdl_d,
+            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
+            "summary_long": summarize_tf_group(l_tfs, "장투", daily_candle=cdl_d),
         },
         "chart": d_cs[-60:],
     }
@@ -1689,7 +1775,7 @@ def _stoch_kd(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray, kp: int, 
     return k_arr, d_arr
 
 
-def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any]:
+def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Score candidate by Wave + all 4 MACD + all 7 Stoch Triple + all 5 RSI states."""
     if not cs or len(cs) < 40:
         return {"score": -99, "prob": 45, "tags": ["데이터 부족"], "count": 0}
@@ -1806,6 +1892,14 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any
     elif ichi["pos"] == "below":
         score -= 10
 
+    # 6. Daily candle pattern filter (bearish prev day / high doji penalty, reversal boost)
+    cdl_src = daily_cs if daily_cs is not None else (cs if tf_label == "스윙" else None)
+    if cdl_src:
+        cdl = analyze_daily_candle(cdl_src)
+        score += cdl["score_delta"]
+        if cdl["tag"]:
+            tags.append(cdl["tag"])
+
     cnt = len([t for t in tags if "주의" not in t and "꺾임" not in t])
     if not tags:
         tags.append("거래량 상위")
@@ -1845,8 +1939,8 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 sym = m.replace("KRW-", "")
                 c15 = fetch_upbit_candles(sym, "15m", 100)
                 c1d = fetch_upbit_candles(sym, "1d", 100)
-                sc_s = score_pick_signals(c15, "단타")
-                sc_w = score_pick_signals(c1d, "스윙")
+                sc_s = score_pick_signals(c15, "단타", daily_cs=c1d)
+                sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d)
                 base = {
                     "query": sym, "name": krw_coins.get(m, sym),
                     "price_txt": fmt_krw_str(float(t["trade_price"])),
@@ -1923,8 +2017,8 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             c1d = fetch_yahoo_candles(sym, "1d")
             if len(c1d) < 40:
                 return None
-            sc_s = score_pick_signals(c15 if len(c15) >= 40 else c1d, "단타")
-            sc_w = score_pick_signals(c1d, "스윙")
+            sc_s = score_pick_signals(c15 if len(c15) >= 40 else c1d, "단타", daily_cs=c1d)
+            sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d)
             last, prev = c1d[-1]["c"], c1d[-2]["c"]
             chg = round((last - prev) / prev * 100.0, 2)
             base = {

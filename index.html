@@ -226,6 +226,7 @@ body{
         <h3 class="sec-title" style="margin:0">💼 내 보유 종목 모아보기</h3>
         <button class="chip" onclick="renderHoldingsView()">🔄 새로고침</button>
       </div>
+      <div id="fee-cfg-box" style="margin-bottom:10px"></div>
       <div id="holds-body"></div>
     </div>
     <div class="card">
@@ -1079,6 +1080,7 @@ function toggleHoldDetail(idx){
 }
 
 async function renderHoldingsView(){
+  renderFeeCfgBox();
   const body = document.getElementById('holds-body');
   if(!body) return;
   const list = getAllHoldings();
@@ -1105,7 +1107,8 @@ async function renderHoldingsView(){
     }
     const curP = Number(d.price_display);
     const cur = d.currency || item.currency || 'KRW';
-    const pct = ((curP - item.avg) / item.avg) * 100;
+    const feeR = getFeeRate(d.kind, cur);
+    const pct = (((curP - item.avg) / item.avg) - feeR) * 100;
     const isGain = pct >= 0;
     const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
     const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
@@ -1166,7 +1169,7 @@ async function renderHoldingsView(){
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
           <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${d.name}</span>${lockedTag}<span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
-          <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)}</div>
+          <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)} <small>(수수료 ${(feeR*100).toFixed(2)}% 반영)</small></div>
           <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
@@ -1184,6 +1187,63 @@ async function renderHoldingsView(){
   const qMap = {};
   results.forEach(r => { if(r.d) qMap[r.item.query] = r.d; });
   renderPaperPractice(true, qMap);
+}
+
+const FEE_CFG_KEY = 'hyodo_fee_cfg_v1';
+function loadFeeCfg(){
+  const def = { coin: 0.10, kr: 0.21, us: 0.14 };
+  try{
+    const raw = localStorage.getItem(FEE_CFG_KEY);
+    if(!raw) return def;
+    const p = JSON.parse(raw);
+    return { coin: Number(p.coin ?? 0.10), kr: Number(p.kr ?? 0.21), us: Number(p.us ?? 0.14) };
+  }catch(_){ return def; }
+}
+function getFeeRate(kind, cur){
+  const c = loadFeeCfg();
+  if(kind === 'coin') return (c.coin || 0.10) / 100;
+  if(cur === 'KRW') return (c.kr ?? 0.21) / 100;
+  return (c.us ?? 0.14) / 100;
+}
+function updateFeeCfg(field, val){
+  const v = parseFloat(val);
+  if(isNaN(v) || v < 0 || v > 5) return;
+  const c = loadFeeCfg();
+  c[field] = Number(v.toFixed(3));
+  try{ localStorage.setItem(FEE_CFG_KEY, JSON.stringify(c)); }catch(_){}
+  renderHoldingsView();
+}
+function renderFeeCfgBox(){
+  const box = document.getElementById('fee-cfg-box');
+  if(!box) return;
+  const c = loadFeeCfg();
+  box.innerHTML = `
+    <details style="padding:10px 12px;border-radius:12px;background:var(--fill);font-size:12.5px">
+      <summary style="cursor:pointer;font-weight:800">⚙️ 수수료·거래세 설정 (실전·모의 공통: 코인 ${c.coin}% · 한국 ${c.kr}% · 미국 ${c.us}%)</summary>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span>🪙 코인 (업비트 왕복)</span>
+          <input type="number" step="0.01" value="${c.coin}" onchange="updateFeeCfg('coin', this.value)" style="width:76px;padding:4px 6px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right" />%
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <span>🇰🇷 한국주식 (왕복+세금)</span>
+          <div style="display:flex;gap:4px;align-items:center">
+            <button class="chip" style="padding:3px 7px;font-size:11.5px" onclick="updateFeeCfg('kr', 0.21)">우대 0.21%</button>
+            <button class="chip" style="padding:3px 7px;font-size:11.5px" onclick="updateFeeCfg('kr', 0.23)">일반 0.23%</button>
+            <input type="number" step="0.01" value="${c.kr}" onchange="updateFeeCfg('kr', this.value)" style="width:68px;padding:4px 6px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right" />%
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <span>🇺🇸 미국주식 (왕복)</span>
+          <div style="display:flex;gap:4px;align-items:center">
+            <button class="chip" style="padding:3px 7px;font-size:11.5px" onclick="updateFeeCfg('us', 0.07)">우대 0.07%</button>
+            <button class="chip" style="padding:3px 7px;font-size:11.5px" onclick="updateFeeCfg('us', 0.14)">평균 0.14%</button>
+            <button class="chip" style="padding:3px 7px;font-size:11.5px" onclick="updateFeeCfg('us', 0.50)">일반 0.50%</button>
+            <input type="number" step="0.01" value="${c.us}" onchange="updateFeeCfg('us', this.value)" style="width:68px;padding:4px 6px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right" />%
+          </div>
+        </div>
+      </div>
+    </details>`;
 }
 
 const PAPER_KEY = 'hyodo_paper_v1';
@@ -1312,11 +1372,12 @@ function sellPaperManual(id){
   if(idx < 0) return;
   const pos = st.open[idx];
   const exitP = Number(pos.lastPrice || pos.entry);
-  const netRet = ((exitP - pos.entry) / pos.entry) - 0.001;
+  const feeRate = getFeeRate(pos.kind, pos.currency);
+  const netRet = ((exitP - pos.entry) / pos.entry) - feeRate;
   const pnl = Math.round(pos.alloc * netRet);
   st.cash += (pos.alloc + pnl);
   st.open.splice(idx, 1);
-  const fee = Math.round(pos.alloc * 0.001);
+  const fee = Math.round(pos.alloc * feeRate);
   st.closed.unshift({
     name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason: '수동 매도',
     entry: pos.entry, exit: exitP, currency: pos.currency,
@@ -1377,10 +1438,11 @@ async function syncPaperPracticePrices(qMap){
     if(cur >= pos.tp) reason = '자동 익절';
     else if(cur <= pos.stop) reason = '자동 손절';
     if(reason){
-      const netRet = ((cur - pos.entry) / pos.entry) - 0.001;
+      const feeRate = getFeeRate(pos.kind, pos.currency);
+      const netRet = ((cur - pos.entry) / pos.entry) - feeRate;
       const pnl = Math.round(pos.alloc * netRet);
       st.cash += (pos.alloc + pnl);
-      const fee = Math.round(pos.alloc * 0.001);
+      const fee = Math.round(pos.alloc * feeRate);
       st.closed.unshift({
         name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason,
         entry: pos.entry, exit: cur, currency: pos.currency,
@@ -1408,7 +1470,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
   let openEval = 0;
   st.open.forEach(p => {
     const cur = Number(p.lastPrice || p.entry);
-    openEval += p.alloc + Math.round(p.alloc * (((cur - p.entry) / p.entry) - 0.001));
+    openEval += p.alloc + Math.round(p.alloc * (((cur - p.entry) / p.entry) - getFeeRate(p.kind, p.currency)));
   });
   const totalAsset = st.cash + openEval;
   const totalPnl = totalAsset - st.seed;
@@ -1441,7 +1503,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
     html += `<div style="font-size:13px;font-weight:800;margin:10px 0 6px">📈 모의 보유 중 (${st.open.length})</div><div class="pick-list">` +
       st.open.map(p => {
         const cur = Number(p.lastPrice || p.entry);
-        const netRet = ((cur - p.entry) / p.entry) - 0.001;
+        const netRet = ((cur - p.entry) / p.entry) - getFeeRate(p.kind, p.currency);
         const pnl = Math.round(p.alloc * netRet);
         return `
         <div class="pick-btn" style="cursor:default">
@@ -1583,7 +1645,8 @@ function renderHoldingResult(avg){
   if(!box || !lastData || !avg || avg <= 0) return;
   const curP = Number(lastData.price_display);
   const cur = lastData.currency || 'KRW';
-  const pct = ((curP - avg) / avg) * 100;
+  const feeR = getFeeRate(lastData.kind, cur);
+  const pct = (((curP - avg) / avg) - feeR) * 100;
   const isGain = pct >= 0;
   const lm = getLockedMeta(currentQuery);
   const sw = (lastData.modes && lastData.modes.swing_long && lastData.modes.swing_long.zones) || {};

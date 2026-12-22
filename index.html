@@ -1193,6 +1193,9 @@ async function renderAlertsView(){
 (function init(){
   const initData = window.initialData || {};
   renderTopAlertBanner(initData.upcoming_alert);
+  if(!initData.upcoming_alert){
+    fetch('api/load').then(r=>r.json()).then(d=>{ window.initialData = d; renderTopAlertBanner(d.upcoming_alert); }).catch(()=>{});
+  }
   defaultCategoriesData = initData.categories || {
     coins:[{label:'비트코인',query:'BTC'},{label:'이더리움',query:'ETH'},{label:'솔라나',query:'SOL'},{label:'엑스알피(리플)',query:'XRP'},{label:'에테나',query:'ENA'},{label:'스타크넷',query:'STRK'}],
     kr_stocks:[{label:'삼성전자',query:'005930.KS'},{label:'SK하이닉스',query:'000660.KS'},{label:'LG에너지솔루션',query:'373220.KS'},{label:'삼성바이오로직스',query:'207940.KS'},{label:'현대차',query:'005380.KS'},{label:'기아',query:'000270.KS'},{label:'셀트리온',query:'068270.KS'},{label:'KB금융',query:'105560.KS'},{label:'NAVER',query:'035420.KS'}],

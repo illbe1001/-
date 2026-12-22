@@ -1944,21 +1944,6 @@ function renderPicks(){
         }).join('') : '<div style="font-size:14px;color:var(--quiet);padding:12px 0">지금 조건에 맞는 종목을 찾는 중이에요. 잠시 후 새로고침해 보세요.</div>'}
       </div>
     </div>`;
-  prefetchPicks(list);
-}
-
-function prefetchPicks(list){
-  if(!Array.isArray(list) || !list.length) return;
-  list.slice(0, 5).forEach((it, idx) => {
-    const k = (it.query || '').toUpperCase();
-    const c = clientAnalyzeCache[k];
-    if(c && (Date.now() - c.ts) < 90000) return;
-    setTimeout(() => {
-      fetch(`api/analyze?q=${encodeURIComponent(it.query)}`).then(r=>r.json()).then(js=>{
-        if(js.ok && js.data) clientAnalyzeCache[k] = { ts: Date.now(), data: js.data };
-      }).catch(()=>{});
-    }, 150 * (idx + 1));
-  });
 }
 
 function openFromPick(q, kind){

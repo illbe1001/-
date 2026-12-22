@@ -263,6 +263,34 @@ let categoriesData = null;
 let defaultCategoriesData = null;
 let picksCache = null;
 let acTimer = null;
+let acAbort = null;
+const LOCAL_SEARCH_POOL = [
+  {query:'BTC',label:'비트코인 (BTC)',tag:'코인'},{query:'ETH',label:'이더리움 (ETH)',tag:'코인'},
+  {query:'XRP',label:'엑스알피(리플) (XRP)',tag:'코인'},{query:'SOL',label:'솔라나 (SOL)',tag:'코인'},
+  {query:'DOGE',label:'도지코인 (DOGE)',tag:'코인'},{query:'WIF',label:'도그위프햇 (WIF)',tag:'코인'},
+  {query:'ADA',label:'에이다 (ADA)',tag:'코인'},{query:'AVAX',label:'아발란체 (AVAX)',tag:'코인'},
+  {query:'SUI',label:'수이 (SUI)',tag:'코인'},{query:'ENA',label:'에테나 (ENA)',tag:'코인'},
+  {query:'STRK',label:'스타크넷 (STRK)',tag:'코인'},{query:'HYPE',label:'하이퍼리퀴드 (HYPE)',tag:'코인'},
+  {query:'NEAR',label:'니어프로토콜 (NEAR)',tag:'코인'},{query:'LINK',label:'체인링크 (LINK)',tag:'코인'},
+  {query:'SHIB',label:'시바이누 (SHIB)',tag:'코인'},{query:'PEPE',label:'페페 (PEPE)',tag:'코인'},
+  {query:'TRX',label:'트론 (TRX)',tag:'코인'},{query:'BCH',label:'비트코인캐시 (BCH)',tag:'코인'},
+  {query:'APT',label:'앱토스 (APT)',tag:'코인'},{query:'ARB',label:'아비트럼 (ARB)',tag:'코인'},
+  {query:'OP',label:'옵티미즘 (OP)',tag:'코인'},{query:'DOT',label:'폴카닷 (DOT)',tag:'코인'},
+  {query:'005930.KS',label:'삼성전자',tag:'한국주식'},{query:'000660.KS',label:'SK하이닉스',tag:'한국주식'},
+  {query:'373220.KS',label:'LG에너지솔루션',tag:'한국주식'},{query:'207940.KS',label:'삼성바이오로직스',tag:'한국주식'},
+  {query:'005380.KS',label:'현대차',tag:'한국주식'},{query:'000270.KS',label:'기아',tag:'한국주식'},
+  {query:'068270.KS',label:'셀트리온',tag:'한국주식'},{query:'105560.KS',label:'KB금융',tag:'한국주식'},
+  {query:'035420.KS',label:'NAVER',tag:'한국주식'},{query:'035720.KS',label:'카카오',tag:'한국주식'},
+  {query:'010690.KS',label:'화신',tag:'한국주식'},{query:'005490.KS',label:'POSCO홀딩스',tag:'한국주식'},
+  {query:'AAPL',label:'AAPL (애플)',tag:'미국주식'},{query:'NVDA',label:'NVDA (엔비디아)',tag:'미국주식'},
+  {query:'MSFT',label:'MSFT (마이크로소프트)',tag:'미국주식'},{query:'AMZN',label:'AMZN (아마존)',tag:'미국주식'},
+  {query:'GOOGL',label:'GOOGL (구글)',tag:'미국주식'},{query:'META',label:'META (메타)',tag:'미국주식'},
+  {query:'TSLA',label:'TSLA (테슬라)',tag:'미국주식'},{query:'SOXL',label:'SOXL (반도체 3배)',tag:'미국주식'},
+  {query:'TQQQ',label:'TQQQ (나스닥 3배)',tag:'미국주식'},{query:'PLTR',label:'PLTR (팔란티어)',tag:'미국주식'},
+  {query:'MSTR',label:'MSTR (마이크로스트래티지)',tag:'미국주식'},{query:'COIN',label:'COIN (코인베이스)',tag:'미국주식'},
+  {query:'AMD',label:'AMD (AMD)',tag:'미국주식'},{query:'IONQ',label:'IONQ (아이온큐)',tag:'미국주식'},
+  {query:'RKLB',label:'RKLB (로켓랩)',tag:'미국주식'},{query:'SMCI',label:'SMCI (슈퍼마이크로)',tag:'미국주식'}
+];
 let editMode = false;
 const FAV_KEY = 'parents_favs_v1';
 const CAT_KEY = 'parents_cats_v1';
@@ -437,20 +465,46 @@ function renderChips(){
   }
 }
 
+function renderSuggestBox(items){
+  const box = document.getElementById('ac-box');
+  if(!items || !items.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.innerHTML = items.map(it =>
+    `<button class="ac-item" onclick="pickSuggest('${it.query}')">
+      <span>${it.label}</span><span class="ac-tag">${it.tag}</span>
+    </button>`
+  ).join('');
+  box.classList.remove('hidden');
+}
+
+function getLocalSuggest(q){
+  const qc = q.replace(/\s+/g,'').toLowerCase();
+  const starts = [], contains = [];
+  for(const it of LOCAL_SEARCH_POOL){
+    const lc = it.label.replace(/\s+/g,'').toLowerCase();
+    const qu = it.query.toLowerCase();
+    if(lc.startsWith(qc) || qu.startsWith(qc)) starts.push(it);
+    else if(lc.includes(qc) || qu.includes(qc)) contains.push(it);
+  }
+  return starts.concat(contains).slice(0, 8);
+}
+
 async function fetchSuggest(q){
   const box = document.getElementById('ac-box');
-  if(!q || q.length < 1){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  if(!q || q.length < 1){
+    if(acAbort) acAbort.abort();
+    box.classList.add('hidden'); box.innerHTML = ''; return;
+  }
+  const local = getLocalSuggest(q);
+  if(local.length) renderSuggestBox(local);
   try{
-    const res = await fetch(`api/search?q=${encodeURIComponent(q)}`);
+    if(acAbort) acAbort.abort();
+    acAbort = new AbortController();
+    const res = await fetch(`api/search?q=${encodeURIComponent(q)}`, { signal: acAbort.signal });
     const js = await res.json();
-    const items = js.items || [];
-    if(!items.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
-    box.innerHTML = items.map(it =>
-      `<button class="ac-item" onclick="pickSuggest('${it.query}')">
-        <span>${it.label}</span><span class="ac-tag">${it.tag}</span>
-      </button>`
-    ).join('');
-    box.classList.remove('hidden');
+    const remote = js.items || [];
+    const seen = new Set(local.map(x => x.query.toUpperCase()));
+    const merged = local.concat(remote.filter(x => !seen.has((x.query||'').toUpperCase()))).slice(0, 10);
+    renderSuggestBox(merged);
   }catch(e){}
 }
 
@@ -1215,8 +1269,12 @@ async function renderAlertsView(){
   const inp = document.getElementById('q-input');
   inp.addEventListener('keydown', e => { if(e.key==='Enter') runAnalyze(); });
   inp.addEventListener('input', () => {
+    const val = inp.value.trim();
+    if(!val){ document.getElementById('ac-box').classList.add('hidden'); return; }
+    const loc = getLocalSuggest(val);
+    if(loc.length) renderSuggestBox(loc);
     clearTimeout(acTimer);
-    acTimer = setTimeout(() => fetchSuggest(inp.value.trim()), 180);
+    acTimer = setTimeout(() => fetchSuggest(val), 180);
   });
   renderChips();
   runAnalyze(initData.default_query || 'BTC');

@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>엄마·아빠 코인·주식 타점판</title>
+<style>
+:root{
+  --ground:#F6F7F9;--card:#FFFFFF;--fill:#F1F3F6;
+  --text:#111214;--quiet:#5A6068;--faint:#8E949E;
+  --key:#111214;--on-key:#FFFFFF;
+  --red:#E11D48;--red-bg:rgba(225,29,72,.10);
+  --blue:#2563EB;--blue-bg:rgba(37,99,235,.10);
+  --amber:#D97706;--amber-bg:rgba(217,119,6,.12);
+  --green:#059669;--green-bg:rgba(5,150,105,.11);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --ground:#101114;--card:#1B1D22;--fill:rgba(255,255,255,.08);
+    --text:#F4F5F7;--quiet:#B6BAC4;--faint:#7E8490;
+    --key:#F4F5F7;--on-key:#111214;
+    --red:#FB7185;--red-bg:rgba(251,113,133,.16);
+    --blue:#60A5FA;--blue-bg:rgba(96,165,250,.16);
+    --amber:#FBBF24;--amber-bg:rgba(251,191,36,.16);
+    --green:#34D399;--green-bg:rgba(52,211,153,.16);
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--ground);color:var(--text);
+  font-family:Pretendard,system-ui,-apple-system,sans-serif;
+  font-variant-numeric:tabular-nums;word-break:keep-all;
+  -webkit-tap-highlight-color:transparent;
+  padding-bottom:calc(32px + env(safe-area-inset-bottom));
+}
+.wrap{max-width:880px;margin:0 auto;padding:12px 14px 0}
+.cat-bar{
+  background:var(--card);padding:8px;border-radius:18px;margin-bottom:12px;
+  display:flex;flex-direction:column;gap:6px;
+}
+.cat-row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cat-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cat-row-2{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.cat-btn{
+  appearance:none;border:0;background:var(--fill);color:var(--text);
+  font:700 13px/1 Pretendard,sans-serif;padding:12px 4px;border-radius:12px;
+  min-height:42px;white-space:nowrap;cursor:pointer;text-align:center;
+}
+.cat-btn.active{background:var(--key);color:var(--on-key)}
+.cat-btn:active{transform:scale(.97)}
+
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px}
+.search-row{display:flex;gap:8px;position:relative}
+.search-input{
+  flex:1;min-width:0;appearance:none;border:0;background:var(--fill);color:var(--text);
+  border-radius:14px;padding:13px 15px;font:500 16px/1.2 Pretendard,sans-serif;min-height:48px;
+}
+.search-input:focus{outline:2px solid var(--key)}
+.btn-primary{
+  appearance:none;border:0;background:var(--key);color:var(--on-key);
+  border-radius:14px;padding:0 20px;font:700 16px/1 Pretendard,sans-serif;
+  min-height:48px;cursor:pointer;white-space:nowrap;
+}
+.ac-list{
+  margin-top:8px;background:var(--fill);border-radius:14px;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.ac-item{
+  appearance:none;border:0;background:transparent;color:var(--text);
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 15px;font:600 15px/1.2 Pretendard,sans-serif;text-align:left;
+  cursor:pointer;border-bottom:1px solid rgba(128,128,128,.12);min-height:44px;
+}
+.ac-item:last-child{border-bottom:0}
+.ac-tag{font-size:12px;color:var(--quiet);background:var(--card);padding:4px 8px;border-radius:999px}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;align-items:center}
+.chip-edit-btn{
+  appearance:none;border:1px dashed rgba(128,128,128,.35);background:transparent;color:var(--quiet);
+  border-radius:999px;padding:8px 13px;font:700 13px/1 Pretendard,sans-serif;
+  min-height:38px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;
+}
+.chip-edit-btn.active{border-style:solid;border-color:var(--key);color:var(--text)}
+.chip-del{margin-left:5px;color:var(--red);font-weight:900}
+.fav-btn{
+  appearance:none;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;
+  border-radius:999px;padding:7px 13px;font:700 13px/1 Pretendard,sans-serif;
+  min-height:36px;cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.fav-btn.on{background:#FBBF24;color:#111214;border-color:#FBBF24}
+.chip{
+  appearance:none;border:0;background:var(--fill);color:var(--text);
+  border-radius:999px;padding:9px 14px;font:600 14px/1 Pretendard,sans-serif;
+  min-height:40px;cursor:pointer;
+}
+.chip.active{background:var(--key);color:var(--on-key)}
+
+.hero{
+  background:#14181F url(_platform/backdrops/a2.jpg) center/cover;
+  color:#FFF;border-radius:20px;padding:20px;margin-bottom:12px;
+}
+.hero-name{font-size:17px;font-weight:700;color:rgba(255,255,255,.88);margin-bottom:6px}
+.hero-price{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.hero-usd{font-size:14px;font-weight:600;color:rgba(255,255,255,.78);margin-top:4px}
+.hero-sub{font-size:13px;color:rgba(255,255,255,.75);margin-top:6px}
+.chg-pill{display:inline-block;margin-left:8px;font-size:15px;font-weight:700;padding:4px 10px;border-radius:999px}
+.chg-up{background:rgba(52,211,153,.28);color:#6EE7B7}
+.chg-dn{background:rgba(251,113,133,.28);color:#FDA4AF}
+
+.verdict{border-radius:18px;padding:16px;margin-bottom:12px}
+.v-bull{background:var(--green-bg)}
+.v-bear{background:var(--red-bg)}
+.v-warn{background:var(--amber-bg)}
+.v-title{font-size:18px;font-weight:800;margin-bottom:6px}
+.v-desc{font-size:15px;line-height:1.45}
+
+.mcap-warn{
+  background:var(--amber-bg);color:var(--amber);border-radius:16px;
+  padding:14px 16px;font-size:14px;font-weight:700;line-height:1.45;margin-bottom:12px;
+}
+
+.sec-title{font-size:17px;font-weight:800;margin:0 0 12px}
+.mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.mode-btn{
+  appearance:none;border:0;background:var(--fill);color:var(--text);
+  border-radius:12px;padding:11px 6px;font:700 14px/1 Pretendard,sans-serif;
+  min-height:42px;cursor:pointer;
+}
+.mode-btn.active{background:var(--key);color:var(--on-key)}
+.warn-banner{
+  background:var(--red-bg);color:var(--red);border-radius:12px;
+  padding:12px 14px;font-size:14px;font-weight:700;line-height:1.45;margin-bottom:10px;
+}
+.sc-box{
+  border-radius:14px;padding:13px 15px;margin-top:8px;line-height:1.45;font-size:14px;
+}
+.sc-1{background:var(--amber-bg)}
+.sc-2{background:var(--green-bg)}
+
+.row-list{display:flex;flex-direction:column;gap:9px}
+.row-item{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  background:var(--fill);border-radius:14px;padding:13px 15px;min-height:48px;
+}
+.row-l{font-size:15px;color:var(--quiet);line-height:1.35}
+.row-r{font-size:16px;font-weight:800;text-align:right;line-height:1.35}
+
+.pick-btn{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
+  background:var(--fill);border-radius:14px;padding:14px 15px;min-height:56px;
+  border:0;color:var(--text);text-align:left;cursor:pointer;
+}
+.pick-btn:active{transform:scale(.98)}
+
+.badge{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font:700 13px/1.1 Pretendard,sans-serif}
+.b-bull{background:var(--green-bg);color:var(--green)}
+.b-bear{background:var(--red-bg);color:var(--red)}
+.b-warn{background:var(--amber-bg);color:var(--amber)}
+.b-neu{background:var(--fill);color:var(--quiet)}
+
+.chart-box{width:100%;height:220px;background:#131722;border-radius:14px;overflow:hidden}
+.loading{text-align:center;padding:36px 16px;color:var(--quiet);font-size:16px}
+.err-box{background:var(--red-bg);color:var(--red);border-radius:16px;padding:16px;font-size:15px;margin-bottom:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cat-bar">
+    <div class="cat-row-4">
+      <button class="cat-btn" id="c-favs" onclick="switchCat('favs')">⭐ 즐겨찾기</button>
+      <button class="cat-btn active" id="c-coins" onclick="switchCat('coins')">코인</button>
+      <button class="cat-btn" id="c-kr" onclick="switchCat('kr_stocks')">한국주식</button>
+      <button class="cat-btn" id="c-us" onclick="switchCat('us_stocks')">미국주식</button>
+    </div>
+    <div class="cat-row-4">
+      <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
+      <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
+      <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
+      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·일정</button>
+    </div>
+  </div>
+
+  <div id="top-alert-banner" class="hidden" style="margin-bottom:10px"></div>
+
+  <div id="view-main">
+    <div class="card">
+      <div class="search-row">
+        <input id="q-input" class="search-input" placeholder="종목 검색 (예: 도, 비트, 삼성, TSLA)" autocomplete="off">
+        <button class="btn-primary" onclick="runAnalyze()">검색</button>
+      </div>
+      <div id="ac-box" class="ac-list hidden"></div>
+      <div class="chips" id="preset-chips"></div>
+    </div>
+
+    <div id="err-box" class="err-box hidden"></div>
+    <div id="loading" class="loading hidden">파동·피보나치·분봉 타점 계산 중...</div>
+    <div id="body" class="hidden"></div>
+  </div>
+
+  <div id="view-picks" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 class="sec-title" id="picks-title" style="margin:0">오늘의 추천 종목</h3>
+        <button class="chip" onclick="loadPicks(true)">새로고침</button>
+      </div>
+      <div class="mode-tabs" style="margin-bottom:12px">
+        <button class="mode-btn active" id="pk-coins" onclick="switchPickSub('coins')">코인</button>
+        <button class="mode-btn" id="pk-kr" onclick="switchPickSub('kr_stocks')">한국주식</button>
+        <button class="mode-btn" id="pk-us" onclick="switchPickSub('us_stocks')">미국주식</button>
+      </div>
+      <div id="picks-loading" class="loading hidden">거래량 많은 상위 종목 불러오는 중...</div>
+      <div id="picks-body"></div>
+    </div>
+  </div>
+
+  <div id="view-holds" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 class="sec-title" style="margin:0">💼 내 보유 종목 모아보기</h3>
+        <button class="chip" onclick="renderHoldingsView()">🔄 새로고침</button>
+      </div>
+      <div id="holds-body"></div>
+    </div>
+  </div>
+
+  <div id="view-alerts" class="hidden">
+    <div class="card">
+      <h3 class="sec-title">🔔 앱 내 알림 설정</h3>
+      <div class="row-list">
+        <label class="row-item" style="cursor:pointer">
+          <span class="row-l">📅 큰 일정 (CPI·FOMC·고용 등) 전날·당일 배너</span>
+          <input type="checkbox" id="al-macro" onchange="saveAlertPref()" style="width:20px;height:20px" />
+        </label>
+        <label class="row-item" style="cursor:pointer">
+          <span class="row-l">🎯 내 보유 종목 매수존·익절가 근접 알림</span>
+          <input type="checkbox" id="al-price" onchange="saveAlertPref()" style="width:20px;height:20px" />
+        </label>
+      </div>
+      <button class="chip" id="web-push-btn" onclick="toggleBrowserNotify()" style="display:block;width:100%;text-align:center;margin-top:12px;font-weight:800;padding:10px">🔔 브라우저(크롬) 알림 허용하기</button>
+    </div>
+    <div class="card">
+      <h3 class="sec-title">🎯 내 보유 종목 타점 알림</h3>
+      <div id="alerts-price-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
+    </div>
+    <div class="card">
+      <h3 class="sec-title">📅 다가오는 증시·코인 큰 일정 (CPI·FOMC·고용)</h3>
+      <div id="alerts-events-body" style="font-size:13.5px;color:var(--quiet)">불러오는 중...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentCat = 'coins';
+let currentQuery = 'BTC';
+let currentMode = 'swing_long';
+let lastData = null;
+let categoriesData = null;
+let defaultCategoriesData = null;
+let picksCache = null;
+let acTimer = null;
+let editMode = false;
+const FAV_KEY = 'parents_favs_v1';
+const CAT_KEY = 'parents_cats_v1';
+
+function loadFavs(){
+  try{ return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); }catch(_){ return []; }
+}
+function saveFavs(arr){
+  try{ localStorage.setItem(FAV_KEY, JSON.stringify(arr)); }catch(_){}
+}
+function isFav(q){
+  return loadFavs().some(x => x.query.toUpperCase() === (q||'').toUpperCase());
+}
+function toggleFav(){
+  if(!lastData) return;
+  const q = currentQuery;
+  const label = (lastData.name || q).split(' (')[0];
+  let favs = loadFavs();
+  const idx = favs.findIndex(x => x.query.toUpperCase() === q.toUpperCase());
+  if(idx >= 0) favs.splice(idx, 1);
+  else favs.unshift({label, query: q, kind: lastData.kind});
+  saveFavs(favs);
+  if(currentCat === 'favs') renderChips();
+  const btn = document.getElementById('hero-fav-btn');
+  if(btn){
+    const on = isFav(q);
+    btn.classList.toggle('on', on);
+    btn.textContent = on ? '★ 즐겨찾기됨' : '☆ 즐겨찾기';
+  }
+}
+function saveCats(){
+  try{ localStorage.setItem(CAT_KEY, JSON.stringify(categoriesData)); }catch(_){}
+}
+function toggleEditMode(){
+  editMode = !editMode;
+  renderChips();
+}
+function removeChip(cat, idx){
+  if(cat === 'favs'){
+    const favs = loadFavs();
+    favs.splice(idx, 1);
+    saveFavs(favs);
+  } else if(categoriesData && categoriesData[cat]){
+    categoriesData[cat].splice(idx, 1);
+    saveCats();
+  }
+  renderChips();
+}
+function addCurrentToCat(){
+  if(!lastData || !currentQuery) return;
+  const label = (lastData.name || currentQuery).split(' (')[0];
+  if(currentCat === 'favs'){
+    if(!isFav(currentQuery)) toggleFav();
+    return;
+  }
+  const list = categoriesData[currentCat] || (categoriesData[currentCat] = []);
+  if(!list.some(x => x.query.toUpperCase() === currentQuery.toUpperCase())){
+    list.push({label, query: currentQuery});
+    saveCats();
+  }
+  renderChips();
+}
+function resetCats(){
+  if(!defaultCategoriesData) return;
+  categoriesData = JSON.parse(JSON.stringify(defaultCategoriesData));
+  saveCats();
+  renderChips();
+}
+
+function fmtKrw(v){
+  if(v === null || v === undefined) return '-';
+  if(v >= 100) return Math.round(v).toLocaleString('ko-KR') + '원';
+  return Number(v).toLocaleString('ko-KR', {maximumFractionDigits:2}) + '원';
+}
+function fmtUsd(v){
+  if(v === null || v === undefined) return '';
+  const digits = v >= 10 ? 2 : 4;
+  return '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:digits});
+}
+function fmtStock(v, cur){
+  if(v === null || v === undefined) return '-';
+  return cur === 'KRW' ? fmtKrw(v) : ('$' + Number(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}));
+}
+function bClass(t){
+  return t==='bull' ? 'b-bull' : (t==='bear' ? 'b-bear' : (t==='warn' ? 'b-warn' : 'b-neu'));
+}
+function mdFormat(s){
+  return (s||'').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+}
+
+function switchCat(cat){
+  currentCat = cat;
+  editMode = false;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', alerts:'c-alerts'};
+  document.getElementById(idMap[cat]).classList.add('active');
+
+  const isPick = (cat === 'scalp' || cat === 'swing');
+  const isHold = (cat === 'holds');
+  const isAlert = (cat === 'alerts');
+  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAlert);
+  document.getElementById('view-picks').classList.toggle('hidden', !isPick);
+  document.getElementById('view-holds').classList.toggle('hidden', !isHold);
+  document.getElementById('view-alerts').classList.toggle('hidden', !isAlert);
+
+  if(isPick){
+    document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : '오늘의 스윙 추천 (거래량 최상위)';
+    if(!picksCache) loadPicks(false);
+    else renderPicks();
+  } else if(isHold){
+    renderHoldingsView();
+  } else if(isAlert){
+    renderAlertsView();
+  } else {
+    renderChips();
+    const list = cat === 'favs' ? loadFavs() : ((categoriesData && categoriesData[cat]) || []);
+    if(list.length) runAnalyze(list[0].query);
+  }
+}
+
+function renderChips(){
+  const box = document.getElementById('preset-chips');
+  box.innerHTML = '';
+  const list = currentCat === 'favs' ? loadFavs() : ((categoriesData && categoriesData[currentCat]) || []);
+  if(currentCat === 'favs' && list.length === 0){
+    const msg = document.createElement('div');
+    msg.style.cssText = 'font-size:13px;color:var(--quiet);padding:4px 0;width:100%';
+    msg.textContent = '아직 즐겨찾기한 종목이 없어요. 종목 화면에서 ☆ 즐겨찾기를 눌러 추가해 보세요!';
+    box.appendChild(msg);
+  }
+  list.forEach((p, idx) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (p.query.toUpperCase() === (currentQuery||'').toUpperCase() ? ' active' : '');
+    if(editMode){
+      b.innerHTML = `${p.label}<span class="chip-del">✕</span>`;
+      b.onclick = () => removeChip(currentCat, idx);
+    } else {
+      b.textContent = p.label;
+      b.onclick = () => runAnalyze(p.query);
+    }
+    box.appendChild(b);
+  });
+  if(editMode && lastData && currentCat !== 'favs'){
+    const listNow = (categoriesData && categoriesData[currentCat]) || [];
+    const alreadyIn = listNow.some(x => x.query.toUpperCase() === (currentQuery||'').toUpperCase());
+    if(!alreadyIn){
+      const addB = document.createElement('button');
+      addB.className = 'chip-edit-btn';
+      addB.textContent = `+ ${(lastData.name||currentQuery).split(' (')[0]} 추가`;
+      addB.onclick = addCurrentToCat;
+      box.appendChild(addB);
+    }
+  }
+  if(editMode && currentCat !== 'favs'){
+    const rstB = document.createElement('button');
+    rstB.className = 'chip-edit-btn';
+    rstB.textContent = '기본값 복원';
+    rstB.onclick = resetCats;
+    box.appendChild(rstB);
+  }
+  if(list.length > 0 || currentCat !== 'favs'){
+    const eb = document.createElement('button');
+    eb.className = 'chip-edit-btn' + (editMode ? ' active' : '');
+    eb.textContent = editMode ? '완료' : '✏️ 편집';
+    eb.onclick = toggleEditMode;
+    box.appendChild(eb);
+  }
+}
+
+async function fetchSuggest(q){
+  const box = document.getElementById('ac-box');
+  if(!q || q.length < 1){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  try{
+    const res = await fetch(`api/search?q=${encodeURIComponent(q)}`);
+    const js = await res.json();
+    const items = js.items || [];
+    if(!items.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.innerHTML = items.map(it =>
+      `<button class="ac-item" onclick="pickSuggest('${it.query}')">
+        <span>${it.label}</span><span class="ac-tag">${it.tag}</span>
+      </button>`
+    ).join('');
+    box.classList.remove('hidden');
+  }catch(e){}
+}
+
+function pickSuggest(q){
+  document.getElementById('ac-box').classList.add('hidden');
+  runAnalyze(q);
+}
+
+async function runAnalyze(qOverride, silent=false){
+  document.getElementById('ac-box').classList.add('hidden');
+  const inp = document.getElementById('q-input');
+  const q = (qOverride !== undefined ? qOverride : inp.value).trim() || 'BTC';
+  currentQuery = q;
+  if(qOverride !== undefined && !silent) inp.value = '';
+  if(!silent) renderChips();
+
+  const errEl = document.getElementById('err-box');
+  const loadEl = document.getElementById('loading');
+  const bodyEl = document.getElementById('body');
+  errEl.classList.add('hidden');
+  if(!silent){
+    loadEl.classList.remove('hidden');
+    bodyEl.classList.add('hidden');
+  }
+
+  try{
+    const res = await fetch(`api/analyze?q=${encodeURIComponent(q)}`);
+    const js = await res.json();
+    loadEl.classList.add('hidden');
+    if(!js.ok){
+      errEl.textContent = js.error || '종목을 불러오지 못했어요.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    lastData = js.data;
+    renderChips();
+    renderResult(js.data);
+    bodyEl.classList.remove('hidden');
+  }catch(e){
+    loadEl.classList.add('hidden');
+    errEl.textContent = '잠시 연결이 원활하지 않아요. 다시 눌러 주세요.';
+    errEl.classList.remove('hidden');
+  }
+}
+
+function setMode(m){
+  currentMode = m;
+  if(lastData){
+    renderPlanBox();
+    drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
+  }
+}
+
+function fmtValHtml(s){
+  return (s||'-').replace(/\n(\([^)]+\))/g, '<br><small style="font-weight:600;opacity:0.75">$1</small>');
+}
+
+function renderPlanBox(){
+  const box = document.getElementById('plan-box');
+  if(!box || !lastData) return;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  const ab = document.getElementById('m-' + currentMode);
+  if(ab) ab.classList.add('active');
+
+  const m = lastData.modes[currentMode];
+  const noteEl = document.getElementById('rule-note-box');
+  if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
+  const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
+  const basisHtml = `<div style="font-size:13px;color:var(--quiet);margin-bottom:8px">기준: ${m.basis}</div>`;
+
+  if(!m.split){
+    box.innerHTML = `
+      ${warnHtml}${basisHtml}
+      <div class="row-list">
+        <div class="row-item"><span class="row-l">진입가 (1번에 매수)<br><small>(${m.entry_lbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
+        <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>
+        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
+      </div>`;
+  } else {
+    const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${m.buy3_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
+    const scHtml = m.two_way ? `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 (절반 익절 추천)</strong><br>${fmtValHtml(m.sc1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 (나머지 익절)</strong><br>${fmtValHtml(m.sc2)}</div>` : `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 (절반 익절 추천)</strong><br>${fmtValHtml(m.target1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 (나머지 익절)</strong><br>${fmtValHtml(m.target2)}</div>`;
+    box.innerHTML = `
+      ${warnHtml}${basisHtml}
+      <div class="row-list">
+        <div class="row-item"><span class="row-l">${m.buy1_lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
+        <div class="row-item"><span class="row-l">${m.buy2_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
+        ${buy3Html}
+        <div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>
+      </div>
+      ${scHtml}`;
+  }
+}
+
+function renderTfGroup(tfs, groupId, defaultIdx){
+  if(!tfs || !tfs.length) return '';
+  const tabs = tfs.map((t, i) => `<button class="chip${i===defaultIdx?' active':''}" id="${groupId}-tab-${i}" onclick="switchTf('${groupId}',${i})" style="min-height:34px;padding:6px 12px;font-size:13px">${t.label}</button>`).join('');
+  const panels = tfs.map((t, i) => `
+    <div id="${groupId}-panel-${i}" class="row-list${i===defaultIdx?'':' hidden'}" style="margin-top:8px">
+      <div class="row-item">
+        <span class="row-l">${t.label} 힘 신호<br><small>(RSI · CCI)</small></span>
+        <span class="badge ${bClass(t.rsi.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.rsi.text}</span>
+      </div>
+      <div class="row-item">
+        <span class="row-l">${t.label} 매수 타이밍<br><small>(스토캐스틱 533·1066·201212)</small></span>
+        <span class="badge ${bClass(t.stoch.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.stoch.text}</span>
+      </div>
+      <div class="row-item">
+        <span class="row-l">${t.label} 추세 방향<br><small>(MACD)</small></span>
+        <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}</span>
+      </div>
+    </div>`).join('');
+  return `<div class="chips" style="margin-top:4px">${tabs}</div>${panels}`;
+}
+
+function switchTf(groupId, idx){
+  for(let i=0;i<8;i++){
+    const tb = document.getElementById(`${groupId}-tab-${i}`);
+    const pn = document.getElementById(`${groupId}-panel-${i}`);
+    if(!tb && !pn) break;
+    if(tb) tb.classList.toggle('active', i===idx);
+    if(pn) pn.classList.toggle('hidden', i!==idx);
+  }
+}
+
+function renderResult(d){
+  const body = document.getElementById('body');
+  const up = d.chg_pct >= 0;
+  const isCoin = d.kind === 'coin';
+  const cur = d.currency;
+
+  const priceTxt = isCoin ? fmtKrw(d.price_display) : fmtStock(d.price_display, cur);
+  const usdLine = (isCoin && d.price_usd) ? `<div class="hero-usd">해외 테더(달러) ≈ ${fmtUsd(d.price_usd)}</div>` : '';
+  const subTxt = isCoin
+    ? `업비트 원화 현재가` + (d.kimp_pct !== null ? ` (김치 프리미엄 ${d.kimp_pct >= 0 ? '+' : ''}${d.kimp_pct}%)` : '')
+    : (cur === 'KRW' ? '한국 주식 시세' : '미국 주식 시세');
+
+  const mcapLine = d.mcap_info ? `<div class="hero-sub" style="color:rgba(255,255,255,.92);font-weight:700">${d.mcap_info}</div>` : '';
+  const mcapHtml = d.small_cap_warn ? `<div class="mcap-warn">⚠️ ${d.small_cap_warn}</div>` : '';
+
+  const macro = d.macro || {};
+  let moodHtml = '';
+  if(isCoin && macro.usdt_d){
+    moodHtml += `
+      <div class="row-item">
+        <span class="row-l">코인 시장 자금 (테더 비중)</span>
+        <span class="badge ${bClass(macro.usdt_d.tone)}">${macro.usdt_d.pct !== null ? macro.usdt_d.pct + '%' : '-'}</span>
+      </div>
+      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(macro.usdt_d.msg)}</div>`;
+  }
+  if(isCoin && macro.btc_d){
+    moodHtml += `
+      <div class="row-item">
+        <span class="row-l">비트코인 비중 (BTC.D)</span>
+        <span class="badge ${bClass(macro.btc_d.tone)}">${macro.btc_d.pct !== null ? macro.btc_d.pct + '%' : '-'}</span>
+      </div>
+      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(macro.btc_d.msg)}</div>`;
+  }
+  if(!isCoin && macro.nas100){
+    const n = macro.nas100;
+    moodHtml += `
+      <div class="row-item">
+        <span class="row-l">주식 시장 자금 (나스닥100 · NAS100)</span>
+        <span class="badge ${bClass(n.tone)}">${n.val !== null ? n.val.toLocaleString('en-US') + ' (' + (n.chg>=0?'+':'') + n.chg + '%)' : '-'}</span>
+      </div>
+      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(n.msg)}</div>`;
+  }
+  if(macro.vix){
+    const v = macro.vix;
+    moodHtml += `
+      <div class="row-item">
+        <span class="row-l">시장 공포지수 (VIX)</span>
+        <span class="badge ${bClass(v.tone)}">${v.val !== null ? v.val + ' (' + (v.chg>=0?'+':'') + v.chg + '%)' : '-'}</span>
+      </div>
+      <div style="font-size:14px;color:var(--quiet);padding:0 4px;line-height:1.5">${mdFormat(v.msg)}</div>`;
+  }
+
+  const es = d.easy_signals;
+  const favOn = isFav(currentQuery);
+  body.innerHTML = `
+    <div class="hero">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <div class="hero-name" style="margin:0">${d.name}</div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
+          <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
+        </div>
+      </div>
+      <div class="hero-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
+      ${usdLine}
+      <div class="hero-sub">${subTxt}</div>
+      ${mcapLine}
+    </div>
+
+    <div class="verdict v-${d.verdict.tone}">
+      <div class="v-title">${d.verdict.title}</div>
+      <div class="v-desc">${d.verdict.desc}</div>
+    </div>
+
+    ${mcapHtml}
+
+    <div class="card">
+      <h3 class="sec-title">💼 내 평단가 점검 (익절·물타기·손절)</h3>
+      <div style="font-size:13px;color:var(--quiet);margin-bottom:8px">이미 산 종목의 평균 매수가를 넣으면 지금 어떻게 대응할지 바로 정리해 드려요.</div>
+      <div class="search-row">
+        <input class="search-input" id="avg-input" type="number" step="any" inputmode="decimal" placeholder="${d.currency==='USD' ? '예: 140.5 (달러)' : '예: 75000 (원)'}" />
+        <button class="search-btn" onclick="calcHolding()">계산</button>
+      </div>
+      <div id="hold-result" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="sec-title">시장 자금 분위기 · 공포지수(VIX)</h3>
+      <div class="row-list">${moodHtml}</div>
+    </div>
+
+    <div class="card">
+      <h3 class="sec-title">매수존 · 목표가 (${isCoin ? '업비트 원화' : '주식'})</h3>
+      <div class="mode-tabs">
+        <button class="mode-btn ${currentMode==='scalp'?'active':''}" id="m-scalp" onclick="setMode('scalp')">초단타</button>
+        <button class="mode-btn ${currentMode==='day'?'active':''}" id="m-day" onclick="setMode('day')">단타</button>
+        <button class="mode-btn ${currentMode==='swing_long'?'active':''}" id="m-swing_long" onclick="setMode('swing_long')">스윙·장기</button>
+      </div>
+      <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
+      <div id="plan-box"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="sec-title">지금 파동 위치 (월·주·일·15분)</h3>
+      <div class="row-list">
+        <div class="row-item"><span class="row-l">초장기 (월봉)</span><span class="badge ${bClass(d.waves.monthly.bias)}">${d.waves.monthly.phase} · ${d.waves.monthly.wave}${d.waves.monthly.wave_num ? ` <small style="opacity:.82">(${d.waves.monthly.wave_num})</small>` : ''}</span></div>
+        <div class="row-item"><span class="row-l">큰 흐름 (주봉)</span><span class="badge ${bClass(d.waves.weekly.bias)}">${d.waves.weekly.phase} · ${d.waves.weekly.wave}${d.waves.weekly.wave_num ? ` <small style="opacity:.82">(${d.waves.weekly.wave_num})</small>` : ''}</span></div>
+        <div class="row-item"><span class="row-l">중기 흐름 (일봉)</span><span class="badge ${bClass(d.waves.daily.bias)}">${d.waves.daily.phase} · ${d.waves.daily.wave}${d.waves.daily.wave_num ? ` <small style="opacity:.82">(${d.waves.daily.wave_num})</small>` : ''}</span></div>
+        <div class="row-item"><span class="row-l">단타 추세 (15분봉)</span><span class="badge ${bClass(d.waves.m15.bias)}">${d.waves.m15.phase} · ${d.waves.m15.wave}${d.waves.m15.wave_num ? ` <small style="opacity:.82">(${d.waves.m15.wave_num})</small>` : ''}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="sec-title">지표 쉽게 이해하기</h3>
+      <div style="font-size:14px;font-weight:800;margin:6px 0 8px">⚡ 단타 지표 ${es.overlap_scalp ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_scalp.count}개 겹침</span>` : ''}</div>
+      ${es.overlap_scalp && es.overlap_scalp.tags ? `<div style="font-size:13px;color:var(--quiet);margin:0 0 8px;line-height:1.4">겹친 신호: ${es.overlap_scalp.tags.join(' · ')}</div>` : ''}
+      ${renderTfGroup(es.short_tfs, 'tf-short', 2)}
+
+      <div style="font-size:14px;font-weight:800;margin:18px 0 8px">🌱 장투(스윙·장기) 지표 ${es.overlap_swing ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_swing.count}개 겹침</span>` : ''}</div>
+      ${es.overlap_swing && es.overlap_swing.tags ? `<div style="font-size:13px;color:var(--quiet);margin:0 0 8px;line-height:1.4">겹친 신호: ${es.overlap_swing.tags.join(' · ')}</div>` : ''}
+      ${renderTfGroup(es.long_tfs, 'tf-long', 1)}
+
+      ${(es.summary_short || es.summary_long) ? `
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(128,128,128,.16)">
+          <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
+          <div class="row-list">
+            ${es.summary_short ? `<div class="row-item"><span class="row-l">단타 종합 (5·15·60분)</span><span class="badge ${bClass(es.summary_short.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_short.text}</span></div>` : ''}
+            ${es.summary_long ? `<div class="row-item"><span class="row-l">장투 종합 (4시간·일·3일·주·월봉)</span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
+          </div>
+        </div>` : ''}
+    </div>
+  `;
+
+  renderPlanBox();
+  initHoldingBox();
+  drawScenarioChart(d.chart, d.modes[currentMode]?.zones);
+}
+
+function fmtHoldPrice(v, cur){
+  if(v === null || v === undefined || isNaN(v)) return '-';
+  if(cur === 'USD') return '$' + Number(v).toLocaleString('en-US', {maximumFractionDigits: v >= 10 ? 2 : 4});
+  return (v >= 100 ? Math.round(v).toLocaleString('ko-KR') : Number(v).toFixed(2)) + '원';
+}
+
+function fmtHoldRange(v, cur){
+  if(v === null || v === undefined || isNaN(v)) return '-';
+  return `${fmtHoldPrice(v * 0.985, cur)} ~ ${fmtHoldPrice(v * 1.015, cur)}`;
+}
+
+function initHoldingBox(){
+  const inp = document.getElementById('avg-input');
+  if(!inp || !lastData) return;
+  try{
+    const saved = localStorage.getItem('hold_avg_' + currentQuery);
+    if(saved){ inp.value = saved; renderHoldingResult(parseFloat(saved)); }
+  }catch(_){}
+  inp.addEventListener('keydown', e => { if(e.key==='Enter') calcHolding(); });
+}
+
+function calcHolding(){
+  const inp = document.getElementById('avg-input');
+  if(!inp || !lastData) return;
+  const val = parseFloat(String(inp.value).replace(/,/g, '').trim());
+  if(!val || val <= 0){
+    try{
+      localStorage.removeItem('hold_avg_' + currentQuery);
+      localStorage.removeItem('hold_meta_' + currentQuery);
+    }catch(_){}
+    document.getElementById('hold-result').innerHTML = '';
+    return;
+  }
+  try{
+    localStorage.setItem('hold_avg_' + currentQuery, String(val));
+    localStorage.setItem('hold_meta_' + currentQuery, JSON.stringify({
+      query: currentQuery,
+      name: lastData.name || currentQuery,
+      avg: val,
+      currency: lastData.currency || 'KRW',
+      kind: lastData.kind || 'coin'
+    }));
+  }catch(_){}
+  renderHoldingResult(val);
+}
+
+function getAllHoldings(){
+  const items = [];
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(k && k.startsWith('hold_avg_')){
+        const q = k.slice('hold_avg_'.length);
+        const avg = parseFloat(localStorage.getItem(k));
+        if(!avg || avg <= 0) continue;
+        let meta = { query: q, name: q, avg, currency: 'KRW', kind: 'coin' };
+        try{
+          const rawM = localStorage.getItem('hold_meta_' + q);
+          if(rawM) meta = { ...meta, ...JSON.parse(rawM), avg };
+        }catch(_){}
+        items.push(meta);
+      }
+    }
+  }catch(_){}
+  return items;
+}
+
+function removeHolding(q, ev){
+  if(ev) ev.stopPropagation();
+  try{
+    localStorage.removeItem('hold_avg_' + q);
+    localStorage.removeItem('hold_meta_' + q);
+  }catch(_){}
+  renderHoldingsView();
+}
+
+function openFromHold(q, kind){
+  const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
+  currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
+  document.getElementById(idMap[currentCat]).classList.add('active');
+  document.getElementById('view-main').classList.remove('hidden');
+  document.getElementById('view-holds').classList.add('hidden');
+  runAnalyze(q);
+}
+
+function toggleHoldDetail(idx){
+  const el = document.getElementById('hold-det-' + idx);
+  if(el) el.classList.toggle('hidden');
+}
+
+async function renderHoldingsView(){
+  const body = document.getElementById('holds-body');
+  if(!body) return;
+  const list = getAllHoldings();
+  if(!list.length){
+    body.innerHTML = `<div style="font-size:14px;color:var(--quiet);padding:16px 0;line-height:1.5">아직 입력된 보유 종목이 없어요.<br>종목 화면의 <strong>💼 내 평단가 점검</strong>에 매수가를 입력하면 여기에 자동으로 모여요!</div>`;
+    return;
+  }
+  body.innerHTML = `<div style="font-size:14px;color:var(--quiet);padding:12px 0">보유 종목 시세를 확인하는 중이에요...</div>`;
+  const results = await Promise.all(list.map(async item => {
+    try{
+      const res = await fetch('api/analyze?q=' + encodeURIComponent(item.query));
+      const js = await res.json();
+      if(js.ok && js.data) return { item, d: js.data };
+    }catch(_){}
+    return { item, d: null };
+  }));
+  body.innerHTML = `<div class="pick-list">` + results.map(({item, d}, idx) => {
+    if(!d){
+      return `<div class="pick-btn" onclick="openFromHold('${item.query}','${item.kind}')">
+        <div><div style="font-size:15px;font-weight:800">${item.name}</div><div style="font-size:13px;color:var(--quiet)">평단 ${fmtHoldPrice(item.avg, item.currency)} · 시세 불러오기 실패</div></div>
+        <button class="chip" onclick="removeHolding('${item.query}', event)">삭제</button>
+      </div>`;
+    }
+    const curP = Number(d.price_display);
+    const cur = d.currency || item.currency || 'KRW';
+    const pct = ((curP - item.avg) / item.avg) * 100;
+    const isGain = pct >= 0;
+    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
+    const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
+    const tp1 = sw.tp1 || sw.sc1 || dy.tp || curP * 1.12;
+    const tp2 = sw.tp2 || sw.sc2 || curP * 1.25;
+    const stopP = sw.stop || curP * 0.85;
+    const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
+    const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
+    const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
+    const tip = isGain
+      ? (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`)
+      : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`;
+
+    let detailHtml = '';
+    if(isGain){
+      detailHtml = `
+        <div style="margin-bottom:6px">🟡 <strong>1차 목표가(절반 익절):</strong> ${fmtHoldRange(tp1, cur)}<br><span style="color:var(--quiet)">여기 오면 욕심내지 말고 절반 먼저 수익 챙기세요.</span></div>
+        <div style="margin-bottom:6px">🟢 <strong>2차 목표가(나머지 익절):</strong> ${fmtHoldRange(tp2, cur)}<br><span style="color:var(--quiet)">큰 파동이 더 뻗을 때 나머지 물량으로 챙기는 자리예요.</span></div>
+        <div>🛡️ <strong>본전 지키기 선:</strong> ${fmtHoldPrice(item.avg, cur)}<br><span style="color:var(--quiet)">최소 내 평단가 아래로만 안 내려오게 지키면 손해가 없어요.</span></div>
+      `;
+    } else {
+      const dcaTxt = nearBuy
+        ? `지금 가격이 <strong>${fmtHoldRange(nearBuy, cur)}</strong> 매수존 근처예요. 한 번에 다 넣지 말고 남은 현금의 일부만 나눠 물타기해 평단을 낮춰 보세요.`
+        : `지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldRange(nextBuy, cur)}</strong> 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
+      let cutTxt = '';
+      if(pct >= -5 && (d.verdict.tone === 'bear' || d.is_down)){
+        cutTxt = `아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 줄 때 <strong>짧게 손절한 뒤 아래 매수존(${fmtHoldRange(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
+      } else if(curP >= stopP){
+        cutTxt = `이미 단기 손절폭은 지나고 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 위라 지금 던지기보다 <strong>아래 매수존에서 물타서 평단을 낮춘 뒤 반등 때 본전·수익 탈출</strong>하는 게 유리해요.`;
+      } else {
+        cutTxt = `최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래로 내려와 있어 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
+      }
+      detailHtml = `
+        <div style="margin-bottom:6px">💧 <strong>어디서 물탈지:</strong> ${dcaTxt}</div>
+        <div style="margin-bottom:6px">✂️ <strong>짧은 손절 vs 버티기:</strong> ${cutTxt}</div>
+        <div>🎯 <strong>반등·탈출 목표가:</strong> 1차 ${fmtHoldRange(tp1, cur)} · 2차 ${fmtHoldRange(tp2, cur)}</div>
+      `;
+    }
+
+    return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:8px" onclick="toggleHoldDetail(${idx})">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:16px;font-weight:800">${d.name} <span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
+          <div style="font-size:13px;color:var(--quiet);margin-top:3px">내 평단 ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)}</div>
+          <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}%</span>
+          <button class="chip" style="padding:4px 8px;font-size:12px" onclick="removeHolding('${item.query}', event)">삭제</button>
+        </div>
+      </div>
+      <div id="hold-det-${idx}" class="hidden" style="padding-top:10px;border-top:1px solid rgba(128,128,128,.16);font-size:13.5px;line-height:1.55" onclick="event.stopPropagation()">
+        <div style="margin-bottom:8px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div>
+        ${detailHtml}
+        <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
+      </div>
+    </div>`;
+  }).join('') + `</div>`;
+}
+
+function renderHoldingResult(avg){
+  const box = document.getElementById('hold-result');
+  if(!box || !lastData || !avg || avg <= 0) return;
+  const curP = Number(lastData.price_display);
+  const cur = lastData.currency || 'KRW';
+  const pct = ((curP - avg) / avg) * 100;
+  const isGain = pct >= 0;
+  const sw = (lastData.modes && lastData.modes.swing_long && lastData.modes.swing_long.zones) || {};
+  const dy = (lastData.modes && lastData.modes.day && lastData.modes.day.zones) || {};
+  const tp1 = sw.tp1 || sw.sc1 || dy.tp || curP * 1.12;
+  const tp2 = sw.tp2 || sw.sc2 || curP * 1.25;
+  const stopP = sw.stop || curP * 0.85;
+  const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
+  const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
+  const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
+
+  let action1 = '', action2 = '';
+  if(isGain){
+    if(curP >= tp1){
+      action1 = `🟡 <strong>지금 1차 목표가(${fmtHoldRange(tp1, cur)}) 위예요!</strong> 수익 챙길 자리니 <strong>절반 정도 먼저 익절</strong>하고, 나머지는 <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>까지 들고 가보세요.`;
+    } else {
+      action1 = `🟢 <strong>목표가까지 여유 있어요.</strong> <strong>1차 목표가(${fmtHoldRange(tp1, cur)})</strong>에서 절반 익절, <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>에서 나머지 익절을 목표로 잡아보세요.`;
+    }
+    action2 = `🛡️ <strong>본전 지키기:</strong> 최소 내 평단가(<strong>${fmtHoldPrice(avg, cur)}</strong>)가 다시 깨지지 않게만 챙기면 손해 보지 않아요.`;
+  } else {
+    if(nearBuy){
+      action1 = `💧 <strong>물타기 자리:</strong> 지금 가격이 매수존(<strong>${fmtHoldPrice(nearBuy, cur)}</strong>) 근처예요. 한 번에 다 넣지 말고 <strong>남은 현금의 일부만 나눠 물타기</strong>해 평단을 낮출 수 있어요.`;
+    } else {
+      action1 = `💧 <strong>물타기 자리:</strong> 지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldPrice(nextBuy, cur)}</strong> 부근 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
+    }
+    if(pct >= -5 && (lastData.verdict.tone === 'bear' || lastData.is_down)){
+      action2 = `✂️ <strong>짧은 손절 vs 버티기:</strong> 아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 시 <strong>짧게 손절 후 아래 매수존(${fmtHoldPrice(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
+    } else if(curP >= stopP){
+      action2 = `⏳ <strong>짧은 손절 vs 버티기:</strong> 이미 단기 손절폭은 지나고 최종 지지선(${fmtHoldPrice(stopP, cur)}) 위라 지금 던지기보다 <strong>아래 매수존(${fmtHoldPrice(nextBuy, cur)})에서 물타서 평단을 낮춘 뒤 반등 탈출</strong>이 유리해요.`;
+    } else {
+      action2 = `⚠️ <strong>비중 축소 권장:</strong> 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래라 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
+    }
+  }
+
+  box.innerHTML = `
+    <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
+        <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
+      </div>
+      <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px">${action1}</div>
+      <div style="font-size:13.5px;line-height:1.5">${action2}</div>
+    </div>`;
+}
+
+function drawScenarioChart(cs, zones){
+  const box = document.getElementById('chart-box');
+  if(!box || !cs || !cs.length) return;
+  const W = 600, H = 220, padL = 12, padR = 115, padY = 14;
+  let lo = Infinity, hi = -Infinity;
+  cs.forEach(c => { if(c.l < lo) lo = c.l; if(c.h > hi) hi = c.h; });
+  if(zones){
+    [zones.buy1, zones.buy2, zones.buy3, zones.stop, zones.sc1, zones.sc2].forEach(v => {
+      if(v){ if(v < lo) lo = v; if(v > hi) hi = v; }
+    });
+  }
+  const span = Math.max(1e-9, hi - lo);
+  const yOf = p => padY + (hi - p) / span * (H - padY*2);
+  const plotW = W - padL - padR;
+  const step = plotW / cs.length;
+  const cw = Math.max(2.2, step * 0.58);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="none">`;
+  if(zones){
+    const y1 = yOf(zones.buy1), y2 = yOf(zones.buy2), ys = yOf(zones.stop);
+    svg += `<rect x="${padL}" y="${y1-5}" width="${plotW}" height="10" fill="rgba(59,130,246,0.28)"/>`;
+    svg += `<text x="${padL+plotW+4}" y="${y1+3}" fill="#60A5FA" font-size="9">1차 매수존</text>`;
+    svg += `<rect x="${padL}" y="${y2-6}" width="${plotW}" height="12" fill="rgba(16,185,129,0.28)"/>`;
+    svg += `<text x="${padL+plotW+4}" y="${y2+3}" fill="#34D399" font-size="9">2차 매수존</text>`;
+    if(zones.buy3){
+      const y3 = yOf(zones.buy3);
+      svg += `<rect x="${padL}" y="${y3-5}" width="${plotW}" height="10" fill="rgba(16,185,129,0.20)"/>`;
+      svg += `<text x="${padL+plotW+4}" y="${y3+3}" fill="#34D399" font-size="9">3차 매수존</text>`;
+    }
+    svg += `<line x1="${padL}" y1="${ys}" x2="${padL+plotW}" y2="${ys}" stroke="#F87171" stroke-dasharray="3,3" stroke-width="1.2"/>`;
+    svg += `<text x="${padL+plotW+4}" y="${ys+3}" fill="#F87171" font-size="9">손절</text>`;
+
+    const xEnd = padL + (cs.length - 1) * step + step/2;
+    const yLast = yOf(cs[cs.length-1].c);
+    const xMid = xEnd + 36, xFar = xEnd + 78;
+    if(zones.sc1){
+      const yc1 = yOf(zones.sc1);
+      svg += `<polyline points="${xEnd},${yLast} ${xMid},${y2} ${xFar},${yc1}" fill="none" stroke="#FBBF24" stroke-width="2" stroke-dasharray="4,3"/>`;
+      svg += `<circle cx="${xFar}" cy="${yc1}" r="3" fill="#FBBF24"/>`;
+      svg += `<text x="${xFar+6}" y="${yc1+3}" fill="#FBBF24" font-size="9">1번 길</text>`;
+    }
+    if(zones.sc2){
+      const yc2 = yOf(zones.sc2);
+      svg += `<polyline points="${xEnd},${yLast} ${xMid},${y2} ${xFar},${yc2}" fill="none" stroke="#34D399" stroke-width="2" stroke-dasharray="4,3"/>`;
+      svg += `<circle cx="${xFar}" cy="${yc2}" r="3" fill="#34D399"/>`;
+      svg += `<text x="${xFar+6}" y="${yc2+3}" fill="#34D399" font-size="9">2번 길</text>`;
+    }
+  }
+
+  cs.forEach((c, i) => {
+    const x = padL + i*step + step/2;
+    const col = c.c >= c.o ? '#2DD4BF' : '#FB7185';
+    svg += `<line x1="${x}" y1="${yOf(c.h)}" x2="${x}" y2="${yOf(c.l)}" stroke="${col}" stroke-width="1.1"/>`;
+    svg += `<rect x="${x-cw/2}" y="${Math.min(yOf(c.o),yOf(c.c))}" width="${cw}" height="${Math.max(1.5,Math.abs(yOf(c.c)-yOf(c.o)))}" fill="${col}"/>`;
+  });
+  svg += `</svg>`;
+  box.innerHTML = svg;
+}
+
+async function loadPicks(force){
+  const loadEl = document.getElementById('picks-loading');
+  const bodyEl = document.getElementById('picks-body');
+  loadEl.classList.remove('hidden');
+  if(force) bodyEl.innerHTML = '';
+  try{
+    const res = await fetch('api/picks');
+    const js = await res.json();
+    loadEl.classList.add('hidden');
+    if(js.ok){ picksCache = js; renderPicks(); }
+    else bodyEl.innerHTML = `<div class="err-box">${js.error}</div>`;
+  }catch(e){
+    loadEl.classList.add('hidden');
+    bodyEl.innerHTML = `<div class="err-box">추천 종목을 불러오지 못했어요.</div>`;
+  }
+}
+
+let currentPickSub = 'coins';
+
+function switchPickSub(sub){
+  currentPickSub = sub;
+  document.getElementById('pk-coins').classList.toggle('active', sub==='coins');
+  document.getElementById('pk-kr').classList.toggle('active', sub==='kr_stocks');
+  document.getElementById('pk-us').classList.toggle('active', sub==='us_stocks');
+  renderPicks();
+}
+
+function renderPicks(){
+  if(!picksCache) return;
+  const data = currentCat === 'scalp' ? picksCache.scalp : picksCache.swing;
+  const body = document.getElementById('picks-body');
+  const meta = {
+    coins: ['코인 추천 (업비트 거래대금 상위)', data.coins, 'coin'],
+    kr_stocks: ['한국주식 추천', data.kr_stocks, 'stock'],
+    us_stocks: ['미국주식 추천', data.us_stocks, 'stock'],
+  }[currentPickSub] || ['코인 추천', data.coins, 'coin'];
+  const [title, items, kind] = meta;
+  body.innerHTML = `
+    <div style="margin-top:4px">
+      <div style="font-size:15px;font-weight:800;margin-bottom:8px">${title}</div>
+      <div class="row-list">
+        ${(items||[]).length ? (items||[]).map((it, idx) => {
+          const up = it.chg_pct >= 0;
+          const rk = idx===0 ? '🥇 1위' : (idx===1 ? '🥈 2위' : (idx===2 ? '🥉 3위' : `${idx+1}위`));
+          const probBadge = it.prob ? `<span class="badge ${it.prob>=70?'b-bull':'b-warn'}" style="margin-left:6px">상승확률 ${it.prob}%</span>` : '';
+          return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
+            <div style="min-width:0;flex:1">
+              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${probBadge}</div>
+              <div style="font-size:13px;color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0">
+              <div style="font-size:15px;font-weight:800">${it.price_txt}</div>
+              <span class="badge ${up?'b-bull':'b-bear'}" style="margin-top:4px">${up?'+':''}${it.chg_pct}%</span>
+            </div>
+          </button>`;
+        }).join('') : '<div style="font-size:14px;color:var(--quiet);padding:12px 0">지금 조건에 맞는 종목을 찾는 중이에요. 잠시 후 새로고침해 보세요.</div>'}
+      </div>
+    </div>`;
+}
+
+function openFromPick(q, kind){
+  const fromPick = currentCat;
+  const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
+  currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
+  currentMode = fromPick === 'swing' ? 'swing_long' : 'day';
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
+  document.getElementById(idMap[currentCat]).classList.add('active');
+  document.getElementById('view-main').classList.remove('hidden');
+  document.getElementById('view-picks').classList.add('hidden');
+  runAnalyze(q);
+}
+
+function loadAlertPref(){
+  try{
+    const raw = localStorage.getItem('parents_alert_pref');
+    if(raw) return JSON.parse(raw);
+  }catch(_){}
+  return { macro: true, price: true };
+}
+
+function saveAlertPref(){
+  const m = document.getElementById('al-macro')?.checked ?? true;
+  const p = document.getElementById('al-price')?.checked ?? true;
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p })); }catch(_){}
+  renderTopAlertBanner(window.initialData?.upcoming_alert);
+}
+
+function renderTopAlertBanner(ev){
+  const el = document.getElementById('top-alert-banner');
+  if(!el) return;
+  const pref = loadAlertPref();
+  if(!pref.macro || !ev){ el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
+}
+
+function toggleBrowserNotify(){
+  const btn = document.getElementById('web-push-btn');
+  if(!('Notification' in window)){
+    if(btn) btn.textContent = '⚠️ 이 화면(미니앱)에선 지원 안 됨 · 크롬에서 열면 작동해요';
+    return;
+  }
+  if(Notification.permission === 'granted'){
+    new Notification('코인·주식 타점판', { body: '브라우저 알림이 이미 켜져 있어요! 큰 일정·타점 체크 시 알려드릴게요.' });
+    if(btn) btn.textContent = '✅ 브라우저(크롬) 알림 켜짐';
+    return;
+  }
+  Notification.requestPermission().then(res => {
+    if(res === 'granted'){
+      new Notification('코인·주식 타점판', { body: '알림이 켜졌어요! 이제 크롬에서 알림을 받을 수 있어요.' });
+      if(btn) btn.textContent = '✅ 브라우저(크롬) 알림 켜짐';
+    } else {
+      if(btn) btn.textContent = '❌ 브라우저 알림이 차단되어 있어요 (설정에서 허용)';
+    }
+  });
+}
+
+async function renderAlertsView(){
+  const pref = loadAlertPref();
+  const mEl = document.getElementById('al-macro');
+  const pEl = document.getElementById('al-price');
+  if(mEl) mEl.checked = !!pref.macro;
+  if(pEl) pEl.checked = !!pref.price;
+
+  const evBody = document.getElementById('alerts-events-body');
+  const prBody = document.getElementById('alerts-price-body');
+
+  try{
+    const res = await fetch('api/events');
+    const js = await res.json();
+    if(js.ok && js.events){
+      evBody.innerHTML = `<div class="pick-list">` + js.events.map(ev => {
+        const bCls = ev.days_left <= 1 ? 'b-bear' : (ev.impact === 'high' ? 'b-warn' : 'b-bull');
+        const impTxt = ev.impact === 'high' ? '변동성 매우 큼' : '변동성 주의';
+        return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:4px;cursor:default">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="font-size:15px;font-weight:800;color:var(--text)">${ev.title}</span>
+            <span class="badge ${bCls}">${ev.dday}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--quiet)">${ev.date} · ${ev.time} · ${impTxt}</div>
+          <div style="font-size:13px;color:var(--text);line-height:1.45;margin-top:2px">${ev.desc}</div>
+        </div>`;
+      }).join('') + `</div>`;
+    }
+  }catch(_){
+    evBody.innerHTML = `일정을 불러오지 못했어요.`;
+  }
+
+  if(!pref.price){
+    prBody.innerHTML = `종목 타점 알림이 꺼져 있어요. 위에서 스위치를 켜면 내 보유 종목이 매수존이나 목표가에 왔을 때 바로 알려드려요.`;
+    return;
+  }
+  const holds = getAllHoldings();
+  if(!holds.length){
+    prBody.innerHTML = `보유 종목에 평단가를 입력해 두면, 매수존(물타기)이나 익절 목표가에 가까워질 때 여기에 알림이 떠요.`;
+    return;
+  }
+  prBody.innerHTML = `보유 종목 타점 확인 중...`;
+  const resList = await Promise.all(holds.map(async item => {
+    try{
+      const r = await fetch('api/analyze?q=' + encodeURIComponent(item.query));
+      const j = await r.json();
+      if(j.ok && j.data) return { item, d: j.data };
+    }catch(_){}
+    return null;
+  }));
+  const alerts = [];
+  resList.filter(Boolean).forEach(({item, d}) => {
+    const curP = Number(d.price_display);
+    const cur = d.currency || item.currency || 'KRW';
+    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
+    const tp1 = sw.tp1 || sw.sc1;
+    const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
+    const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.03);
+    if(tp1 && curP >= tp1 * 0.97){
+      alerts.push({ name: d.name, msg: `🟡 1차 목표가(${fmtHoldRange(tp1, cur)}) 근처·도달! 절반 익절 체크하세요.`, cls: 'b-warn' });
+    } else if(nearBuy){
+      alerts.push({ name: d.name, msg: `💧 매수존(${fmtHoldRange(nearBuy, cur)}) 근처예요! 분할·물타기 체크하세요.`, cls: 'b-bull' });
+    }
+  });
+  if(!alerts.length){
+    prBody.innerHTML = `지금 당장 매수존이나 1차 목표가에 바짝 다가온 보유 종목은 없어요. (정상 대기 중)`;
+  } else {
+    prBody.innerHTML = `<div class="pick-list">` + alerts.map(a =>
+      `<div class="pick-btn" style="cursor:default"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></div>`
+    ).join('') + `</div>`;
+  }
+}
+
+(function init(){
+  const initData = window.initialData || {};
+  renderTopAlertBanner(initData.upcoming_alert);
+  defaultCategoriesData = initData.categories || {
+    coins:[{label:'비트코인',query:'BTC'},{label:'이더리움',query:'ETH'},{label:'솔라나',query:'SOL'},{label:'엑스알피(리플)',query:'XRP'},{label:'에테나',query:'ENA'},{label:'스타크넷',query:'STRK'}],
+    kr_stocks:[{label:'삼성전자',query:'005930.KS'},{label:'SK하이닉스',query:'000660.KS'},{label:'LG에너지솔루션',query:'373220.KS'},{label:'삼성바이오로직스',query:'207940.KS'},{label:'현대차',query:'005380.KS'},{label:'기아',query:'000270.KS'},{label:'셀트리온',query:'068270.KS'},{label:'KB금융',query:'105560.KS'},{label:'NAVER',query:'035420.KS'}],
+    us_stocks:[{label:'AAPL (애플)',query:'AAPL'},{label:'NVDA (엔비디아)',query:'NVDA'},{label:'MSFT (마이크로소프트)',query:'MSFT'},{label:'AMZN (아마존)',query:'AMZN'},{label:'GOOGL (구글)',query:'GOOGL'},{label:'META (메타)',query:'META'},{label:'TSLA (테슬라)',query:'TSLA'},{label:'SOXL (반도체 3배)',query:'SOXL'}]
+  };
+  try{
+    const saved = localStorage.getItem(CAT_KEY);
+    categoriesData = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(defaultCategoriesData));
+  }catch(_){
+    categoriesData = JSON.parse(JSON.stringify(defaultCategoriesData));
+  }
+  const inp = document.getElementById('q-input');
+  inp.addEventListener('keydown', e => { if(e.key==='Enter') runAnalyze(); });
+  inp.addEventListener('input', () => {
+    clearTimeout(acTimer);
+    acTimer = setTimeout(() => fetchSuggest(inp.value.trim()), 180);
+  });
+  renderChips();
+  runAnalyze(initData.default_query || 'BTC');
+  setInterval(() => {
+    const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
+    if(isMainVisible && currentQuery && !document.hidden){
+      runAnalyze(currentQuery, true);
+    }
+  }, 60000);
+})();
+</script>
+</body>
+</html>

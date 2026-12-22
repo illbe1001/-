@@ -558,7 +558,7 @@ def fetch_naver_kr_basic(symbol: str) -> Optional[Dict[str, Any]]:
 
 
 def fetch_yahoo_candles(symbol: str, tf: str) -> List[Dict[str, Any]]:
-    tf_params = {"5m": ("5m", "5d"), "15m": ("15m", "1mo"), "1h": ("60m", "6mo"), "1d": ("1d", "2y"), "1w": ("1wk", "5y"), "1M": ("1mo", "10y")}
+    tf_params = {"1m": ("1m", "2d"), "5m": ("5m", "5d"), "15m": ("15m", "1mo"), "1h": ("60m", "6mo"), "1d": ("1d", "2y"), "1w": ("1wk", "5y"), "1M": ("1mo", "10y")}
     iv, rng = tf_params[tf]
     r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}", params={"interval": iv, "range": rng}, headers=HEADERS, timeout=5)
     if r.status_code != 200:
@@ -576,7 +576,7 @@ def fetch_yahoo_candles(symbol: str, tf: str) -> List[Dict[str, Any]]:
             continue
         dt = datetime.datetime.fromtimestamp(ts[i], datetime.timezone(datetime.timedelta(hours=9)))
         out.append({
-            "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("5m", "15m", "1h") else dt.strftime("%Y-%m-%d"),
+            "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("1m", "5m", "15m", "1h") else dt.strftime("%Y-%m-%d"),
             "o": float(os_[i]), "h": float(hs[i]), "l": float(ls[i]), "c": float(cs[i]),
             "v": float(vs[i] or 0.0) if i < len(vs) else 0.0,
         })
@@ -808,7 +808,74 @@ def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
     }
 
 
-def summarize_tf_group(tfs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
+def summarize_tf_group(
+    tfs: List[Dict[str, Any]],
+    label: str,
+    entry_hint: Optional[str] = None,
+    c1m_cs: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    if "단타" in label and len(tfs) >= 4:
+        t1 = tfs[0]
+        upper = tfs[1:]
+        u_pts, u_tot = 0.0, 0.0
+        for t in upper:
+            for k in ("rsi", "stoch", "macd"):
+                tp = t[k]["type"]
+                u_tot += 1.0
+                if tp == "bull":
+                    u_pts += 1.0
+                elif tp in ("warn", "neu"):
+                    u_pts += 0.48 if tp == "warn" else 0.45
+        upper_pct = (u_pts / max(1.0, u_tot)) * 100.0
+
+        e_bull = sum(1 for k in ("rsi", "stoch", "macd") if t1[k]["type"] == "bull")
+        e_bear = sum(1 for k in ("rsi", "stoch", "macd") if t1[k]["type"] == "bear")
+        e_pts = sum(
+            1.0 if t1[k]["type"] == "bull" else (0.48 if t1[k]["type"] == "warn" else (0.45 if t1[k]["type"] == "neu" else 0.0))
+            for k in ("rsi", "stoch", "macd")
+        )
+        entry_pct = (e_pts / 3.0) * 100.0
+        pct = round(max(12.0, min(90.0, upper_pct * 0.65 + entry_pct * 0.35)))
+
+        vol_txt = ""
+        if c1m_cs and len(c1m_cs) >= 22:
+            vols = [float(c.get("v") or 0.0) for c in c1m_cs[-22:]]
+            avg_v = sum(vols[:-2]) / 20.0
+            cur_v = sum(vols[-2:]) / 2.0
+            if avg_v > 0 and cur_v >= avg_v * 1.3:
+                vol_txt = " · 1분봉 거래량↑"
+
+        pos_ref = f"위 진입 범위({entry_hint})" if entry_hint else "위 초단타·단타 진입 범위"
+        if upper_pct >= 56 and e_bull >= 2:
+            return {
+                "pct": pct, "type": "bull",
+                "text": f"🟢 지금 진입 유리 (약 {pct}%) · 5·15분 흐름에 1분봉 신호 {e_bull}개 겹침{vol_txt}. {pos_ref} 부근이면 노려보세요!",
+            }
+        if upper_pct >= 52 and e_bull == 1:
+            return {
+                "pct": pct, "type": "warn",
+                "text": f"🟡 반등 시동 (약 {pct}%) · 5·15분은 좋고 1분봉 신호 1개 막 뜸{vol_txt}. {pos_ref} 안에서 1개 더 겹치면 좋아요.",
+            }
+        if upper_pct >= 52 and e_bull == 0:
+            return {
+                "pct": pct, "type": "warn",
+                "text": f"🟡 자리 대기 (약 {pct}%) · 5·15분 흐름은 좋은데 1분봉 눌림 중이에요. {pos_ref}에서 1분봉 골크 나올 때 진입!",
+            }
+        if upper_pct < 45 and e_bull >= 2:
+            return {
+                "pct": pct, "type": "warn",
+                "text": f"🟡 역추세 단타 주의 (약 {pct}%) · 1분봉은 튀지만 5·15·60분 힘이 약해요. 짧게만 먹고 손절선 칼같이!",
+            }
+        if pct < 42 or (upper_pct < 45 and e_bear >= 2):
+            return {
+                "pct": pct, "type": "bear",
+                "text": f"🔴 진입 보류 (약 {pct}%) · 1·5·15·60분 모두 하락 힘이 강해요. 바닥 다질 때까지 쉬어가세요.",
+            }
+        return {
+            "pct": pct, "type": "warn",
+            "text": f"🟡 관망 (약 {pct}%) · 힘겨루기 구간이에요. {pos_ref}에서 1분봉 골크 나올 때만 들어가세요.",
+        }
+
     pts, total = 0.0, 0.0
     for t in tfs:
         for k in ("rsi", "stoch", "macd"):
@@ -1333,6 +1400,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         c4h = resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
+            build_tf_signals(c1m, "1분봉 (진입봉)"),
             build_tf_signals(c5m, "5분봉"),
             build_tf_signals(c15, "15분봉"),
             build_tf_signals(c1h, "1시간봉"),
@@ -1367,7 +1435,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "overlap_scalp": score_pick_signals(c15, "단타"),
                 "overlap_swing": score_pick_signals(d_cs, "스윙"),
                 "short_tfs": s_tfs, "long_tfs": l_tfs,
-                "summary_short": summarize_tf_group(s_tfs, "단타"),
+                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
                 "summary_long": summarize_tf_group(l_tfs, "장투"),
             },
             "chart": chart_krw,
@@ -1377,9 +1445,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     sym = info["symbol"]
     cur = info.get("currency", "USD")
     fmt_s = (lambda x: fmt_krw_str(x)) if cur == "KRW" else (lambda x: f"${x:,.2f}")
-    tfs = ["5m", "15m", "1h", "1d", "1w", "1M"]
+    tfs = ["1m", "5m", "15m", "1h", "1d", "1w", "1M"]
     tf_data = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=7) as ex:
         for tf, rows in ex.map(lambda t: (t, fetch_yahoo_candles(sym, t)), tfs):
             tf_data[tf] = rows
     d_cs = tf_data.get("1d") or []
@@ -1410,6 +1478,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         small_cap_warn = "시가총액이나 거래대금이 작은 소형주예요. 위아래 변동폭이 매우 클 수 있으니 소액 분할로만 접근하세요."
 
     c5m = tf_data.get("5m") or d_cs
+    c1m = tf_data.get("1m") or c5m
     c15 = tf_data.get("15m") or d_cs
     c1h = tf_data.get("1h") or d_cs
     c1w = tf_data.get("1w") or d_cs
@@ -1452,6 +1521,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c4h = resample_candles(c1h, 4)
     c3d = resample_candles(d_cs, 3)
     s_tfs = [
+        build_tf_signals(c1m, "1분봉 (진입봉)"),
         build_tf_signals(c5m, "5분봉"),
         build_tf_signals(c15, "15분봉"),
         build_tf_signals(c1h, "1시간봉"),
@@ -1482,7 +1552,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타"),
             "overlap_swing": score_pick_signals(d_cs, "스윙"),
             "short_tfs": s_tfs, "long_tfs": l_tfs,
-            "summary_short": summarize_tf_group(s_tfs, "단타"),
+            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
             "summary_long": summarize_tf_group(l_tfs, "장투"),
         },
         "chart": d_cs[-60:],

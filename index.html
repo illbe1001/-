@@ -712,7 +712,8 @@ function toggleModePosition(mode, isChecked){
   }
   const m = (lastData.modes && lastData.modes[mode]) || {};
   const z = m.zones || {};
-  const entryVal = Number(lastData.price_display);
+  const isShort = (mode === 'scalp' || mode === 'day');
+  const entryVal = isShort && z.entry ? Number(z.entry) : Number(lastData.price_display);
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
@@ -732,6 +733,11 @@ function toggleModePosition(mode, isChecked){
     lockedStop: z.stop || null,
     lockedTp1: tp1,
     lockedTp2: tp2,
+    lockedEntryText: m.entry || '',
+    lockedStopText: m.stop || '',
+    lockedTargetText: m.target || m.sc1 || m.target1 || '',
+    lockedTarget2Text: m.sc2 || m.target2 || ''
+  };
     lockedStopText: m.stop || '',
     lockedTargetText: m.target || m.sc1 || m.target1 || '',
     lockedTarget2Text: m.sc2 || m.target2 || ''
@@ -1063,46 +1069,56 @@ async function renderHoldingsView(){
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
     const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
+    const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
     const tip = item.locked
-      ? (curP >= tp1 ? `🎯 고정 익절가 도달 (${fmtHoldPrice(tp1, cur)})` : (curP <= stopP ? `🚨 고정 손절선 이탈 (${fmtHoldPrice(stopP, cur)})` : `📌 고정 익절 ${fmtHoldPrice(tp1, cur)} · 손절 ${fmtHoldPrice(stopP, cur)}`))
+      ? (curP >= tp1 ? `🎯 익절가 도달 (${fmtHoldPrice(tp1, cur)})` : (curP <= stopP ? `🚨 손절선 이탈 (${fmtHoldPrice(stopP, cur)})` : `📌 익절 ${fmtHoldPrice(tp1, cur)} · 손절 ${fmtHoldPrice(stopP, cur)}`))
       : (isGain
         ? (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`)
         : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`);
 
     let detailHtml = '';
-    if(item.locked){
-      detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
-    }
-    if(isGain){
+    if(isShortLocked){
       detailHtml = `
-        <div style="margin-bottom:6px">🟡 <strong>1차 목표가(절반 익절):</strong> ${fmtHoldRange(tp1, cur)}<br><span style="color:var(--quiet)">여기 오면 욕심내지 말고 절반 먼저 수익 챙기세요.</span></div>
-        <div style="margin-bottom:6px">🟢 <strong>2차 목표가(나머지 익절):</strong> ${fmtHoldRange(tp2, cur)}<br><span style="color:var(--quiet)">큰 파동이 더 뻗을 때 나머지 물량으로 챙기는 자리예요.</span></div>
-        <div>🛡️ <strong>본전 지키기 선:</strong> ${fmtHoldPrice(item.avg, cur)}<br><span style="color:var(--quiet)">최소 내 평단가 아래로만 안 내려오게 지키면 손해가 없어요.</span></div>
-      `;
+        <div class="row-list" style="margin-top:4px">
+          <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(item.lockedEntryText || fmtHoldPrice(item.avg, cur))}</span></div>
+          <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(item.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
+          <div class="row-item"><span class="row-l">익절가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(item.lockedTargetText || fmtHoldPrice(tp1, cur))}</span></div>
+        </div>`;
     } else {
-      const dcaTxt = nearBuy
-        ? `지금 가격이 <strong>${fmtHoldRange(nearBuy, cur)}</strong> 매수존 근처예요. 한 번에 다 넣지 말고 남은 현금의 일부만 나눠 물타기해 평단을 낮춰 보세요.`
-        : `지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldRange(nextBuy, cur)}</strong> 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
-      let cutTxt = '';
-      if(pct >= -5 && (d.verdict.tone === 'bear' || d.is_down)){
-        cutTxt = `아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 줄 때 <strong>짧게 손절한 뒤 아래 매수존(${fmtHoldRange(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
-      } else if(curP >= stopP){
-        cutTxt = `이미 단기 손절폭은 지나고 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 위라 지금 던지기보다 <strong>아래 매수존에서 물타서 평단을 낮춘 뒤 반등 때 본전·수익 탈출</strong>하는 게 유리해요.`;
-      } else {
-        cutTxt = `최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래로 내려와 있어 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
+      if(item.locked){
+        detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
       }
-      detailHtml = `
-        <div style="margin-bottom:6px">💧 <strong>어디서 물탈지:</strong> ${dcaTxt}</div>
-        <div style="margin-bottom:6px">✂️ <strong>짧은 손절 vs 버티기:</strong> ${cutTxt}</div>
-        <div>🎯 <strong>반등·탈출 목표가:</strong> 1차 ${fmtHoldRange(tp1, cur)} · 2차 ${fmtHoldRange(tp2, cur)}</div>
-      `;
+      if(isGain){
+        detailHtml += `
+          <div style="margin-bottom:6px">🟡 <strong>1차 목표가(절반 익절):</strong> ${fmtHoldRange(tp1, cur)}<br><span style="color:var(--quiet)">여기 오면 욕심내지 말고 절반 먼저 수익 챙기세요.</span></div>
+          <div style="margin-bottom:6px">🟢 <strong>2차 목표가(나머지 익절):</strong> ${fmtHoldRange(tp2, cur)}<br><span style="color:var(--quiet)">큰 파동이 더 뻗을 때 나머지 물량으로 챙기는 자리예요.</span></div>
+          <div>🛡️ <strong>본전 지키기 선:</strong> ${fmtHoldPrice(item.avg, cur)}<br><span style="color:var(--quiet)">최소 내 평단가 아래로만 안 내려오게 지키면 손해가 없어요.</span></div>
+        `;
+      } else {
+        const dcaTxt = nearBuy
+          ? `지금 가격이 <strong>${fmtHoldRange(nearBuy, cur)}</strong> 매수존 근처예요. 한 번에 다 넣지 말고 남은 현금의 일부만 나눠 물타기해 평단을 낮춰 보세요.`
+          : `지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldRange(nextBuy, cur)}</strong> 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
+        let cutTxt = '';
+        if(pct >= -5 && (d.verdict.tone === 'bear' || d.is_down)){
+          cutTxt = `아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 줄 때 <strong>짧게 손절한 뒤 아래 매수존(${fmtHoldRange(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
+        } else if(curP >= stopP){
+          cutTxt = `이미 단기 손절폭은 지나고 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 위라 지금 던지기보다 <strong>아래 매수존에서 물타서 평단을 낮춘 뒤 반등 때 본전·수익 탈출</strong>하는 게 유리해요.`;
+        } else {
+          cutTxt = `최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래로 내려와 있어 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
+        }
+        detailHtml += `
+          <div style="margin-bottom:6px">💧 <strong>어디서 물탈지:</strong> ${dcaTxt}</div>
+          <div style="margin-bottom:6px">✂️ <strong>짧은 손절 vs 버티기:</strong> ${cutTxt}</div>
+          <div>🎯 <strong>반등·탈출 목표가:</strong> 1차 ${fmtHoldRange(tp1, cur)} · 2차 ${fmtHoldRange(tp2, cur)}</div>
+        `;
+      }
     }
 
     return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:8px" onclick="toggleHoldDetail(${idx})">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
           <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${d.name}</span>${lockedTag}<span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
-          <div style="font-size:13px;color:var(--quiet);margin-top:3px">내 평단 ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)}</div>
+          <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)}</div>
           <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
@@ -1111,8 +1127,7 @@ async function renderHoldingsView(){
         </div>
       </div>
       <div id="hold-det-${idx}" class="hidden" style="padding-top:10px;border-top:1px solid rgba(128,128,128,.16);font-size:13.5px;line-height:1.55" onclick="event.stopPropagation()">
-        <div style="margin-bottom:6px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div>
-        <div style="margin-bottom:8px;font-weight:700">${getWaveOutlook(d, isGain)}</div>
+        ${isShortLocked ? '' : `<div style="margin-bottom:6px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div><div style="margin-bottom:8px;font-weight:700">${getWaveOutlook(d, isGain)}</div>`}
         ${detailHtml}
         <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
       </div>
@@ -1139,6 +1154,23 @@ function renderHoldingResult(avg){
   const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
   const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
   const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
+
+  const isShortLocked = !!(lm && lm.locked && (lm.mode === 'scalp' || lm.mode === 'day'));
+  if(isShortLocked){
+    box.innerHTML = `
+      <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:14px;font-weight:800">📌 ${lm.modeLabel} 고정 타점 (${lm.lockedAt || ''})</span>
+          <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
+        </div>
+        <div class="row-list">
+          <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(lm.lockedEntryText || fmtHoldPrice(avg, cur))}</span></div>
+          <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(lm.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
+          <div class="row-item"><span class="row-l">익절가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(lm.lockedTargetText || fmtHoldPrice(tp1, cur))}</span></div>
+        </div>
+      </div>`;
+    return;
+  }
 
   let action1 = '', action2 = '';
   if(isGain){

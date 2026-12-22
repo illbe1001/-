@@ -74,6 +74,7 @@ CRYPTO_ALIASES = {
     "리플": "XRP", "엑스알피": "XRP", "엑스알피(리플)": "XRP",
     "솔라나": "SOL", "에테나": "ENA", "하이퍼리퀴드": "HYPE",
     "스타크넷": "STRK", "도지": "DOGE", "도지코인": "DOGE",
+    "BOME": "BOME", "북오브밈": "BOME", "보미": "BOME",
 }
 
 STOCK_ALIASES = {
@@ -285,6 +286,25 @@ def fetch_macro_mood() -> Dict[str, Any]:
     return res
 
 
+_OKX_COINS_CACHE: Dict[str, Any] = {"ts": 0.0, "coins": set()}
+
+
+def get_okx_usdt_coins() -> set:
+    now = time.time()
+    if _OKX_COINS_CACHE["coins"] and now - _OKX_COINS_CACHE["ts"] < 3600:
+        return _OKX_COINS_CACHE["coins"]
+    try:
+        r = requests.get("https://www.okx.com/api/v5/public/instruments", params={"instType": "SPOT"}, headers=HEADERS, timeout=4)
+        if r.status_code == 200:
+            s = {x["baseCcy"].upper() for x in r.json().get("data", []) if x.get("quoteCcy") == "USDT" and x.get("baseCcy")}
+            if s:
+                _OKX_COINS_CACHE["coins"] = s
+                _OKX_COINS_CACHE["ts"] = now
+    except Exception:
+        pass
+    return _OKX_COINS_CACHE["coins"]
+
+
 def resolve_input(raw_q: str) -> Dict[str, str]:
     q = (raw_q or "").strip()
     if not q:
@@ -316,6 +336,8 @@ def resolve_input(raw_q: str) -> Dict[str, str]:
     up_map = get_upbit_krw_names()
     if q_up in up_map:
         return {"kind": "coin", "coin": q_up, "name": up_map[q_up]}
+    if q_up not in US_NAME_MAP and q_up in get_okx_usdt_coins():
+        return {"kind": "coin", "coin": q_up, "name": f"{q_up} (해외코인)"}
 
     if re.search(r"[가-힣]", q):
         for sym, knm in up_map.items():
@@ -1586,6 +1608,12 @@ def api_search():
             contains.append({"query": it["coin"], "label": f"{it['name']} ({it['coin']})", "tag": "코인"})
     out.extend(starts[:6] + contains[:3])
 
+    up_coins = {it["coin"].upper() for it in up_list}
+    if len(q_up) >= 2:
+        okx_hits = sorted([c for c in get_okx_usdt_coins() if c not in up_coins and c.startswith(q_up)])
+        for c in okx_hits[:3]:
+            out.append({"query": c, "label": f"{c} (해외코인)", "tag": "코인"})
+
     for sym, nm in US_NAME_MAP.items():
         if sym.startswith(q_up) or q_clean in nm.replace(" ", ""):
             out.append({"query": sym, "label": nm, "tag": "미국주식"})
@@ -1595,8 +1623,9 @@ def api_search():
         if r.status_code == 200:
             for it in r.json().get("items", []):
                 code = it.get("code", "")
-                if re.fullmatch(r"\d{6}", code):
-                    suf = ".KQ" if "KOSDAQ" in (it.get("typeCode") or "").upper() else ".KS"
+                tc = (it.get("typeCode") or "").upper()
+                if re.fullmatch(r"\d{6}", code) and ("KOSPI" in tc or "KOSDAQ" in tc):
+                    suf = ".KQ" if "KOSDAQ" in tc else ".KS"
                     out.append({"query": f"{code}{suf}", "label": f"{it.get('name', code)} ({code})", "tag": "한국주식"})
                 if len(out) >= 12:
                     break

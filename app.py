@@ -734,6 +734,13 @@ def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
     if np.isnan(s[-1]) or np.isnan(s[-2]):
         return {"type": "neu", "text": "흐름 파악 중"}
     spread_pct = abs(m[-1] - s[-1]) / max(1e-9, closes[-1]) * 100.0
+    recent_m = m[-12:]
+    recent_s = s[-12:]
+    if not np.any(np.isnan(recent_s)):
+        signs = np.sign(recent_m - recent_s)
+        crosses = int(np.sum((signs[1:] * signs[:-1]) < 0))
+        if crosses >= 3 and spread_pct < 0.12:
+            return {"type": "warn", "text": "MACD 와리가리 횡보 중 · 잦은 교차 속임수 주의"}
     if m[-1] > s[-1] and h[-1] >= h[-2]:
         if m[-1] >= 0 and spread_pct >= 0.15:
             return {"type": "bull", "text": "0선 위·근처 폭 큰 골든크로스 (가장 힘 센 상승 구간)"}

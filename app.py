@@ -814,7 +814,8 @@ def summarize_tf_group(tfs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
     if pct >= 60:
         return {"pct": pct, "type": "bull", "text": f"{label} 상승 확률 약 {pct}% · 매수 쪽 힘이 우세해요"}
     if pct >= 42:
-        return {"pct": pct, "type": "warn", "text": f"{label} 상승 확률 약 {pct}% · 반반이라 매수존까지 기다려 보세요"}
+        wait_txt = "단타 진입가까지 기다려 보세요" if "단타" in label else "분할 매수존까지 기다려 보세요"
+        return {"pct": pct, "type": "warn", "text": f"{label} 상승 확률 약 {pct}% · 반반이라 {wait_txt}"}
     return {"pct": pct, "type": "bear", "text": f"{label} 상승 확률 약 {pct}% · 아직 하락 쪽 힘이 강해 조심하세요"}
 
 

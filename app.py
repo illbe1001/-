@@ -1783,11 +1783,24 @@ def api_events():
     return jsonify(ok=True, events=get_upcoming_events())
 
 
+_ANALYZE_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
 @app.get("/api/analyze")
 def api_analyze():
-    q = request.args.get("q", "BTC")
+    q = (request.args.get("q") or "BTC").strip()
     try:
-        return jsonify(ok=True, data=analyze_for_parents(q))
+        key = q.upper()
+        now = time.time()
+        ent = _ANALYZE_CACHE.get(key)
+        if ent and (now - ent["ts"]) < 45:
+            return jsonify(ok=True, data=ent["data"])
+        data = analyze_for_parents(q)
+        _ANALYZE_CACHE[key] = {"ts": now, "data": data}
+        if len(_ANALYZE_CACHE) > 80:
+            oldest = min(_ANALYZE_CACHE.keys(), key=lambda k: _ANALYZE_CACHE[k]["ts"])
+            _ANALYZE_CACHE.pop(oldest, None)
+        return jsonify(ok=True, data=data)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
 

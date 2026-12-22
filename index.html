@@ -259,7 +259,7 @@ body{
           <input type="checkbox" id="al-fav" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">🚀 추천 종목 중 '1분봉 골크 + 강한 상승' 알림</span>
+          <span class="row-l">🚀 추천 종목 눌림(단타)·바닥 근접(스윙) 알림</span>
           <input type="checkbox" id="al-pick" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
       </div>
@@ -1896,7 +1896,7 @@ function renderPicks(){
     <div style="margin-top:4px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
         <div style="font-size:15px;font-weight:800">${title}</div>
-        <button class="chip" onclick="togglePickStrongAlert()" style="font-size:12px;font-weight:800;${pickOn?'border:1.5px solid var(--green);color:var(--green)':''}">${pickOn?'🔔 1분봉 강한상승 알림 켜짐':'🔕 1분봉 강한상승 알림 받기'}</button>
+        <button class="chip" onclick="togglePickStrongAlert()" style="font-size:12px;font-weight:800;${pickOn?'border:1.5px solid var(--green);color:var(--green)':''}">${pickOn?'🔔 눌림·바닥 알림 켜짐':'🔕 눌림·바닥 알림 받기'}</button>
       </div>
       <div class="row-list">
         ${(items||[]).length ? (items||[]).map((it, idx) => {
@@ -1975,18 +1975,43 @@ function togglePickStrongAlert(){
 async function checkStrongPickSignals(){
   const pref = loadAlertPref();
   if(!pref.pickStrong || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const items = ((picksData[currentCategory === 'picks_scalp' ? 'scalp' : 'swing'] || {})[currentPickSub]) || [];
+  const isScalpTab = (currentCategory === 'picks_scalp');
+  const items = ((picksData[isScalpTab ? 'scalp' : 'swing'] || {})[currentPickSub]) || [];
   for(const it of items.slice(0, 3)){
     try{
       const js = await fetch('api/analyze?q=' + encodeURIComponent(it.query)).then(r=>r.json());
       if(!js.ok || !js.data) continue;
-      const ss = (js.data.easy_signals || {}).summary_short || {};
-      if(ss.type === 'bull'){
-        const nkey = 'notified_pick_1m_' + new Date().toISOString().slice(0,13);
-        const sent = sessionStorage.getItem(nkey) || '';
-        if(!sent.includes(it.query)){
-          new Notification(`🚀 1분봉 골크 + 강한 상승! · ${js.data.name}`, { body: ss.text });
-          sessionStorage.setItem(nkey, sent + ',' + it.query);
+      const d = js.data;
+      const cur = Number(d.price_display || 0);
+      const es = d.easy_signals || {};
+      const ss = es.summary_short || {};
+      const stfs = es.short_tfs || [];
+      const nkey = 'notified_pick_1m_' + new Date().toISOString().slice(0,13);
+      const sent = sessionStorage.getItem(nkey) || '';
+
+      if(isScalpTab){
+        // 단타: 15분·1시간봉 상승 추세 + 눌림 진입 범위 도달 + 1분봉 반등(골크/다이버전스)
+        const tf15Bull = stfs[2] && (stfs[2].macd?.type === 'bull' || stfs[2].stoch?.type === 'bull');
+        const m1Bull = stfs[0] && ['rsi','stoch','macd'].some(k => stfs[0][k]?.type === 'bull');
+        const dz = (d.modes?.day?.zones) || (d.modes?.scalp?.zones) || {};
+        const entryMax = Number(dz.entry_max || dz.entry || 0);
+        const nearDip = cur > 0 && entryMax > 0 && cur <= entryMax * 1.006;
+        if((tf15Bull && nearDip && m1Bull) || (ss.type === 'bull' && nearDip)){
+          if(!sent.includes('sc_' + it.query)){
+            new Notification(`⚡ 단타 눌림 + 1분봉 반등! · ${d.name}`, { body: `15분 추세 상승 중 눌림 자리(${fmtHoldPrice(entryMax, d.currency)}) 도달 + 1분봉 신호가 떴어요!` });
+            sessionStorage.setItem(nkey, sent + ',sc_' + it.query);
+          }
+        }
+      } else {
+        // 스윙: 바닥 다지기/조정 구간 + 1·2·3차 매수존(±2.5%) 근접
+        const sw = (d.modes?.swing_long?.zones) || {};
+        const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
+        const nearBase = cur > 0 && buys.find(b => Math.abs(cur - b) / b <= 0.025);
+        const wNote = ((d.verdict?.title || '') + (es.overlap_swing?.tags?.join(' ') || ''));
+        const isBottomArea = /바닥|조정|눌림|모이는/.test(wNote) || (d.verdict?.tone !== 'bear');
+        if(nearBase && isBottomArea && !sent.includes('sw_' + it.query)){
+          new Notification(`🌊 스윙 바닥 매수존 근접! · ${d.name}`, { body: `바닥 다지는 구간에서 매수존(${fmtHoldPrice(nearBase, d.currency)} ±2.5%)에 들어왔어요!` });
+          sessionStorage.setItem(nkey, sent + ',sw_' + it.query);
         }
       }
     }catch(_){}

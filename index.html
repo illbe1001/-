@@ -410,7 +410,7 @@ function switchCat(cat){
 
   if(isPick){
     document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : '오늘의 스윙 추천 (거래량 최상위)';
-    if(!picksCache) loadPicks(false);
+    if(!picksCache || !picksCache[currentPickSub]) loadPicks(false);
     else renderPicks();
   } else if(isHold){
     renderHoldingsView();
@@ -1079,16 +1079,24 @@ function drawScenarioChart(cs, zones){
 }
 
 async function loadPicks(force){
+  const sub = currentPickSub || 'coins';
   const loadEl = document.getElementById('picks-loading');
   const bodyEl = document.getElementById('picks-body');
+  if(!picksCache || typeof picksCache !== 'object') picksCache = {};
+  if(!force && picksCache[sub]){
+    renderPicks();
+    return;
+  }
   loadEl.classList.remove('hidden');
   if(force) bodyEl.innerHTML = '';
   try{
-    const res = await fetch('api/picks');
+    const res = await fetch(`api/picks?sub=${encodeURIComponent(sub)}${force ? '&fresh=1' : ''}`);
     const js = await res.json();
     loadEl.classList.add('hidden');
-    if(js.ok){ picksCache = js; renderPicks(); }
-    else bodyEl.innerHTML = `<div class="err-box">${js.error}</div>`;
+    if(js.ok){
+      picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [] };
+      renderPicks();
+    } else bodyEl.innerHTML = `<div class="err-box">${js.error}</div>`;
   }catch(e){
     loadEl.classList.add('hidden');
     bodyEl.innerHTML = `<div class="err-box">추천 종목을 불러오지 못했어요.</div>`;
@@ -1102,19 +1110,21 @@ function switchPickSub(sub){
   document.getElementById('pk-coins').classList.toggle('active', sub==='coins');
   document.getElementById('pk-kr').classList.toggle('active', sub==='kr_stocks');
   document.getElementById('pk-us').classList.toggle('active', sub==='us_stocks');
-  renderPicks();
+  if(!picksCache || !picksCache[sub]) loadPicks(false);
+  else renderPicks();
 }
 
 function renderPicks(){
-  if(!picksCache) return;
-  const data = currentCat === 'scalp' ? picksCache.scalp : picksCache.swing;
+  if(!picksCache || !picksCache[currentPickSub]) return;
+  const subData = picksCache[currentPickSub];
+  const items = currentCat === 'scalp' ? subData.scalp : subData.swing;
   const body = document.getElementById('picks-body');
   const meta = {
-    coins: ['코인 추천 (업비트 거래대금 상위)', data.coins, 'coin'],
-    kr_stocks: ['한국주식 추천', data.kr_stocks, 'stock'],
-    us_stocks: ['미국주식 추천', data.us_stocks, 'stock'],
-  }[currentPickSub] || ['코인 추천', data.coins, 'coin'];
-  const [title, items, kind] = meta;
+    coins: ['코인 추천 (업비트 거래대금 상위)', 'coin'],
+    kr_stocks: ['한국주식 추천', 'stock'],
+    us_stocks: ['미국주식 추천', 'stock'],
+  }[currentPickSub] || ['코인 추천', 'coin'];
+  const [title, kind] = meta;
   body.innerHTML = `
     <div style="margin-top:4px">
       <div style="font-size:15px;font-weight:800;margin-bottom:8px">${title}</div>

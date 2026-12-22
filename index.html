@@ -918,13 +918,26 @@ function renderResult(d){
   initHoldingBox();
   drawScenarioChart(d.chart, d.modes[currentMode]?.zones);
   try{
-    const ss = es.summary_short;
-    if(ss && ss.type === 'bull' && 'Notification' in window && Notification.permission === 'granted'){
+    if('Notification' in window && Notification.permission === 'granted'){
       const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
       const sent1m = sessionStorage.getItem(nkey) || '';
-      if(!sent1m.includes(currentQuery)){
-        new Notification(`⚡ 1분봉 진입 신호 · ${d.name}`, { body: ss.text });
-        sessionStorage.setItem(nkey, sent1m + ',' + currentQuery);
+      if(currentMode === 'scalp' || currentMode === 'day'){
+        const ss = es.summary_short;
+        if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
+          new Notification(`⚡ 1분봉 진입 신호 · ${d.name}`, { body: ss.text });
+          sessionStorage.setItem(nkey, sent1m + ',' + currentQuery);
+        }
+      } else if(currentMode === 'swing_long'){
+        const sw = (d.modes?.swing_long?.zones) || {};
+        const cur = Number(d.price_display || 0);
+        const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
+        const inZone = cur > 0 && buys.some(b => Math.abs(cur - b) / b <= 0.02);
+        const m1 = (es.short_tfs || [])[0];
+        const m1Bull = m1 ? ['rsi','stoch','macd'].filter(k => (m1[k] || {}).type === 'bull').length : 0;
+        if(inZone && m1Bull >= 1 && !sent1m.includes('sw_' + currentQuery)){
+          new Notification(`🌊 장투 매수존 + 1분봉 반등 · ${d.name}`, { body: `1·2·3차 매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!` });
+          sessionStorage.setItem(nkey, sent1m + ',sw_' + currentQuery);
+        }
       }
     }
   }catch(_){}

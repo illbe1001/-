@@ -2107,21 +2107,37 @@ async function renderAlertsView(){
     const curP = Number(d.price_display);
     const cur = d.currency || item.currency || 'KRW';
     const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
-    const tp1 = sw.tp1 || sw.sc1;
+    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (sw.tp1 || sw.sc1);
+    const stopP = (item.locked && item.lockedStop) ? item.lockedStop : sw.stop;
+    const isShort = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
+    const nearM = isShort ? 0.008 : 0.025;
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.03);
-    if(tp1 && curP >= tp1 * 0.97){
-      alerts.push({ name: d.name, msg: `🟡 1차 목표가(${fmtHoldRange(tp1, cur)}) 근처·도달! 절반 익절 체크하세요.`, cls: 'b-warn' });
-    } else if(nearBuy){
-      alerts.push({ name: d.name, msg: `💧 매수존(${fmtHoldRange(nearBuy, cur)}) 근처예요! 분할·물타기 체크하세요.`, cls: 'b-bull' });
+    if(tp1 && curP >= tp1 * (1 - nearM)){
+      alerts.push({ query: item.query, kind: 'tp', name: d.name, msg: `🎯 익절 목표가(${fmtHoldPrice(tp1, cur)}) 근접·도달! 익절 준비하세요.` });
+    } else if(stopP && curP <= stopP * (1 + nearM)){
+      alerts.push({ query: item.query, kind: 'sl', name: d.name, msg: `🚨 손절가(${fmtHoldPrice(stopP, cur)}) 근접·이탈! 손절 준비·체크하세요.` });
+    } else if(!isShort && nearBuy){
+      alerts.push({ query: item.query, kind: 'buy', name: d.name, msg: `💧 매수존(${fmtHoldRange(nearBuy, cur)}) 근처예요! 분할·물타기 체크하세요.` });
     }
   });
   if(!alerts.length){
-    prBody.innerHTML = `지금 당장 매수존이나 1차 목표가에 바짝 다가온 보유 종목은 없어요. (정상 대기 중)`;
+    prBody.innerHTML = `지금 당장 익절가·손절가·매수존에 바짝 다가온 보유 종목은 없어요. (정상 대기 중)`;
   } else {
     prBody.innerHTML = `<div class="pick-list">` + alerts.map(a =>
       `<div class="pick-btn" style="cursor:default"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></div>`
     ).join('') + `</div>`;
+    if('Notification' in window && Notification.permission === 'granted'){
+      const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);
+      const sent = sessionStorage.getItem(nkey) || '';
+      for(const a of alerts){
+        const tag = `${a.kind}_${a.query}`;
+        if(!sent.includes(tag)){
+          try{ new Notification(`${a.kind==='sl'?'🚨':'🎯'} ${a.name}`, { body: a.msg }); }catch(_){}
+          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + tag);
+        }
+      }
+    }
   }
 
   // 즐겨찾기 종목 매수존·목표가 알림
@@ -2254,9 +2270,38 @@ function toggleTheme(){
       if(isHoldsVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
       checkStrongPickSignals();
+      checkHoldingAlertsBg();
     }
   }, 60000);
 })();
+
+async function checkHoldingAlertsBg(){
+  const pref = loadAlertPref();
+  if(!pref.price || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const holds = getAllHoldings();
+  if(!holds.length) return;
+  const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);
+  for(const item of holds){
+    try{
+      const r = await fetch('api/price?q=' + encodeURIComponent(item.query)).then(x=>x.json());
+      if(!r.ok || !r.price) continue;
+      const curP = Number(r.price);
+      const cur = r.currency || item.currency || 'KRW';
+      if(item.locked && item.lockedTp1 && item.lockedStop){
+        const isShort = (item.mode === 'scalp' || item.mode === 'day');
+        const nearM = isShort ? 0.008 : 0.025;
+        const sent = sessionStorage.getItem(nkey) || '';
+        if(curP >= item.lockedTp1 * (1 - nearM) && !sent.includes('tp_' + item.query)){
+          new Notification(`🎯 익절 목표가 근접! · ${item.name}`, { body: `목표가(${fmtHoldPrice(item.lockedTp1, cur)}) 근처·도달! 익절 준비하세요.` });
+          sessionStorage.setItem(nkey, sent + ',tp_' + item.query);
+        } else if(curP <= item.lockedStop * (1 + nearM) && !sent.includes('sl_' + item.query)){
+          new Notification(`🚨 손절가 근접! · ${item.name}`, { body: `손절가(${fmtHoldPrice(item.lockedStop, cur)}) 근처·이탈! 손절 준비·체크하세요.` });
+          sessionStorage.setItem(nkey, sent + ',sl_' + item.query);
+        }
+      }
+    }catch(_){}
+  }
+}
 </script>
 </body>
 </html>

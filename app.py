@@ -2059,11 +2059,11 @@ def api_analyze():
         key = q.upper()
         now = time.time()
         ent = _ANALYZE_CACHE.get(key)
-        if ent and (now - ent["ts"]) < 75:
+        if ent and (now - ent["ts"]) < 180:
             return jsonify(ok=True, data=ent["data"])
         data = analyze_for_parents(q)
         _ANALYZE_CACHE[key] = {"ts": now, "data": data}
-        if len(_ANALYZE_CACHE) > 80:
+        if len(_ANALYZE_CACHE) > 150:
             oldest = min(_ANALYZE_CACHE.keys(), key=lambda k: _ANALYZE_CACHE[k]["ts"])
             _ANALYZE_CACHE.pop(oldest, None)
         return jsonify(ok=True, data=data)

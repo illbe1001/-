@@ -699,7 +699,13 @@ function renderPlanBox(){
   if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
   const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
-  const timeHtml = timeHint ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.4">${timeHint}</div>` : '';
+  const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
+  const swingHoldHint = (currentMode === 'swing_long')
+    ? (isBtc
+        ? '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 수개월 · 2차 목표(대세 장기) 6개월~1년 이상'
+        : '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 보통 2주~2개월 · 2차 목표(장기) 3~6개월 이상')
+    : '';
+  const timeHtml = (timeHint || swingHoldHint) ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.4">${timeHint || swingHoldHint}</div>` : '';
   const basisHtml = `<div style="font-size:13px;color:var(--quiet);margin-bottom:8px">기준: ${m.basis}</div>`;
 
   if(!m.split){
@@ -712,13 +718,15 @@ function renderPlanBox(){
       </div>`;
   } else {
     const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${m.buy3_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
+    const t1Period = isBtc ? '수개월' : '보통 2주~2개월';
+    const t2Period = isBtc ? '6개월~1년+' : '보통 3~6개월+';
     const scHtml = m.two_way ? `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 (절반 익절 추천)</strong><br>${fmtValHtml(m.sc1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 (나머지 익절)</strong><br>${fmtValHtml(m.sc2)}</div>` : `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 (절반 익절 추천)</strong><br>${fmtValHtml(m.target1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 (나머지 익절)</strong><br>${fmtValHtml(m.target2)}</div>`;
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 절반 익절 추천 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 나머지 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}</div>` : `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 절반 익절 추천 (${t1Period})</strong><br>${fmtValHtml(m.target1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 나머지 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}</div>`;
     box.innerHTML = `
-      ${warnHtml}${basisHtml}
+      ${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${m.buy1_lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${m.buy2_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>

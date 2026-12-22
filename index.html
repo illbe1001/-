@@ -562,6 +562,7 @@ async function runAnalyze(qOverride, silent=false){
     renderResult(js.data);
     bodyEl.classList.remove('hidden');
   }catch(e){
+    if((e && e.name === 'AbortError') || myReqId !== analyzeReqId) return;
     loadEl.classList.add('hidden');
     errEl.textContent = '잠시 연결이 원활하지 않아요. 다시 눌러 주세요.';
     errEl.classList.remove('hidden');

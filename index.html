@@ -379,7 +379,12 @@ function switchCat(cat){
   } else {
     renderChips();
     const list = cat === 'favs' ? loadFavs() : ((categoriesData && categoriesData[cat]) || []);
-    if(list.length) runAnalyze(list[0].query);
+    if(cat === 'favs' && list.length === 0){
+      document.getElementById('result').classList.add('hidden');
+      document.getElementById('status').classList.add('hidden');
+    } else if(list.length){
+      runAnalyze(list[0].query);
+    }
   }
 }
 

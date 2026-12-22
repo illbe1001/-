@@ -1597,9 +1597,16 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str) -> Dict[str, Any
     return {"score": score, "prob": prob, "tags": tags, "count": cnt}
 
 
+_PICKS_CACHE = {"ts": 0.0, "data": None}
+
+
 @app.get("/api/picks")
 def api_picks():
     try:
+        now = time.time()
+        if _PICKS_CACHE["data"] is not None and (now - _PICKS_CACHE["ts"]) < 300:
+            return jsonify(_PICKS_CACHE["data"])
+
         up_list = get_upbit_krw_list()
         krw_coins = {f"KRW-{x['coin']}": x["name"] for x in up_list}
         ticks = []
@@ -1619,30 +1626,28 @@ def api_picks():
             cur = float(t.get("trade_price", 0))
             if vol_krw > 0 and cur > 0:
                 filtered.append((vol_krw, t))
-        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:25]]
+        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:12]]
 
         def _scan_coin(t):
-            m = t["market"]
-            sym = m.replace("KRW-", "")
-            c15 = fetch_upbit_candles(sym, "15m", 100)
-            c1d = fetch_upbit_candles(sym, "1d", 100)
-            sc_s = score_pick_signals(c15, "단타")
-            sc_w = score_pick_signals(c1d, "스윙")
-            base = {
-                "query": sym, "name": krw_coins.get(m, sym),
-                "price_txt": fmt_krw_str(float(t["trade_price"])),
-                "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
-                "vol_krw": float(t.get("acc_trade_price_24h", 0)),
-            }
-            return (
-                {**base, "score": sc_s["score"], "prob": sc_s["prob"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
-                {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
-            )
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
-            c_res = [x for x in ex.map(_scan_coin, top_coins) if x is not None]
-        coin_scalp = sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
-        coin_swing = sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
+            try:
+                m = t["market"]
+                sym = m.replace("KRW-", "")
+                c15 = fetch_upbit_candles(sym, "15m", 100)
+                c1d = fetch_upbit_candles(sym, "1d", 100)
+                sc_s = score_pick_signals(c15, "단타")
+                sc_w = score_pick_signals(c1d, "스윙")
+                base = {
+                    "query": sym, "name": krw_coins.get(m, sym),
+                    "price_txt": fmt_krw_str(float(t["trade_price"])),
+                    "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
+                    "vol_krw": float(t.get("acc_trade_price_24h", 0)),
+                }
+                return (
+                    {**base, "score": sc_s["score"], "prob": sc_s["prob"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
+                    {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
+                )
+            except Exception:
+                return None
 
         st_cands = [
             ("005930.KS", "삼성전자", "KRW"), ("000660.KS", "SK하이닉스", "KRW"),
@@ -1650,17 +1655,14 @@ def api_picks():
             ("035420.KS", "NAVER", "KRW"), ("068270.KS", "셀트리온", "KRW"),
             ("105560.KS", "KB금융", "KRW"), ("000270.KS", "기아", "KRW"),
             ("NVDA", "NVDA (엔비디아)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"),
-            ("PLTR", "PLTR (팔란티어)", "USD"), ("IONQ", "IONQ (아이온큐)", "USD"),
-            ("RKLB", "RKLB (로켓랩)", "USD"), ("MSTR", "MSTR (마이크로스트래티지)", "USD"),
-            ("COIN", "COIN (코인베이스)", "USD"), ("SMCI", "SMCI (슈퍼마이크로)", "USD"),
-            ("AMD", "AMD", "USD"), ("SOXL", "SOXL (반도체 3배)", "USD"),
-            ("TQQQ", "TQQQ (나스닥 3배)", "USD"), ("AAPL", "AAPL (애플)", "USD"),
-            ("META", "META (메타)", "USD"), ("MSFT", "MSFT (마이크로소프트)", "USD"),
+            ("PLTR", "PLTR (팔란티어)", "USD"), ("MSTR", "MSTR (마이크로스트래티지)", "USD"),
+            ("COIN", "COIN (코인베이스)", "USD"), ("AMD", "AMD", "USD"),
+            ("SOXL", "SOXL (반도체 3배)", "USD"), ("AAPL", "AAPL (애플)", "USD"),
         ]
         seen_kr = {x[0].split(".")[0] for x in st_cands if x[2] == "KRW"}
         for mkt, suf in (("KOSDAQ", ".KQ"), ("KOSPI", ".KS")):
             try:
-                qr = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize=12", headers=HEADERS, timeout=3.5).json()
+                qr = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize=8", headers=HEADERS, timeout=3.0).json()
                 added = 0
                 for x in qr.get("stocks") or []:
                     code = x.get("itemCode") or ""
@@ -1672,10 +1674,11 @@ def api_picks():
                     seen_kr.add(code)
                     st_cands.append((f"{code}{suf}", nm, "KRW"))
                     added += 1
-                    if added >= 4:
+                    if added >= 2:
                         break
             except Exception:
                 pass
+
         def _st(it):
             sym, nm, cur = it
             try:
@@ -1699,18 +1702,27 @@ def api_picks():
             except Exception:
                 return None
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-            s_rows = [x for x in ex.map(_st, st_cands) if x is not None]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+            c_fut = [ex.submit(_scan_coin, t) for t in top_coins]
+            s_fut = [ex.submit(_st, it) for it in st_cands]
+            c_res = [f.result() for f in c_fut if f.result() is not None]
+            s_rows = [f.result() for f in s_fut if f.result() is not None]
+
+        coin_scalp = sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
+        coin_swing = sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5]
         kr_scalp = sorted([x[0] for x in s_rows if x[0]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
         kr_swing = sorted([x[1] for x in s_rows if x[1]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
         us_scalp = sorted([x[0] for x in s_rows if not x[0]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
         us_swing = sorted([x[1] for x in s_rows if not x[1]["query"].endswith((".KS", ".KQ"))], key=lambda x: x["score"], reverse=True)[:5]
 
-        return jsonify(
-            ok=True,
-            scalp={"coins": coin_scalp, "kr_stocks": kr_scalp, "us_stocks": us_scalp},
-            swing={"coins": coin_swing, "kr_stocks": kr_swing, "us_stocks": us_swing},
-        )
+        payload = {
+            "ok": True,
+            "scalp": {"coins": coin_scalp, "kr_stocks": kr_scalp, "us_stocks": us_scalp},
+            "swing": {"coins": coin_swing, "kr_stocks": kr_swing, "us_stocks": us_swing},
+        }
+        _PICKS_CACHE["ts"] = now
+        _PICKS_CACHE["data"] = payload
+        return jsonify(payload)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
 

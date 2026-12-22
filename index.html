@@ -1654,82 +1654,66 @@ function _statLine(arr, label){
 
 function renderPaperReview(list, missedList = []){
   if((!list || !list.length) && (!missedList || !missedList.length)) return '';
+  const uniqueMissedNames = [...new Set((missedList || []).map(m => m.name))];
   if(!list || !list.length){
     return `
-      <div style="margin-top:12px;padding:12px;border-radius:14px;background:var(--fill);font-size:12.5px;line-height:1.55">
-        <div style="font-size:13.5px;font-weight:800;margin-bottom:6px">📊 상세 매매 복기 리포트</div>
-        <div><strong>⏭️ 타점 지나감 (목표가 먼저 도달):</strong> ${missedList.length}건 (${missedList.map(m=>m.name).join(', ')})</div>
-        <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 처방: 진입 타점까지 안 오고 목표가를 먼저 찍은 종목이 ${missedList.length}건 있어요. 추격 매수는 피하되, 1분봉 골크 뜰 때 진입 범위 상단을 활용하는 것도 방법이에요.</div>
+      <div style="margin-top:12px;padding:14px;border-radius:14px;background:var(--fill);font-size:13.5px;line-height:1.65">
+        <div style="font-size:14.5px;font-weight:800;margin-bottom:8px">📊 내 매매 돌아보기</div>
+        <div><strong>⏭️ 아쉽게 놓친 종목:</strong> ${missedList.length}건 (${uniqueMissedNames.slice(0,5).join(', ')})</div>
+        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 한 줄 조언: 내 타점까지 안 내려오고 목표가까지 먼저 올라간 종목이 있어요. 급하게 따라 사기보단 다음 눌림을 기다리는 게 안전해요.</div>
       </div>`;
   }
   const sigBull = list.filter(x => x.signalTone === 'bull');
   const sigWait = list.filter(x => x.signalTone !== 'bull');
-  const trBull = list.filter(x => x.trendTone === 'bull');
-  const trCounter = list.filter(x => x.trendTone !== 'bull');
-  const largeCap = list.filter(x => !x.isSmallCap);
-  const smallCap = list.filter(x => x.isSmallCap);
 
   const byMode = {
     '⚡ 초단타': list.filter(x => (x.modeLabel || '').includes('초단타')),
     '🔥 단타': list.filter(x => (x.modeLabel || '') === '🔥 단타'),
     '🌊 스윙·장기': list.filter(x => (x.modeLabel || '').includes('스윙')),
   };
-  const modeStr = Object.entries(byMode).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' / ') || '-';
+  const modeStr = Object.entries(byMode).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' · ') || '-';
 
-  const slotOf = h => (h >= 8 && h < 12) ? '오전(08~12)' : (h >= 12 && h < 18) ? '낮(12~18)' : (h >= 18 || h < 2) ? '밤(18~02)' : '새벽(02~08)';
-  const slots = {'오전(08~12)':[], '낮(12~18)':[], '밤(18~02)':[], '새벽(02~08)':[]};
+  const slotOf = h => (h >= 8 && h < 12) ? '오전' : (h >= 12 && h < 18) ? '낮' : (h >= 18 || h < 2) ? '밤' : '새벽';
+  const slots = {'오전':[], '낮':[], '밤':[], '새벽':[]};
   list.forEach(x => { const s = slotOf(Number(x.entryHour ?? 12)); slots[s].push(x); });
-  const timeStr = Object.entries(slots).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' / ') || '-';
+  const timeStr = Object.entries(slots).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' · ') || '-';
 
   const winArr = list.filter(x => x.pnl > 0);
   const lossArr = list.filter(x => x.pnl <= 0);
   const avgWin = winArr.length ? (winArr.reduce((s,x)=>s+x.retPct,0) / winArr.length) : 0;
   const avgLoss = lossArr.length ? Math.abs(lossArr.reduce((s,x)=>s+x.retPct,0) / lossArr.length) : 0;
-  const rrTxt = (avgWin > 0 && avgLoss > 0) ? `1 : ${(avgWin / avgLoss).toFixed(2)}` : (avgWin > 0 ? '손실 없음' : '수익 없음');
   const cntAutoTp = list.filter(x => x.reason === '자동 익절').length;
   const cntAutoSl = list.filter(x => x.reason === '자동 손절').length;
   const cntManual = list.filter(x => x.reason === '수동 매도').length;
 
-  const sorted = [...list].sort((a,b) => b.pnl - a.pnl);
-  const best = sorted[0], worst = sorted[sorted.length - 1];
-  const totalFee = list.reduce((s, x) => s + Number(x.fee || 1000), 0);
-
   const tips = [];
-  if(smallCap.length >= 2 && smallCap.reduce((s,x)=>s+x.pnl,0) < 0){
-    tips.push('시총 작은 급등주·소형 알트 비중이 높아 위아래 흔들림에 손절이 잦았어요. 우량·메이저 위주로 줄여보세요.');
-  }
   if(sigWait.length > sigBull.length && sigWait.reduce((s,x)=>s+x.pnl,0) < 0){
-    tips.push('1분봉 신호가 다 안 맞은 대기·주의 자리에서 미리 들어가 손실이 늘었어요. 🟢 신호 뜰 때까지 기다려 보세요.');
+    tips.push('초록불(좋은 자리)이 뜨기 전에 미리 들어가 손실이 늘었어요. 초록불 뜰 때까지 조금만 더 기다려 보세요.');
   }
   if(avgLoss > 0 && avgWin > 0 && avgWin < avgLoss){
-    tips.push(`평균 익절(+${avgWin.toFixed(1)}%)보다 평균 손절(-${avgLoss.toFixed(1)}%)이 커요. 익절 타점까지 조금 더 버티고 손절은 칼같이 끊으세요.`);
+    tips.push(`평균 수익(+${avgWin.toFixed(1)}%)보다 평균 손실(-${avgLoss.toFixed(1)}%)이 더 커요. 익절은 목표가까지 기다리고 손절은 빠르게 끊어 보세요.`);
   }
   if(byMode['⚡ 초단타'].length >= 4 && byMode['⚡ 초단타'].reduce((s,x)=>s+x.pnl,0) < 0){
-    tips.push('초단타 잦은 진입으로 수수료와 짧은 손절이 쌓였어요. 15분봉 이상 단타 비율을 늘려보세요.');
+    tips.push('초단타를 너무 자주 들어가서 수수료와 작은 손실이 쌓였어요. 단타·스윙 비중을 조금 늘려 보세요.');
   }
   if(missedList.length >= 2){
-    tips.push(`진입 타점 안 오고 목표가가 먼저 도달해 놓친 종목이 ${missedList.length}건 있어요. 1분봉 골크 시 진입 범위 상단 활용을 검토해 보세요.`);
+    tips.push(`타점까지 안 내려오고 먼저 올라가 놓친 종목이 ${missedList.length}건 있어요. 아까워도 추격 매수는 조심하세요.`);
   }
   if(!tips.length){
-    tips.push(list.reduce((s,x)=>s+x.pnl,0) >= 0 ? '전반적으로 타점과 손익비 관리가 잘 맞았어요! 지금 진입 기준을 그대로 유지해 보세요.' : '손실 구간을 줄이려면 추세 일치(🟢) + 손익비 1:1.5 이상 자리만 골라 들어가 보세요.');
+    tips.push(list.reduce((s,x)=>s+x.pnl,0) >= 0 ? '지금처럼 좋은 자리만 골라 들어가시면 수익 관리가 아주 잘 돼요!' : '손실을 줄이려면 초록불(진입 유리)이 뜬 자리만 골라 들어가 보세요.');
   }
   const missedLine = missedList.length
-    ? `<div><strong>8. 놓친 타점 (목표가 먼저 도달):</strong> ${missedList.length}건 (${missedList.slice(0,5).map(m=>m.name).join(', ')})</div>`
-    : `<div><strong>8. 놓친 타점 (목표가 먼저 도달):</strong> 0건</div>`;
+    ? `<div><strong>4. 아쉽게 놓친 종목:</strong> ${missedList.length}건 (${uniqueMissedNames.slice(0,5).join(', ')})</div>`
+    : `<div><strong>4. 아쉽게 놓친 종목:</strong> 없음</div>`;
 
   return `
-    <div style="margin-top:12px;padding:12px;border-radius:14px;background:var(--fill);font-size:12.5px;line-height:1.55">
-      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">📊 상세 매매 복기 리포트</div>
-      <div><strong>1. 신호 일치별:</strong> ${_statLine(sigBull, '🟢 진입 유리')} · ${_statLine(sigWait, '🟡🔴 대기·주의')}</div>
-      <div><strong>2. 추세별:</strong> ${_statLine(trBull, '상승 추세')} · ${_statLine(trCounter, '조정·역추세')}</div>
-      <div><strong>3. 종목 체급:</strong> ${_statLine(largeCap, '우량·대형')} · ${_statLine(smallCap, '소형·급등')}</div>
-      <div style="color:var(--quiet)">   ↳ 최고: ${best.name}(${best.retPct>=0?'+':''}${best.retPct}%) · 최저: ${worst.name}(${worst.retPct>=0?'+':''}${worst.retPct}%)</div>
-      <div><strong>4. 모드별:</strong> ${modeStr}</div>
-      <div><strong>5. 시간대별:</strong> ${timeStr}</div>
-      <div><strong>6. 손익비·청산:</strong> 평균 익절 +${avgWin.toFixed(2)}% / 손실 -${avgLoss.toFixed(2)}% (손익비 ${rrTxt}) · 자동익절 ${cntAutoTp} / 손절 ${cntAutoSl} / 수동 ${cntManual}</div>
-      <div><strong>7. 빈도·수수료:</strong> 총 ${list.length}건 · 누적 가상 수수료 약 ${totalFee.toLocaleString()}원</div>
+    <div style="margin-top:12px;padding:14px;border-radius:14px;background:var(--fill);font-size:13.5px;line-height:1.65">
+      <div style="font-size:14.5px;font-weight:800;margin-bottom:8px">📊 내 매매 돌아보기</div>
+      <div><strong>1. 신호대로 샀을 때:</strong> ${_statLine(sigBull, '🟢 좋은 자리')} · ${_statLine(sigWait, '🟡🔴 급한 자리')}</div>
+      <div><strong>2. 언제 잘 벌었나:</strong> ${modeStr} <span style="color:var(--quiet)">(${timeStr})</span></div>
+      <div><strong>3. 익절 · 손절 결과:</strong> 익절 ${cntAutoTp}번(평균 +${avgWin.toFixed(1)}%) · 손절 ${cntAutoSl}번(평균 -${avgLoss.toFixed(1)}%)${cntManual ? ` · 수동 ${cntManual}번` : ''}</div>
       ${missedLine}
-      <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 처방: ${tips.join(' ')}</div>
+      <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 한 줄 조언: ${tips.join(' ')}</div>
     </div>`;
 }
 

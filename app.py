@@ -1597,6 +1597,71 @@ def _fmt_range(lo_u: float, hi_u: float, mult: float, fmt_fn, is_coin: bool) -> 
     return f"{fmt_fn(lo_u * mult)} ~ {fmt_fn(hi_u * mult)}"
 
 
+def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True) -> Dict[str, Any]:
+    """1~4주 스윙 전용 타점 (일봉·4시간봉 파동 + 피보나치 기준)."""
+    sub = d_cs[-90:] if len(d_cs) >= 30 else (c4h[-120:] if len(c4h) >= 30 else d_cs)
+    hi = max(float(c["h"]) for c in sub)
+    lo = min(float(c["l"]) for c in sub)
+    use_log = (lo > 0 and (hi / lo) >= 1.5)
+    closes = [float(c["c"]) for c in d_cs]
+    mas = [float(np.mean(closes[-n:])) for n in (20, 60) if len(closes) >= n]
+
+    def _ma_tag(val: float) -> str:
+        for m in mas:
+            if abs(val - m) / max(1e-9, val) <= 0.03:
+                return " · 이평선 겹침"
+        return ""
+
+    fibs = [
+        (f"일봉 피보 {r if r != 0.5 else '0.5'}", _log_or_lin_fib(hi, lo, r, True, use_log))
+        for r in (0.382, 0.500, 0.618, 0.786)
+    ]
+    below = sorted([(l, v) for l, v in fibs if v < cur_price * 0.99], key=lambda x: x[1], reverse=True)
+    picked = []
+    for l, v in below:
+        if not picked or v < picked[-1][1] * 0.94:
+            picked.append((l + _ma_tag(v), v))
+    if not picked:
+        picked = [
+            (f"1차 스윙 눌림 (-4%){_ma_tag(cur_price*0.96)}", cur_price * 0.96),
+            (f"2차 스윙 눌림 (-9%){_ma_tag(cur_price*0.91)}", cur_price * 0.91),
+        ]
+    elif len(picked) == 1:
+        v2 = picked[0][1] * 0.93
+        picked.append((f"2차 스윙 지지 (-7%){_ma_tag(v2)}", v2))
+
+    b1_lbl, b1_v = picked[0]
+    b2_lbl, b2_v = picked[1]
+    st_v = b2_v * 0.94
+    st_pct = (st_v - b1_v) / max(1e-9, b1_v) * 100.0
+    rebound_mid = _log_or_lin_fib(hi, b2_v, 0.382, False, use_log)
+    tg1 = max(b1_v * 1.10, rebound_mid)
+    tg2 = max(tg1 * 1.12, hi * 0.97)
+    p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
+    p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
+    return {
+        "split": True,
+        "basis": "일봉·4시간봉 중기 파동 + 피보나치 (보통 1~4주 보유)",
+        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
+        "buy1_lbl": f"1차 스윙 매수 ({b1_lbl})",
+        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
+        "buy2_lbl": f"2차 스윙 매수 ({b2_lbl})",
+        "buy3": None, "buy3_lbl": None,
+        "stop": f"{fmt_fn(st_v * mult)}\n(약 {st_pct:.1f}% · 일봉 핵심 지지 이탈 시)",
+        "target1": _fmt_range(tg1 * 0.985, tg1 * 1.015, mult, fmt_fn, is_coin),
+        "target2": _fmt_range(tg2 * 0.985, tg2 * 1.015, mult, fmt_fn, is_coin),
+        "two_way": True,
+        "sc1": f"{fmt_fn(tg1 * mult)} · 약 +{p1:.0f}%\n1~2주 단기 반등 목표 · 저항 맞으면 절반 먼저 챙기세요.",
+        "sc2": f"{fmt_fn(tg2 * mult)} · 약 +{p2:.0f}%\n추세 이어질 때 2~4주 스윙 최종 목표예요.",
+        "warn": "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None,
+        "zones": {
+            "buy1": b1_v * mult, "buy2": b2_v * mult, "buy3": None,
+            "stop": st_v * mult, "sc1": tg1 * mult, "sc2": tg2 * mult,
+            "tp1": tg1 * mult, "tp2": tg2 * mult,
+        },
+    }
+
+
 def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True) -> Dict[str, Any]:
     if is_btc:
         b1_u, b1_hi = 37338.0, 38500.0
@@ -1825,10 +1890,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         usdt_tone = (macro_mood.get("usdt_d") or {}).get("tone", "neu")
         scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True)
         day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, max_entry_u=scalp_plan["zones"]["entry_max"] / mult)
+        swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True)
+        long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True)
         modes = {
             "scalp": scalp_plan,
             "day": day_plan,
-            "swing_long": build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True),
+            "swing": swing_plan,
+            "long": long_plan,
+            "swing_long": long_plan,
         }
 
         rule_note = "비트코인은 비트스탬프 월봉·주봉 대파동과 피보나치 기준으로 1·2·3차 매수존을 잡았어요." if coin == "BTC" else "스윙·장기는 월·주·일봉 큰 파동 + 피보나치 기준으로 1·2·3차 매수존과 손절을 잡았어요."
@@ -1868,10 +1937,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             build_tf_signals(c15, "15분봉"),
             build_tf_signals(c1h, "1시간봉"),
         ]
-        l_tfs = [
+        swing_tfs = [
             build_tf_signals(c4h, "4시간봉"),
             build_tf_signals(d_cs, "일봉"),
             build_tf_signals(c3d, "3일봉"),
+        ]
+        l_tfs = [
             build_tf_signals(c1w, "주봉"),
             build_tf_signals(c1M, "월봉"),
         ]
@@ -1898,10 +1969,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "trend_short": trend_short, "timing_short": timing_short,
                 "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=d_cs),
                 "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
-                "short_tfs": s_tfs, "long_tfs": l_tfs,
+                "overlap_long": score_pick_signals(c1w, "장기", daily_cs=d_cs),
+                "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
                 "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
-                "summary_long": summarize_tf_group(l_tfs, "장투", daily_candle=cdl_d),
+                "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d),
+                "summary_long": summarize_tf_group(l_tfs, "장기", daily_candle=cdl_d),
             },
             "chart": chart_krw,
         }
@@ -1964,10 +2037,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c4h = resample_candles(c1h, 4)
     scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False)
     day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, max_entry_u=scalp_plan["zones"]["entry_max"])
+    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False)
+    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False)
     modes = {
         "scalp": scalp_plan,
         "day": day_plan,
-        "swing_long": build_fib_swing_long(c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False),
+        "swing": swing_plan,
+        "long": long_plan,
+        "swing_long": long_plan,
     }
 
     pwr_d = detect_easy_power_signals(d_cs)
@@ -2000,10 +2077,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         build_tf_signals(c15, "15분봉"),
         build_tf_signals(c1h, "1시간봉"),
     ]
-    l_tfs = [
+    swing_tfs = [
         build_tf_signals(c4h, "4시간봉"),
         build_tf_signals(d_cs, "일봉"),
         build_tf_signals(c3d, "3일봉"),
+    ]
+    l_tfs = [
         build_tf_signals(c1w, "주봉"),
         build_tf_signals(c1M, "월봉"),
     ]
@@ -2026,10 +2105,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "trend_short": trend_short, "timing_short": timing_short,
             "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=d_cs),
             "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
-            "short_tfs": s_tfs, "long_tfs": l_tfs,
+            "overlap_long": score_pick_signals(c1w, "장기", daily_cs=d_cs),
+            "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
             "daily_candle": cdl_d,
             "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
-            "summary_long": summarize_tf_group(l_tfs, "장투", daily_candle=cdl_d),
+            "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d),
+            "summary_long": summarize_tf_group(l_tfs, "장기", daily_candle=cdl_d),
         },
         "chart": d_cs[-60:],
     }

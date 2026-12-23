@@ -315,7 +315,7 @@ body{
 <script>
 let currentCat = 'coins';
 let currentQuery = 'BTC';
-let currentMode = 'swing_long';
+let currentMode = 'swing';
 let lastData = null;
 let categoriesData = null;
 let defaultCategoriesData = null;
@@ -716,11 +716,13 @@ function renderPlanBox(){
     : (currentMode === 'day'
         ? '⏱️ <b>권장 보유 시간:</b> 보통 반나절~3일 안에 정리 (일주일 넘기면 정리 권장)'
         : '');
-  const swingHoldHint = (currentMode === 'swing_long')
-    ? (isBtc
-        ? '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 수개월 · 2차 목표(대세 장기) 6개월~1년 이상'
-        : '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 보통 2주~2개월 · 2차 목표(장기) 3~6개월 이상')
-    : '';
+  const swingHoldHint = (currentMode === 'swing')
+    ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가 도달 시 분할 정리'
+    : (currentMode === 'long' || currentMode === 'swing_long')
+        ? (isBtc
+            ? '⏳ <b>예상 보유 기간:</b> 보통 <b>6개월~1년 이상</b> 월봉 대파동 기준 천천히 모아가기'
+            : '⏳ <b>예상 보유 기간:</b> 보통 <b>3~6개월 이상</b> 월봉·주봉 큰 바닥 기준 분할 매집')
+        : '';
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const basisHtml = `<div style="font-size:13px;color:var(--quiet);margin-bottom:8px">기준: ${m.basis}</div>`;
@@ -755,7 +757,7 @@ function renderPlanBox(){
 
   const lm = getLockedMeta(currentQuery);
   const isLockedHere = !!(lm && lm.locked && lm.mode === currentMode);
-  const modeNames = { scalp: '⚡ 초단타', day: '🔥 단타', swing_long: '🌊 스윙·장기' };
+  const modeNames = { scalp: '⚡ 초단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
   const otherLockedNote = (lm && lm.locked && lm.mode !== currentMode)
     ? `<div style="font-size:12px;color:var(--warn);margin-top:3px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
     : '';
@@ -805,7 +807,7 @@ function toggleModePosition(mode, isChecked){
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  const modeNames = { scalp: '초단타', day: '단타', swing_long: '스윙·장기' };
+  const modeNames = { scalp: '초단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
   const tp1 = z.tp || z.tp1 || z.sc1 || null;
   const tp2 = z.tp2 || z.sc2 || null;
   const meta = {
@@ -1006,7 +1008,8 @@ function renderResult(d){
       <div class="mode-tabs">
         <button class="mode-btn ${currentMode==='scalp'?'active':''}" id="m-scalp" onclick="setMode('scalp')">초단타</button>
         <button class="mode-btn ${currentMode==='day'?'active':''}" id="m-day" onclick="setMode('day')">단타</button>
-        <button class="mode-btn ${currentMode==='swing_long'?'active':''}" id="m-swing_long" onclick="setMode('swing_long')">스윙·장기</button>
+        <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">스윙</button>
+        <button class="mode-btn ${(currentMode==='long'||currentMode==='swing_long')?'active':''}" id="m-long" onclick="setMode('long')">장기</button>
       </div>
       <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
       <div id="plan-box"></div>
@@ -1039,16 +1042,21 @@ function renderResult(d){
       ${es.overlap_scalp && es.overlap_scalp.tags ? `<div style="font-size:13px;color:var(--quiet);margin:0 0 8px;line-height:1.4">겹친 신호: ${es.overlap_scalp.tags.join(' · ')}</div>` : ''}
       ${renderTfGroup(es.short_tfs, 'tf-short', 2)}
 
-      <div style="font-size:14px;font-weight:800;margin:18px 0 8px">🌱 장투(스윙·장기) 지표 ${es.overlap_swing ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_swing.count}개 겹침</span>` : ''}</div>
+      <div style="font-size:14px;font-weight:800;margin:18px 0 8px">🌊 스윙 지표 (4시간·일·3일봉) ${es.overlap_swing ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_swing.count}개 겹침</span>` : ''}</div>
       ${es.overlap_swing && es.overlap_swing.tags ? `<div style="font-size:13px;color:var(--quiet);margin:0 0 8px;line-height:1.4">겹친 신호: ${es.overlap_swing.tags.join(' · ')}</div>` : ''}
-      ${renderTfGroup(es.long_tfs, 'tf-long', 1)}
+      ${renderTfGroup(es.swing_tfs || es.long_tfs, 'tf-swing', 1)}
 
-      ${(es.summary_short || es.summary_long) ? `
+      <div style="font-size:14px;font-weight:800;margin:18px 0 8px">🏦 장기 지표 (주·월봉) ${es.overlap_long ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_long.count}개 겹침</span>` : ''}</div>
+      ${es.overlap_long && es.overlap_long.tags ? `<div style="font-size:13px;color:var(--quiet);margin:0 0 8px;line-height:1.4">겹친 신호: ${es.overlap_long.tags.join(' · ')}</div>` : ''}
+      ${renderTfGroup(es.long_tfs, 'tf-long', 0)}
+
+      ${(es.summary_short || es.summary_swing || es.summary_long) ? `
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(128,128,128,.16)">
           <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
           <div class="row-list">
-            ${es.summary_short ? `<div class="row-item"><span class="row-l">단타 종합 (1·5·15·60분)</span><span class="badge ${bClass(es.summary_short.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_short.text}</span></div>` : ''}
-            ${es.summary_long ? `<div class="row-item"><span class="row-l">장투 종합 (4시간·일·3일·주·월봉)</span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
+            ${es.summary_short ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">⚡ 단타 종합<br><small>(1·5·15·60분)</small></span><span class="badge ${bClass(es.summary_short.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_short.text}</span></div>` : ''}
+            ${es.summary_swing ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🌊 스윙 종합<br><small>(4시간·일·3일봉)</small></span><span class="badge ${bClass(es.summary_swing.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_swing.text}</span></div>` : ''}
+            ${es.summary_long ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🏦 장기 종합<br><small>(주봉·월봉)</small></span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
           </div>
         </div>` : ''}
     </div>
@@ -1074,15 +1082,15 @@ function renderResult(d){
         notifyAlert(`⚡ 1분봉 진입 신호 · ${d.name}`, ss.text);
         sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
       }
-    } else if(currentMode === 'swing_long'){
-      const sw = (d.modes?.swing_long?.zones) || {};
+    } else if(currentMode === 'swing' || currentMode === 'long' || currentMode === 'swing_long'){
+      const sw = (d.modes?.[currentMode]?.zones) || (d.modes?.swing_long?.zones) || {};
       const cur = Number(d.price_display || 0);
       const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
       const inZone = cur > 0 && buys.some(b => Math.abs(cur - b) / b <= 0.02);
       const m1 = (es.short_tfs || [])[0];
       const m1Bull = m1 ? ['rsi','stoch','macd'].filter(k => (m1[k] || {}).type === 'bull').length : 0;
       if(inZone && m1Bull >= 1 && !sent1m.includes('sw_' + currentQuery)){
-        notifyAlert(`🌊 장투 매수존 + 1분봉 반등 · ${d.name}`, `1·2·3차 매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!`);
+        notifyAlert(`🌊 ${currentMode==='swing'?'스윙':'장기'} 매수존 + 1분봉 반등 · ${d.name}`, `매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!`);
         sessionStorage.setItem(nkey, sent1m + ',sw_' + currentQuery);
       }
     }
@@ -1408,11 +1416,11 @@ function _getPaperTargets(mode){
   const m = lastData.modes[mode] || {};
   const z = m.zones || {};
   const cur = Number(lastData.price_display || 0);
-  if(mode === 'swing_long'){
+  if(mode === 'swing' || mode === 'long' || mode === 'swing_long'){
     const entry = Number(z.buy1 || cur);
     const stop = Number(z.stop || entry * 0.90);
     const tp = Number(z.sc1 || z.tp1 || entry * 1.10);
-    return { entry, stop, tp, label: '🌊 스윙·장기' };
+    return { entry, stop, tp, label: mode === 'swing' ? '🌊 스윙' : '🏦 장기' };
   }
   const entry = Number(z.entry_max || z.entry || cur);
   const stop = Number(z.stop || entry * 0.985);
@@ -2056,7 +2064,7 @@ function openFromPick(q, kind){
   const fromPick = currentCat;
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
   currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
-  currentMode = fromPick === 'swing' ? 'swing_long' : 'day';
+  currentMode = fromPick === 'swing' ? 'swing' : 'day';
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
   document.getElementById(idMap[currentCat]).classList.add('active');

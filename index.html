@@ -2122,6 +2122,8 @@ function renderTopAlertBanner(ev){
     return;
   }
 
+  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 초단타 30분~4시간 · 단타 반나절~3일 · 스윙 2주~6개월+</div>`;
+
   // 2) 한국주식 움직이는 시간대 (09:05 ~ 15:20)
   if(hhmm >= 905 && hhmm < 1520){
     el.classList.remove('hidden');
@@ -2131,14 +2133,14 @@ function renderTopAlertBanner(ev){
     else if(hhmm < 1130) krSub = '오전 수급이 가장 활발한 시간대예요. 익절·손절선 지키며 대응하세요.';
     else if(hhmm < 1330){ krIcon = '🍱'; krSub = '점심시간(11:30~13:30)은 거래량이 빠져 횡보·가짜 신호가 잦아요.'; }
     else if(hhmm >= 1450) krSub = '장 마감 정리 시간대예요. 초단타·단타는 15:20 전까지 정리 권장!';
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.4)" onclick="switchCat('alerts')">${krIcon} <strong>한국주식 장중 시간대 (09:05~15:20)</strong><br><span style="font-weight:500;opacity:.92">${krSub}</span></div>`;
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.4)" onclick="switchCat('alerts')">${krIcon} <strong>한국주식 장중 시간대 (09:05~15:20)</strong><br><span style="font-weight:500;opacity:.92">${krSub}</span>${holdOneLine}</div>`;
     return;
   }
 
   // 3) 오후 코인 활발 시간대 (15:40 ~ 17:00, 유럽장 시작 전후)
   if(hhmm >= 1540 && hhmm < 1700){
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">🪙 <strong>코인 움직이는 시간대 (15:40~17:00)</strong><br><span style="font-weight:500;opacity:.92">한국장 마감 후 유럽장 수급이 들어오며 코인 변동성이 살아나는 시간이에요.</span></div>`;
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">🪙 <strong>코인 움직이는 시간대 (15:40~17:00)</strong><br><span style="font-weight:500;opacity:.92">한국장 마감 후 유럽장 수급이 들어오며 코인 변동성이 살아나는 시간이에요.</span>${holdOneLine}</div>`;
     return;
   }
 
@@ -2147,15 +2149,19 @@ function renderTopAlertBanner(ev){
     el.classList.remove('hidden');
     const isWhip = (hhmm >= 2315 && hhmm < 2345);
     el.innerHTML = isWhip
-      ? `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(239,68,68,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 개장(23:30) 전후 휩쏘 주의</strong><br><span style="font-weight:500;opacity:.92">23:15~23:45 사이엔 본장 갭으로 손절선이 뚫리기 쉬워요. 신규 진입은 <b>23:45 이후</b> 권장!</span></div>`
-      : `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 본장 활발 시간대</strong><br><span style="font-weight:500;opacity:.92">본장 수급이 붙어 움직임이 큰 시간이에요. 큰 지표 발표 시간만 같이 확인하세요.</span></div>`;
+      ? `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(239,68,68,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 개장(23:30) 전후 휩쏘 주의</strong><br><span style="font-weight:500;opacity:.92">23:15~23:45 사이엔 본장 갭으로 손절선이 뚫리기 쉬워요. 신규 진입은 <b>23:45 이후</b> 권장!</span>${holdOneLine}</div>`
+      : `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 본장 활발 시간대</strong><br><span style="font-weight:500;opacity:.92">본장 수급이 붙어 움직임이 큰 시간이에요. 큰 지표 발표 시간만 같이 확인하세요.</span>${holdOneLine}</div>`;
     return;
   }
 
-  // 5) 그 외 시간: 오늘/내일 경제 일정 배너 (15:20~15:40, 17:00~23:15, 00:30~08:30)
-  if(!pref.macro || !ev){ el.classList.add('hidden'); el.innerHTML = ''; return; }
+  // 5) 그 외 시간: 오늘/내일 경제 일정 배너, 일정 없으면 예상 보유기간 안내
+  if(pref.macro && ev){
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
+    return;
+  }
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
+  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">⚡ 초단타 30분~4시간 · 🔥 단타 반나절~3일 · 🌊 스윙 2주~6개월+ (눌러서 자세히 보기)</span></div>`;
 }
 
 let _swReg = null;

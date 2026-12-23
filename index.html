@@ -1359,6 +1359,10 @@ function reservePaperPractice(alloc){
   }
   const t = _getPaperTargets(currentMode);
   const cur = Number(lastData.price_display || 0);
+  if(cur > 0 && t.tp > 0 && cur >= t.tp * 0.997){
+    if(msgEl){ msgEl.style.color = 'var(--warn)'; msgEl.textContent = `⏭️ 이미 목표 익절가(${fmtHoldPrice(t.tp, lastData.currency)})까지 올라서 이번 타점은 지나갔어요. 눌림 자리 다시 나오면 예약해 보세요!`; }
+    return;
+  }
   if(cur > 0 && cur <= t.entry){
     buyPaperPracticeNow(alloc);
     return;
@@ -1399,13 +1403,19 @@ function buyPaperPracticeNow(alloc){
   const t = _getPaperTargets(currentMode);
   const cur = Number(lastData.price_display || 0);
   if(cur <= 0) return;
+  if(t.tp > 0 && cur >= t.tp * 0.995){
+    if(msgEl){ msgEl.style.color = 'var(--red)'; msgEl.textContent = `🛡️ 이미 목표가(${fmtHoldPrice(t.tp, lastData.currency)}) 근처·위까지 올라서 추격매수를 막았어요! 눌림 자리 올 때 들어가세요.`; }
+    return;
+  }
+  const safeStop = (t.stop > 0 && t.stop < cur) ? t.stop : cur * 0.985;
+  const safeTp = (t.tp > cur) ? t.tp : cur * 1.015;
   st.cash -= alloc;
   st.pending = st.pending.filter(x => x.query !== currentQuery);
   const sn = _paperSnap(lastData);
   st.open.push({
     id: Date.now(), query: currentQuery, name: lastData.name, kind: lastData.kind,
     currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: t.label,
-    alloc, entry: cur, stop: t.stop, tp: t.tp, lastPrice: cur, entryTime: _paperTime(),
+    alloc, entry: cur, stop: safeStop, tp: safeTp, lastPrice: cur, entryTime: _paperTime(),
     signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
   });
   savePaperState(st);

@@ -1138,6 +1138,24 @@ def estimate_wave(candles: List[Dict[str, Any]], pct: float) -> Dict[str, Any]:
     return {"phase": "횡보", "wave": "방향 대기", "wave_num": "횡보", "bias": "neu"}
 
 
+def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool = False) -> Dict[str, Any]:
+    if not macro_down:
+        return w
+    wn = str(w.get("wave_num") or "")
+    if any(k in wn for k in ("1파", "3파", "5파")):
+        out = dict(w)
+        if is_short:
+            out["wave_num"] = "단기 반등파 (추격 금지)"
+        else:
+            out["phase"] = "하락 속 반등"
+            out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 신저갱 주의)"
+            out["wave_num"] = "반등파 (3파 단정 금물)"
+        if out.get("bias") == "bull":
+            out["bias"] = "warn"
+        return out
+    return w
+
+
 def fmt_krw_str(v: float) -> str:
     if v >= 100:
         return f"{round(v):,}원"
@@ -1511,11 +1529,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         wave_w = estimate_wave(c1w, 0.08)
         wave_d = estimate_wave(d_cs, 0.05)
         wave_15 = estimate_wave(c15, 0.015)
-        is_down = (
-            wave_w["bias"] == "bear" or wave_d["bias"] == "bear" or wave_M["bias"] == "bear"
-            or wave_w["phase"] in ("조정·바닥권", "조정 중 반등")
-            or wave_M["phase"] in ("조정·바닥권", "조정 중 반등")
+        macro_down = (
+            wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
+            or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
+            or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
         )
+        wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False)
+        wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
+        is_down = macro_down or wave_d["bias"] == "bear"
 
         fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
         macro_cs = c1M if (coin == "BTC" and len(c1M) >= 24) else c1w
@@ -1651,11 +1672,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     wave_w = estimate_wave(c1w, 0.07)
     wave_d = estimate_wave(d_cs, 0.04)
     wave_15 = estimate_wave(c15, 0.012)
-    is_down = (
-        wave_w["bias"] == "bear" or wave_d["bias"] == "bear" or wave_M["bias"] == "bear"
-        or wave_w["phase"] in ("조정·바닥권", "조정 중 반등")
-        or wave_M["phase"] in ("조정·바닥권", "조정 중 반등")
+    macro_down = (
+        wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
+        or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
+        or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
     )
+    wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False)
+    wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
+    is_down = macro_down or wave_d["bias"] == "bear"
 
     c4h = resample_candles(c1h, 4)
     scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False)

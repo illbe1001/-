@@ -1154,6 +1154,122 @@ def calc_ichimoku_cloud(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"pos": "in", "bull_cloud": bull_cloud, "note": "구름대 안 탐색"}
 
 
+def detect_chart_patterns(candles: List[Dict[str, Any]], pct: float = 0.03) -> List[Dict[str, Any]]:
+    """Detect up to 17 classic chart patterns (triangles, wedges/diagonals, broadening, double/triple tops & bottoms, H&S/IH&S, rounding, cup&handle, flags/pennants, box)."""
+    if not candles or len(candles) < 35:
+        return []
+    sub = candles[-100:]
+    n = len(sub)
+    pivs = zigzag_pivots(sub, pct)
+    hs = [p for p in pivs if p["type"] == "H"]
+    ls = [p for p in pivs if p["type"] == "L"]
+    closes = np.array([float(c["c"]) for c in sub], dtype=float)
+    highs = np.array([float(c["h"]) for c in sub], dtype=float)
+    lows = np.array([float(c["l"]) for c in sub], dtype=float)
+    cur_c = float(closes[-1])
+    out: List[Dict[str, Any]] = []
+
+    def _add(name: str, bias: str, desc: str):
+        out.append({"name": name, "bias": bias, "desc": desc})
+
+    if len(hs) >= 2 and len(ls) >= 2:
+        h1, h2 = float(hs[-2]["price"]), float(hs[-1]["price"])
+        l1, l2 = float(ls[-2]["price"]), float(ls[-1]["price"])
+        h_chg = (h2 - h1) / max(1e-9, h1)
+        l_chg = (l2 - l1) / max(1e-9, l1)
+        span1 = max(1e-9, h1 - l1)
+        span2 = max(1e-9, h2 - l2)
+        h_flat = abs(h_chg) <= 0.018
+        l_flat = abs(l_chg) <= 0.018
+
+        if h_flat and l_flat and 0.035 <= (max(h1, h2) - min(l1, l2)) / max(1e-9, min(l1, l2)) <= 0.22:
+            _add("평행 박스권", "neu", "위아래 갇힌 박스권 횡보 (하단 매수 · 상단 매도)")
+        elif h_flat and l_chg >= 0.02:
+            _add("상승 삼각수렴", "bull", "윗선 계속 두드리는 상승 수렴 (상단 돌파 기대)")
+        elif l_flat and h_chg <= -0.02:
+            _add("하락 삼각수렴", "bear", "아랫선 계속 두드리는 하락 수렴 (이탈 주의)")
+        elif h_chg <= -0.02 and l_chg >= 0.02 and span2 < span1 * 0.85:
+            _add("대칭 삼각수렴", "warn", "고점 낮아지고 저점 높아지며 힘 모으는 중 (돌파 방향 크게 출발)")
+        elif h_chg >= 0.015 and l_chg >= 0.025 and l_chg > h_chg * 1.15 and span2 < span1 * 0.88:
+            _add("상승 쐐기 (엔딩 다이아고날)", "bear", "오르긴 하는데 폭이 좁아지는 쐐기 (끝자락 꺾임 주의)")
+        elif h_chg <= -0.025 and l_chg <= -0.015 and abs(h_chg) > abs(l_chg) * 1.15 and span2 < span1 * 0.88:
+            _add("하락 쐐기", "bull", "빠지다 폭이 좁아지는 하락 쐐기 (위로 반등 기대)")
+        elif h_chg >= 0.02 and l_chg <= -0.02 and span2 > span1 * 1.15:
+            _add("확장형 (확성기)", "warn", "위아래 흔들기가 커지는 확장형 (추격 매수 금지)")
+
+    last_piv_type = pivs[-1]["type"] if pivs else ""
+    if len(ls) >= 3 and last_piv_type == "L":
+        la, lb, lc = float(ls[-3]["price"]), float(ls[-2]["price"]), float(ls[-1]["price"])
+        avg_l = (la + lb + lc) / 3.0
+        if max(abs(la - avg_l), abs(lb - avg_l), abs(lc - avg_l)) / max(1e-9, avg_l) <= 0.025:
+            _add("삼중바닥", "bull", "바닥을 세 번 다진 삼중바닥 (강한 반등 자리)")
+        elif lb < la * 0.975 and lb < lc * 0.975 and abs(la - lc) / max(1e-9, la) <= 0.045 and cur_c >= lc:
+            _add("역헤드앤숄더", "bull", "가운데 깊은 바닥을 다진 역헤드앤숄더 (강한 상승 반전)")
+    if len(hs) >= 3 and last_piv_type == "H":
+        ha, hb, hc = float(hs[-3]["price"]), float(hs[-2]["price"]), float(hs[-1]["price"])
+        avg_h = (ha + hb + hc) / 3.0
+        if max(abs(ha - avg_h), abs(hb - avg_h), abs(hc - avg_h)) / max(1e-9, avg_h) <= 0.025:
+            _add("삼중천정", "bear", "천정에 세 번 막힌 삼중천정 (하락 전환 주의)")
+        elif hb > ha * 1.025 and hb > hc * 1.025 and abs(ha - hc) / max(1e-9, ha) <= 0.045 and cur_c <= hc:
+            _add("헤드앤숄더", "bear", "가운데 고점 후 힘이 빠지는 헤드앤숄더 (하락 주의)")
+
+    if len(ls) >= 2 and last_piv_type == "L" and not any(x["name"] in ("삼중바닥", "역헤드앤숄더") for x in out):
+        l1, l2 = float(ls[-2]["price"]), float(ls[-1]["price"])
+        if abs(l1 - l2) / max(1e-9, l1) <= 0.025 and cur_c >= l2 * 1.01:
+            _add("쌍바닥 (W패턴)", "bull", "바닥을 두 번 다진 쌍바닥 (반등 기대)")
+    if len(hs) >= 2 and last_piv_type == "H" and not any(x["name"] in ("삼중천정", "헤드앤숄더") for x in out):
+        h1, h2 = float(hs[-2]["price"]), float(hs[-1]["price"])
+        if abs(h1 - h2) / max(1e-9, h1) <= 0.025 and cur_c <= h2 * 0.99:
+            _add("쌍봉 (M패턴)", "bear", "고점에 두 번 막힌 쌍봉 (꺾임 주의)")
+
+    if n >= 45:
+        cup_slice = closes[-min(n, 70):-10]
+        handle_slice = closes[-12:]
+        if len(cup_slice) >= 25:
+            left_hi = float(np.max(cup_slice[:max(5, len(cup_slice)//4)]))
+            mid_lo = float(np.min(cup_slice[len(cup_slice)//4:3*len(cup_slice)//4]))
+            right_hi = float(np.max(cup_slice[3*len(cup_slice)//4:]))
+            depth = (left_hi - mid_lo) / max(1e-9, left_hi)
+            h_drop = (right_hi - float(np.min(handle_slice))) / max(1e-9, right_hi)
+            if 0.07 <= depth <= 0.45 and right_hi >= left_hi * 0.92 and 0.01 <= h_drop <= 0.13 and cur_c >= float(np.min(handle_slice)):
+                _add("컵앤핸들", "bull", "큰 바닥 다진 뒤 살짝 쉬어가는 컵앤핸들 (돌파 시 급등 기대)")
+            elif not any(x["name"] == "컵앤핸들" for x in out):
+                seg = n // 3
+                m1, m2, m3 = float(np.mean(closes[:seg])), float(np.mean(closes[seg:2*seg])), float(np.mean(closes[2*seg:]))
+                if m2 < m1 * 0.96 and m2 < m3 * 0.96 and cur_c >= m3 * 0.99:
+                    _add("원형 바닥", "bull", "둥글게 바닥을 다지며 상승 전환 중")
+                elif m2 > m1 * 1.04 and m2 > m3 * 1.04 and cur_c <= m3 * 1.01:
+                    _add("원형 천정", "bear", "둥글게 힘이 빠지며 하락 전환 주의")
+
+    if n >= 32:
+        pole_lo = float(np.min(lows[-30:-10]))
+        pole_hi = float(np.max(highs[-22:-8]))
+        pole_gain = (pole_hi - pole_lo) / max(1e-9, pole_lo)
+        tail_hi = float(np.max(highs[-10:]))
+        tail_lo = float(np.min(lows[-10:]))
+        tail_rng = (tail_hi - tail_lo) / max(1e-9, tail_hi)
+        if pole_gain >= 0.08 and tail_lo >= pole_lo + (pole_hi - pole_lo) * 0.50 and tail_rng <= 0.09:
+            if len(hs) >= 2 and len(ls) >= 2 and float(hs[-1]["price"]) < float(hs[-2]["price"]) and float(ls[-1]["price"]) > float(ls[-2]["price"]):
+                _add("페넌트형", "bull", "급등 후 작은 삼각으로 힘 모으는 페넌트 (2차 상승 기대)")
+            else:
+                _add("상승 깃발형", "bull", "급등 후 좁게 숨 고르는 깃발형 (2차 상승 기대)")
+
+    return out[:2]
+
+
+def collect_chart_patterns(tf_list: List[tuple]) -> List[Dict[str, Any]]:
+    found: List[Dict[str, Any]] = []
+    seen_names = set()
+    for tf_name, cs, pct in tf_list:
+        for p in detect_chart_patterns(cs, pct):
+            key = f"{tf_name}:{p['name']}"
+            if key in seen_names:
+                continue
+            seen_names.add(key)
+            found.append({"tf": tf_name, **p})
+    return found[:4]
+
+
 def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None) -> Dict[str, Any]:
     if len(candles) < 12:
         return {"phase": "확인 중", "wave": "-", "bias": "neu"}
@@ -1758,6 +1874,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
             "rule_note": rule_note, "modes": modes, "is_down": is_down,
             "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
+            "patterns": collect_chart_patterns([("일봉", d_cs, 0.04), ("4시간봉", c4h, 0.025), ("15분봉", c15, 0.012)]),
             "easy_signals": {
                 "power_daily": pwr_d, "power_hourly": pwr_h,
                 "trend": trend_d, "timing": timing_d,
@@ -1885,6 +2002,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "rule_note": "큰 파동 기준, 1·2·3차로 나눠서 천천히 모아가는 자리예요.",
         "modes": modes, "is_down": is_down,
         "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
+        "patterns": collect_chart_patterns([("일봉", d_cs, 0.035), ("1시간봉", c1h, 0.02), ("15분봉", c15, 0.012)]),
         "easy_signals": {
             "power_daily": pwr_d, "power_hourly": pwr_h,
             "trend": trend_d, "timing": timing_d,
@@ -2128,6 +2246,18 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
         score += 8
     elif bb_s.get("code") == "bb_hot":
         score -= 8
+
+    # 5.6 Chart shape patterns filter
+    pats = detect_chart_patterns(cs, 0.03 if tf_label == "단타" else 0.05)
+    for pt in pats[:2]:
+        if pt["bias"] == "bull":
+            score += 10
+            tags.append(pt["name"])
+        elif pt["bias"] == "bear":
+            score -= 10
+            tags.append(f"{pt['name']} 주의")
+        elif pt["name"] == "확장형 (확성기)":
+            score -= 8
 
     # 6. Daily candle pattern filter (bearish prev day / high doji penalty, reversal boost)
     cdl_src = daily_cs if daily_cs is not None else (cs if tf_label == "스윙" else None)

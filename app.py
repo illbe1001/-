@@ -1245,6 +1245,9 @@ def build_tight_short_plan(
     entry_lo = entry_u * (1.0 - entry_buf)
     entry_hi = entry_u * (1.0 + entry_buf)
     tp_buf = 0.008 if is_scalp else 0.015
+    min_tp_lo = entry_hi * (1.003 if is_scalp else 1.006)
+    tp_lo = max(tp_u * (1 - tp_buf), min_tp_lo)
+    tp_hi = max(tp_u * (1 + tp_buf), tp_lo * (1.008 if is_scalp else 1.015))
     return {
         "split": False,
         "mode_note": mode_note,
@@ -1252,7 +1255,7 @@ def build_tight_short_plan(
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
         "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl} · 진입 범위",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
-        "target": f"{_fmt_range(tp_u * (1 - tp_buf), tp_u * (1 + tp_buf), mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
+        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
         "warn": None,
         "zones": {
             "entry": entry_u * mult,

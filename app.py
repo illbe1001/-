@@ -1091,7 +1091,7 @@ def calc_ichimoku_cloud(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"pos": "in", "bull_cloud": bull_cloud, "note": "구름대 안 탐색"}
 
 
-def estimate_wave(candles: List[Dict[str, Any]], pct: float) -> Dict[str, Any]:
+def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None) -> Dict[str, Any]:
     if len(candles) < 12:
         return {"phase": "확인 중", "wave": "-", "bias": "neu"}
     ichi = calc_ichimoku_cloud(candles)
@@ -1111,32 +1111,58 @@ def estimate_wave(candles: List[Dict[str, Any]], pct: float) -> Dict[str, Any]:
     higher_l = len(ls) >= 2 and ls[-1] > ls[-2]
     below_ma = (not np.isnan(ma20) and price < ma20) and (np.isnan(ma60) or price < ma60)
 
+    def _f(v):
+        return fmt_u_fn(float(v)).replace("\n", "") if fmt_u_fn else None
+
+    sup_hi = float(ls[-1]) if ls else lo_all
+    sup_lo = float(ls[-2]) if len(ls) >= 2 else lo_all
+    res_hi = float(hs[-1]) if hs else hi_all
+
     if len(pivs) >= 3 and ((lower_h and (lower_l or below_ma)) or (below_ma and pos < 0.45)):
         last = pivs[-1]
         if last["type"] == "L" and price > last["price"] * 1.015:
-            return {"phase": "조정 중 반등", "wave": "하락 흐름 속 단기 반등", "wave_num": "B파", "bias": "warn"}
+            s_txt = _f(last["price"])
+            r_txt = _f(res_hi)
+            w_desc = f"{s_txt} 안 깨면 반등 유지 · {r_txt} 넘기면 추세 전환" if (s_txt and r_txt) else "하락 흐름 속 단기 반등"
+            return {"phase": "조정 중 반등", "wave": w_desc, "wave_num": "B파", "bias": "warn", "support_hi": float(last["price"]), "support_lo": sup_lo}
         wnum = "C파" if (len(ls) >= 2 and lower_l) else "A파"
-        return {"phase": "조정·바닥권", "wave": "하락 마무리 · 바닥 탐색", "wave_num": wnum, "bias": "warn"}
+        s_txt = _f(sup_hi)
+        r_txt = _f(res_hi)
+        w_desc = f"{s_txt} 지지 확인 · 깨면 추가 하락 ({r_txt} 넘기면 반등)" if (s_txt and r_txt) else "하락 마무리 · 바닥 탐색"
+        return {"phase": "조정·바닥권", "wave": w_desc, "wave_num": wnum, "bias": "warn", "support_hi": sup_hi, "support_lo": sup_lo}
     if len(pivs) >= 3:
         last, prev = pivs[-1], pivs[-2]
         if last["type"] == "H":
             if price >= last["price"] * 0.985:
                 wnum = "5파" if (len(hs) >= 3 and pos > 0.85) else ("3파" if (higher_h and higher_l) else "1파")
+                s_txt = _f(sup_hi)
                 if ichi["pos"] == "below":
-                    return {"phase": "조정 중 반등", "wave": "단기 반등 중(위 저항 주의)", "wave_num": wnum, "bias": "warn"}
-                return {"phase": "상승 흐름", "wave": "상승 파동 진행 중" if (higher_h and higher_l) else "반등 시도", "wave_num": wnum, "bias": "bull"}
+                    w_desc = f"{s_txt} 안 깨면 반등 유지 · 위 저항 주의" if s_txt else "단기 반등 중(위 저항 주의)"
+                    return {"phase": "조정 중 반등", "wave": w_desc, "wave_num": wnum, "bias": "warn", "support_hi": sup_hi, "support_lo": sup_lo}
+                base_desc = "상승 파동 진행 중" if (higher_h and higher_l) else "반등 시도"
+                w_desc = f"{base_desc} ({s_txt} 안 깨면 상승 유지)" if s_txt else base_desc
+                return {"phase": "상승 흐름", "wave": w_desc, "wave_num": wnum, "bias": "bull", "support_hi": sup_hi, "support_lo": sup_lo}
             ret = (last["price"] - price) / max(1e-9, last["price"] - prev["price"])
             if ret < 0.65:
                 wnum = "4파" if len(hs) >= 2 else "2파"
-                return {"phase": "눌림목", "wave": f"상승 후 {ret*100:.0f}% 눌림", "wave_num": wnum, "bias": "warn"}
-            return {"phase": "깊은 조정", "wave": "조정 진행 중", "wave_num": "A파", "bias": "bear"}
+                s_txt = _f(prev["price"])
+                w_desc = f"상승 후 {ret*100:.0f}% 눌림 ({s_txt} 안 깨면 재상승)" if s_txt else f"상승 후 {ret*100:.0f}% 눌림"
+                return {"phase": "눌림목", "wave": w_desc, "wave_num": wnum, "bias": "warn", "support_hi": float(prev["price"]), "support_lo": sup_lo}
+            s_txt = _f(prev["price"])
+            w_desc = f"{s_txt} 깨면 조정 심화 · { _f(last['price']) } 회복 시 안정" if s_txt else "조정 진행 중"
+            return {"phase": "깊은 조정", "wave": w_desc, "wave_num": "A파", "bias": "bear", "support_hi": float(prev["price"]), "support_lo": sup_lo}
         if higher_l and not below_ma:
             support_hi = float(ls[-1]) if len(ls) >= 1 else None
             support_lo = float(ls[-2]) if len(ls) >= 2 else support_hi
+            s_txt = _f(support_hi) if support_hi is not None else None
             if ichi["pos"] == "below":
-                return {"phase": "조정 중 반등", "wave": "저점 높이나 위 저항 주의", "wave_num": "1파·반등", "bias": "warn", "support_hi": support_hi, "support_lo": support_lo}
-            return {"phase": "상승 흐름", "wave": "저점 높이며 상승 초입", "wave_num": "1파·3파 초입", "bias": "bull", "support_hi": support_hi, "support_lo": support_lo}
-        return {"phase": "바닥 다지기", "wave": "반등 확인 필요", "wave_num": "2파 대기", "bias": "warn"}
+                w_desc = f"{s_txt} 안 깨면 반등 유지 · 위 저항 주의" if s_txt else "저점 높이나 위 저항 주의"
+                return {"phase": "조정 중 반등", "wave": w_desc, "wave_num": "1파·반등", "bias": "warn", "support_hi": support_hi, "support_lo": support_lo}
+            w_desc = f"{s_txt} 안 깨면 상승 이어감" if s_txt else "저점 높이며 상승 초입"
+            return {"phase": "상승 흐름", "wave": w_desc, "wave_num": "1파·3파 초입", "bias": "bull", "support_hi": support_hi, "support_lo": support_lo}
+        s_txt = _f(sup_hi)
+        w_desc = f"{s_txt} 지지 시 반등 기대 · 깨면 재탐색" if s_txt else "반등 확인 필요"
+        return {"phase": "바닥 다지기", "wave": w_desc, "wave_num": "2파 대기", "bias": "warn", "support_hi": sup_hi, "support_lo": sup_lo}
     return {"phase": "횡보", "wave": "방향 대기", "wave_num": "횡보", "bias": "neu"}
 
 
@@ -1537,19 +1563,19 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             if bs.get("1w"):
                 c1w = bs["1w"]
 
-        wave_M = estimate_wave(c1M, 0.12)
-        wave_w = estimate_wave(c1w, 0.08)
-        wave_d = estimate_wave(d_cs, 0.05)
-        wave_15 = estimate_wave(c15, 0.015)
+        fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
+        fmt_u_coin = lambda u_v: fmt_coin(u_v * mult) if mult > 0 else fmt_krw_str(u_v)
+
+        wave_M = estimate_wave(c1M, 0.12, fmt_u_fn=fmt_u_coin)
+        wave_w = estimate_wave(c1w, 0.08, fmt_u_fn=fmt_u_coin)
+        wave_d = estimate_wave(d_cs, 0.05, fmt_u_fn=fmt_u_coin)
+        wave_15 = estimate_wave(c15, 0.015, fmt_u_fn=fmt_u_coin)
         macro_down = (
             wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
             or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
             or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
         )
-        fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
-        fmt_u_coin = lambda u_v: fmt_coin(u_v * mult) if mult > 0 else fmt_krw_str(u_v)
         wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False, fmt_u_fn=fmt_u_coin)
-        wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
         is_down = macro_down or wave_d["bias"] == "bear"
 
         macro_cs = c1M if (coin == "BTC" and len(c1M) >= 24) else c1w
@@ -1681,17 +1707,16 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c1w = tf_data.get("1w") or d_cs
     c1M = tf_data.get("1M") or c1w
 
-    wave_M = estimate_wave(c1M, 0.10)
-    wave_w = estimate_wave(c1w, 0.07)
-    wave_d = estimate_wave(d_cs, 0.04)
-    wave_15 = estimate_wave(c15, 0.012)
+    wave_M = estimate_wave(c1M, 0.10, fmt_u_fn=fmt_s)
+    wave_w = estimate_wave(c1w, 0.07, fmt_u_fn=fmt_s)
+    wave_d = estimate_wave(d_cs, 0.04, fmt_u_fn=fmt_s)
+    wave_15 = estimate_wave(c15, 0.012, fmt_u_fn=fmt_s)
     macro_down = (
         wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
         or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
         or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
     )
     wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False, fmt_u_fn=fmt_s)
-    wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
     is_down = macro_down or wave_d["bias"] == "bear"
 
     c4h = resample_candles(c1h, 4)

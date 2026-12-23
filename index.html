@@ -1171,6 +1171,16 @@ function getAllHoldings(){
   return items;
 }
 
+function upgradeHoldingTargets(query, newTp1, newTp2){
+  const list = loadHoldings();
+  const idx = list.findIndex(x => x.query === query);
+  if(idx < 0) return;
+  list[idx].lockedTp1 = newTp1;
+  if(newTp2 > 0) list[idx].lockedTp2 = newTp2;
+  saveHoldings(list);
+  if(typeof notifyAlert === 'function') notifyAlert('🚀 불장 목표가 반영 완료', '손절가는 유지하고 새 목표가로 올렸어요.');
+  renderHoldingsView();
+}
 function removeHolding(q, ev){
   if(ev) ev.stopPropagation();
   try{
@@ -1242,10 +1252,13 @@ async function renderHoldingsView(){
     const feeR = getFeeRate(d.kind, cur);
     const pct = (((curP - item.avg) / item.avg) - feeR) * 100;
     const isGain = pct >= 0;
-    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
+    const sw = (d.modes && (d.modes[item.mode] || d.modes.long || d.modes.swing_long)?.zones) || {};
     const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
-    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (sw.tp1 || sw.sc1 || dy.tp || curP * 1.12);
-    const tp2 = (item.locked && item.lockedTp2) ? item.lockedTp2 : (sw.tp2 || sw.sc2 || curP * 1.25);
+    const liveTp1 = sw.tp1 || sw.sc1 || null;
+    const liveTp2 = sw.tp2 || sw.sc2 || null;
+    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (liveTp1 || dy.tp || curP * 1.12);
+    const tp2 = (item.locked && item.lockedTp2) ? item.lockedTp2 : (liveTp2 || curP * 1.25);
+    const hasHigherBullTp = !!(item.locked && !(item.mode === 'scalp' || item.mode === 'day') && liveTp1 && ((liveTp1 > tp1 * 1.08) || (liveTp2 && tp2 && liveTp2 > tp2 * 1.08)));
     const stopP = (item.locked && item.lockedStop) ? item.lockedStop : (sw.stop || curP * 0.85);
     const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊');
     const lockedTag = item.locked ? `<span class="badge b-warn" style="margin-left:4px;font-size:11px">${modeEmoji} ${item.modeLabel || ''} · ${item.lockedAt || ''} 고정</span>` : '';
@@ -1284,6 +1297,9 @@ async function renderHoldingsView(){
     } else {
       if(item.locked){
         detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
+        if(hasHigherBullTp){
+          detailHtml += `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🚀 <strong>불장·새 목표가 열림!</strong> (1차 ${fmtHoldPrice(liveTp1, cur)}${liveTp2 ? ' / 2차 ' + fmtHoldPrice(liveTp2, cur) : ''})</span><button type="button" onclick="upgradeHoldingTargets('${item.query}', ${liveTp1}, ${liveTp2 || 0})" style="padding:6px 10px;border-radius:8px;border:none;background:var(--green);color:#fff;font-weight:800;font-size:12px;cursor:pointer">새 목표가로 올리기</button></div>`;
+        }
       }
       if(isGain){
         detailHtml += `

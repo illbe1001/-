@@ -1307,7 +1307,7 @@ def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None) -> D
         wnum = "C파" if (len(ls) >= 2 and lower_l) else "A파"
         s_txt = _f(sup_hi)
         r_txt = _f(res_hi)
-        w_desc = f"{s_txt} 지지 확인 · 깨면 추가 하락 ({r_txt} 넘기면 반등)" if (s_txt and r_txt) else "하락 마무리 · 바닥 탐색"
+        w_desc = f"{s_txt} 지지 확인 · {r_txt} 넘기면 반등 · 깨면 추가 하락" if (s_txt and r_txt) else "하락 마무리 · 바닥 탐색"
         return {"phase": "조정·바닥권", "wave": w_desc, "wave_num": wnum, "bias": "warn", "support_hi": sup_hi, "support_lo": sup_lo}
     if len(pivs) >= 3:
         last, prev = pivs[-1], pivs[-2]
@@ -1362,15 +1362,15 @@ def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool =
             slo = w.get("support_lo")
             if fmt_u_fn and shi is not None:
                 hi_s = fmt_u_fn(shi).replace("\n", "")
-                act_ok = "재반등" if is_pullback else "3파 기대"
+                act_ok = "단기 재반등" if is_pullback else "단기 반등 유지"
                 if slo is not None and slo < shi * 0.99:
                     lo_s = fmt_u_fn(slo).replace("\n", "")
-                    out["wave"] = f"{hi_s} 안 깨면 {act_ok} · {lo_s} 깨면 신저갱 주의"
+                    out["wave"] = f"{hi_s} 안 깨면 {act_ok} · {lo_s} 깨면 하락 재개"
                 else:
-                    out["wave"] = f"{hi_s} 안 깨면 {'재반등' if is_pullback else '추가 반등'} · 깨면 신저갱 주의"
+                    out["wave"] = f"{hi_s} 안 깨면 {act_ok} · 깨면 하락 재개"
             else:
-                out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 신저갱 주의)"
-            out["wave_num"] = "반등 눌림 (신저갱 주의)" if is_pullback else "반등파 (3파 단정 금물)"
+                out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 하락 재개)"
+            out["wave_num"] = "반등 눌림" if is_pullback else "단기 반등파"
         if out.get("bias") == "bull":
             out["bias"] = "warn"
         return out
@@ -1408,13 +1408,14 @@ def _attach_breakdown_targets(w: Dict[str, Any], all_candles: List[Dict[str, Any
     if not targets:
         return w
     out = dict(w)
+    base_wave = re.sub(r"\s*·\s*깨면 추가 하락$", "", str(out["wave"]))
     if len(targets) >= 2:
         s1 = fmt_u_fn(targets[0]).replace("\n", "")
         s2 = fmt_u_fn(targets[1]).replace("\n", "")
-        out["wave"] = f"{out['wave']} · 깨면 {s1} ~ {s2} 지지"
+        out["wave"] = f"{base_wave} · 깨면 {s1} ~ {s2} 지지"
     else:
         s1 = fmt_u_fn(targets[0]).replace("\n", "")
-        out["wave"] = f"{out['wave']} · 깨면 {s1} 지지"
+        out["wave"] = f"{base_wave} · 깨면 {s1} 지지"
     return out
 
 

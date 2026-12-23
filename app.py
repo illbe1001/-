@@ -1827,7 +1827,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     def _fmt_tg(tv, note):
         p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
         mx = tv / max(1e-9, b1_v)
-        return f"{_fmt_range(tv * 0.96, tv * 1.005, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note} · 끝자락 3~4% 전 미리 분할 익절)"
+        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note} · 근처 오면 절반 먼저 챙기기)"
 
     two_way = (wave_w.get("phase") in ("조정 중 반등", "눌림목", "바닥 다지기"))
     t1_str = _fmt_tg(tg1, tg1_note)

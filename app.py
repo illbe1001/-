@@ -1233,28 +1233,73 @@ def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool =
     if not macro_down:
         return w
     wn = str(w.get("wave_num") or "")
-    if any(k in wn for k in ("1파", "3파", "5파")):
+    ph = str(w.get("phase") or "")
+    is_impulse = any(k in wn for k in ("1파", "3파", "5파"))
+    is_pullback = any(k in wn for k in ("2파", "4파")) or ph == "눌림목"
+    if is_impulse or is_pullback:
         out = dict(w)
         if is_short:
             out["wave_num"] = "단기 반등파 (추격 금지)"
         else:
-            out["phase"] = "하락 속 반등"
+            out["phase"] = "하락 속 반등 눌림" if is_pullback else "하락 속 반등"
             shi = w.get("support_hi")
             slo = w.get("support_lo")
             if fmt_u_fn and shi is not None:
                 hi_s = fmt_u_fn(shi).replace("\n", "")
-                if slo is not None and abs(shi - slo) / max(1e-9, shi) >= 0.01:
+                act_ok = "재반등" if is_pullback else "3파 기대"
+                if slo is not None and slo < shi * 0.99:
                     lo_s = fmt_u_fn(slo).replace("\n", "")
-                    out["wave"] = f"{hi_s} 안 깨면 3파 기대 · {lo_s} 깨면 신저갱 주의"
+                    out["wave"] = f"{hi_s} 안 깨면 {act_ok} · {lo_s} 깨면 신저갱 주의"
                 else:
-                    out["wave"] = f"{hi_s} 안 깨면 추가 반등 · 깨면 신저갱 주의"
+                    out["wave"] = f"{hi_s} 안 깨면 {'재반등' if is_pullback else '추가 반등'} · 깨면 신저갱 주의"
             else:
                 out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 신저갱 주의)"
-            out["wave_num"] = "반등파 (3파 단정 금물)"
+            out["wave_num"] = "반등 눌림 (신저갱 주의)" if is_pullback else "반등파 (3파 단정 금물)"
         if out.get("bias") == "bull":
             out["bias"] = "warn"
         return out
     return w
+
+
+def _attach_breakdown_targets(w: Dict[str, Any], all_candles: List[Dict[str, Any]], fmt_u_fn=None) -> Dict[str, Any]:
+    if not fmt_u_fn or not all_candles or len(all_candles) < 12:
+        return w
+    sup = w.get("support_hi")
+    if sup is None or sup <= 0:
+        return w
+    if w.get("phase") not in ("조정·바닥권", "조정 중 반등", "깊은 조정", "바닥 다지기", "하락 속 반등", "하락 속 반등 눌림"):
+        return w
+    recent_cs = all_candles[-60:]
+    lows = [float(c["l"]) for c in recent_cs if sup * 0.55 <= float(c["l"]) < sup * 0.96]
+    targets: List[float] = []
+    if lows:
+        t1 = max(lows)
+        targets.append(t1)
+        deeper = [x for x in lows if sup * 0.60 <= x < t1 * 0.92]
+        if deeper:
+            t2 = min(deeper)
+            targets.append(t2)
+    else:
+        # No lower historical candle in history -> use Fibonacci extension from recent swing
+        pivs = zigzag_pivots(all_candles[-80:], 0.08)
+        hs = [float(p["price"]) for p in pivs if p["type"] == "H"]
+        if hs:
+            rng = max(sup * 0.12, hs[-1] - sup)
+            targets.append(max(sup * 0.55, sup - rng * 0.382))
+            targets.append(max(sup * 0.45, sup - rng * 0.618))
+        else:
+            targets.append(sup * 0.85)
+    if not targets:
+        return w
+    out = dict(w)
+    if len(targets) >= 2:
+        s1 = fmt_u_fn(targets[0]).replace("\n", "")
+        s2 = fmt_u_fn(targets[1]).replace("\n", "")
+        out["wave"] = f"{out['wave']} · 깨면 {s1} ~ {s2} 지지"
+    else:
+        s1 = fmt_u_fn(targets[0]).replace("\n", "")
+        out["wave"] = f"{out['wave']} · 깨면 {s1} 지지"
+    return out
 
 
 def fmt_krw_str(v: float) -> str:
@@ -1629,8 +1674,8 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
         fmt_u_coin = lambda u_v: fmt_coin(u_v * mult) if mult > 0 else fmt_krw_str(u_v)
 
-        wave_M = estimate_wave(c1M, 0.12, fmt_u_fn=fmt_u_coin)
-        wave_w = estimate_wave(c1w, 0.08, fmt_u_fn=fmt_u_coin)
+        wave_M = _attach_breakdown_targets(estimate_wave(c1M, 0.12, fmt_u_fn=fmt_u_coin), c1M, fmt_u_fn=fmt_u_coin)
+        wave_w = _attach_breakdown_targets(estimate_wave(c1w, 0.08, fmt_u_fn=fmt_u_coin), c1w, fmt_u_fn=fmt_u_coin)
         wave_d = estimate_wave(d_cs, 0.05, fmt_u_fn=fmt_u_coin)
         wave_15 = estimate_wave(c15, 0.015, fmt_u_fn=fmt_u_coin)
         macro_down = (
@@ -1770,8 +1815,8 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c1w = tf_data.get("1w") or d_cs
     c1M = tf_data.get("1M") or c1w
 
-    wave_M = estimate_wave(c1M, 0.10, fmt_u_fn=fmt_s)
-    wave_w = estimate_wave(c1w, 0.07, fmt_u_fn=fmt_s)
+    wave_M = _attach_breakdown_targets(estimate_wave(c1M, 0.10, fmt_u_fn=fmt_s), c1M, fmt_u_fn=fmt_s)
+    wave_w = _attach_breakdown_targets(estimate_wave(c1w, 0.07, fmt_u_fn=fmt_s), c1w, fmt_u_fn=fmt_s)
     wave_d = estimate_wave(d_cs, 0.04, fmt_u_fn=fmt_s)
     wave_15 = estimate_wave(c15, 0.012, fmt_u_fn=fmt_s)
     macro_down = (

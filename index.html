@@ -1516,6 +1516,20 @@ async function syncPaperPracticePrices(qMap){
   let changed = false;
   const stillPending = [];
   for(const pd of st.pending){
+    const pdTs = Number(pd.createdTs || pd.id || 0);
+    const maxWaitH = pd.mode === 'scalp' ? 1 : (pd.mode === 'day' ? 4 : 0);
+    if(pdTs > 0 && maxWaitH > 0 && (Date.now() - pdTs) >= maxWaitH * 3600000){
+      st.missed = st.missed || [];
+      st.missed.unshift({
+        name: pd.name, query: pd.query, kind: pd.kind, modeLabel: pd.modeLabel,
+        tp: pd.tp, currency: pd.currency, at: _paperTime(),
+        missedDate: _paperDateKey(), missedTs: Date.now()
+      });
+      st.missed = st.missed.slice(0, 30);
+      changed = true;
+      notifyAlert(`⏱️ 예약 시간 만료 (자동 취소) · ${pd.name}`, `${maxWaitH}시간 동안 진입가(${fmtHoldPrice(pd.targetEntry, pd.currency)})가 안 와서 자동 취소됐어요.`);
+      continue;
+    }
     const d = fetched[pd.query];
     const cur = d ? Number(d.price_display) : 0;
     if(cur > 0 && pd.tp && cur >= pd.tp){

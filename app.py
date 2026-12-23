@@ -1650,28 +1650,44 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         return ""
 
     if is_coin:
-        fib_ratios = [0.382, 0.500, 0.618, 0.786]
-        ratio_desc = {0.382: "얕은 조정", 0.500: "중간 조정", 0.618: "황금비율 핵심", 0.786: "개미 털기 대비"}
+        fib_ratios = [0.382, 0.500, 0.618, 0.786, 0.886]
+        ratio_desc = {0.382: "얕은 조정", 0.500: "중간 조정", 0.618: "황금비율 핵심", 0.786: "깊은 눌림", 0.886: "신저갱 대비"}
     else:
         fib_ratios = [0.236, 0.382, 0.500, 0.618] if wave_w.get("bias") == "bull" else [0.382, 0.500, 0.618]
         ratio_desc = {0.236: "강세장 짧은 눌림", 0.382: "얕은 조정", 0.500: "중간 조정", 0.618: "황금비율 핵심"}
     fib_prefix = "로그 피보" if use_log else "피보"
-    # Retracement support from high: 0.382 (shallowest/highest) -> 0.5 -> 0.618 -> 0.786 (deepest/lowest)
+    # Retracement support from high: 0.382 (shallowest/highest) -> 0.5 -> 0.618 -> 0.786 -> 0.886
     fibs = [
         (f"{fib_prefix} {r if r != 0.5 else '0.5'} · {ratio_desc[r]}", _log_or_lin_fib(hi, lo, r, True, use_log))
         for r in fib_ratios
     ]
 
-    below = sorted([(l, v) for l, v in fibs if v < cur_price * 1.005], key=lambda x: x[1], reverse=True)
+    below = sorted([(l, v) for l, v in fibs if v < cur_price * 0.99], key=lambda x: x[1], reverse=True)
     picked = []
     for l, v in below:
-        if not picked or v < picked[-1][1] * 0.94:
+        if not picked or v < picked[-1][1] * 0.92:
             picked.append((l + _ma_tag(v), v))
-    if not picked:
-        picked = [(f"단기 눌림 (-6%){_ma_tag(cur_price*0.94)}", cur_price * 0.94), (f"깊은 눌림 (-14%){_ma_tag(cur_price*0.86)}", cur_price * 0.86)]
-    elif len(picked) == 1:
-        v2 = picked[0][1] * 0.88
-        picked.append((f"2차 눌림 (-12%){_ma_tag(v2)}", v2))
+    if is_coin:
+        # Ensure 1st scout near current pullback (not breaking low) + 2nd/3rd down to historical monthly lows if breakdown occurs
+        hist_lows = sorted({float(c["l"]) for c in sub if lo * 0.98 <= float(c["l"]) < cur_price * 0.90}, reverse=True)
+        if not picked:
+            picked.append((f"1차 정찰 · 단기 눌림 (-6%){_ma_tag(cur_price*0.94)}", cur_price * 0.94))
+        elif picked[0][1] < cur_price * 0.86:
+            picked.insert(0, (f"1차 정찰 · 단기 눌림 (-6%){_ma_tag(cur_price*0.94)}", cur_price * 0.94))
+        for hl in hist_lows:
+            if len(picked) >= 3:
+                break
+            if hl < picked[-1][1] * 0.90:
+                picked.append((f"월봉 과거 지지 · 신저갱 대비{_ma_tag(hl)}", hl))
+        while len(picked) < 3:
+            nxt = picked[-1][1] * 0.84
+            picked.append((f"예비 매수존 · 추가 하락 대비{_ma_tag(nxt)}", nxt))
+    else:
+        if not picked:
+            picked = [(f"단기 눌림 (-6%){_ma_tag(cur_price*0.94)}", cur_price * 0.94), (f"깊은 눌림 (-14%){_ma_tag(cur_price*0.86)}", cur_price * 0.86)]
+        elif len(picked) == 1:
+            v2 = picked[0][1] * 0.88
+            picked.append((f"2차 눌림 (-12%){_ma_tag(v2)}", v2))
 
     b1_lbl, b1_v = picked[0]
     b2_lbl, b2_v = picked[1]
@@ -1803,7 +1819,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False, fmt_u_fn=fmt_u_coin)
         is_down = macro_down or wave_d["bias"] == "bear"
 
-        macro_cs = c1M if (coin == "BTC" and len(c1M) >= 24) else c1w
+        macro_cs = c1M if len(c1M) >= 18 else c1w
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         macro_mood = fetch_macro_mood()
         usdt_tone = (macro_mood.get("usdt_d") or {}).get("tone", "neu")

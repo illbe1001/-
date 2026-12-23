@@ -1698,10 +1698,15 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             },
         }
 
-    # General coins & stocks: Monthly/Weekly macro wave + Log Fibonacci + MA confluence
+    # General coins & stocks: Monthly/Weekly macro wave + Log Fibonacci + Volume Profile + Spike filter
     sub = macro_cs[-60:] if len(macro_cs) >= 18 else d_cs[-180:]
+    if len(sub) >= 12:
+        rest_hi = max(float(c["h"]) for c in sub[2:])
+        if float(sub[0]["h"]) > rest_hi * 1.65 or float(sub[1]["h"]) > rest_hi * 1.65:
+            sub = sub[2:]
     hi_i, lo_i = int(np.argmax([c["h"] for c in sub])), int(np.argmin([c["l"] for c in sub]))
-    hi, lo = sub[hi_i]["h"], sub[lo_i]["l"]
+    hi, lo = float(sub[hi_i]["h"]), float(sub[lo_i]["l"])
+    hi_12m = max(float(c["h"]) for c in sub[-min(len(sub), 12):])
     use_log = (lo > 0 and (hi / lo) >= 1.8)
     up = lo_i < hi_i
 
@@ -1762,51 +1767,94 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     st_v = deepest * 0.93
     st_pct = (st_v - b1_v) / b1_v * 100.0
 
-    # Realistic 1차 목표가 & 2차 목표가 (including Fib extension 1.272 / 1.618 for new highs in bull markets)
+    # Realistic 1·2·3·4차 목표가 (Volume Profile 매물대 + 피보나치 되돌림/확장, 상장 빔 제외)
     is_bull_breakout = (wave_w.get("bias") == "bull") or (cur_price >= hi * 0.88)
     span_u = max(1e-9, hi - lo)
     ext_1272 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.272) if (use_log and lo > 0) else (lo + span_u * 1.272)
     ext_1618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.618) if (use_log and lo > 0) else (lo + span_u * 1.618)
 
-    if is_bull_breakout:
-        tg1 = max(cur_price * 1.12, hi, ext_1272 if cur_price >= hi * 0.96 else hi)
-        tg2 = max(tg1 * 1.18, ext_1618)
-        tg1_note = "전고점 돌파 · 절반 먼저 수익 챙기세요"
-        tg2_note = "피보 1.618 확장 · 신고가 대세 상승 목표"
-    else:
-        rebound_mid = _log_or_lin_fib(hi, deepest, 0.382, False, use_log)
-        tg1 = max(b1_v * 1.15, rebound_mid)
-        tg2 = max(tg1 * 1.25, hi)
-        tg1_note = "반등 저항 맞으면 한 번 더 눌릴 수 있어요"
-        tg2_note = "저항 뚫고 전고점 갈 때"
+    # Volume profile resistance clusters from daily + macro candles
+    vp_bins: Dict[int, float] = {}
+    for c_src in (d_cs[-180:] + sub):
+        tp_v = (float(c_src["h"]) + float(c_src["l"]) + float(c_src["c"])) / 3.0
+        vol_v = float(c_src.get("v", 0.0)) * tp_v
+        if tp_v > cur_price * 1.08 and vol_v > 0:
+            b_idx = int(math.log(tp_v) * 18.0) if tp_v > 0 else 0
+            vp_bins[b_idx] = vp_bins.get(b_idx, 0.0) + vol_v
+    vp_levels = [math.exp((k + 0.5) / 18.0) for k, _ in sorted(vp_bins.items(), key=lambda x: x[1], reverse=True)[:4]]
 
-    p1 = (tg1 - b1_v) / b1_v * 100.0
-    p2 = (tg2 - b2_v) / b2_v * 100.0
-    m1, m2 = tg1 / b1_v, tg2 / b2_v
+    if is_bull_breakout:
+        raw_tgs = [
+            (max(cur_price * 1.12, hi), "전고점 돌파 · 1차 분할 익절"),
+            (max(cur_price * 1.28, ext_1272), "피보 1.272 확장 · 2차 익절"),
+            (max(cur_price * 1.50, ext_1618), "피보 1.618 확장 · 대세 상승 목표"),
+        ]
+    else:
+        fib_r_up = [
+            (_log_or_lin_fib(hi, deepest, r, False, use_log), f"피보 {r if r != 0.5 else '0.5'} 반등 저항")
+            for r in (0.236, 0.382, 0.500, 0.618, 0.786)
+        ]
+        cand_tgs = []
+        if hi_12m > b1_v * 1.12:
+            cand_tgs.append((hi_12m, "최근 1년 매물대·전고점"))
+        for vpl in vp_levels:
+            if vpl > b1_v * 1.12 and vpl <= hi * 1.02:
+                cand_tgs.append((vpl, "거래량 매물대 저항"))
+        for fv, fl in fib_r_up:
+            if fv > b1_v * 1.12:
+                cand_tgs.append((fv, fl))
+        if hi > b1_v * 1.15:
+            cand_tgs.append((hi, "장기 전고점 (상장 빔 제외)"))
+        cand_tgs.sort(key=lambda x: x[0])
+        raw_tgs = []
+        for tv, tl in cand_tgs:
+            if not raw_tgs or tv >= raw_tgs[-1][0] * 1.24:
+                raw_tgs.append((tv, tl))
+        if not raw_tgs:
+            raw_tgs = [(b1_v * 1.15, "1차 반등 목표"), (b1_v * 1.40, "2차 반등 목표")]
+        elif len(raw_tgs) == 1:
+            raw_tgs.append((raw_tgs[0][0] * 1.28, "2차 반등 목표"))
+        raw_tgs = raw_tgs[:4]
+
+    tg1, tg1_note = raw_tgs[0]
+    tg2, tg2_note = raw_tgs[1]
+    tg3, tg3_note = raw_tgs[2] if len(raw_tgs) >= 3 else (None, None)
+    tg4, tg4_note = raw_tgs[3] if len(raw_tgs) >= 4 else (None, None)
+
+    def _fmt_tg(tv, note):
+        p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
+        mx = tv / max(1e-9, b1_v)
+        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note})"
 
     two_way = (wave_w.get("phase") in ("조정 중 반등", "눌림목", "바닥 다지기"))
+    t1_str = _fmt_tg(tg1, tg1_note)
+    t2_str = _fmt_tg(tg2, tg2_note)
+    t3_str = _fmt_tg(tg3, tg3_note) if tg3 is not None else None
+    t4_str = _fmt_tg(tg4, tg4_note) if tg4 is not None else None
 
     return {
         "split": True,
-        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 이평선 겹침",
+        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 매물대 · 이평선",
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl})",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
         "buy3_lbl": f"3차 매수존 ({b3_lbl})" if b3_lbl else None,
         "stop": f"{fmt_fn(st_v * mult)} (약 {st_pct:.1f}% · 마지막 매수존 이탈 시)",
-        "target1": f"{_fmt_range(tg1 * 0.985, tg1 * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p1:.0f}% · {m1:.1f}배 · {tg1_note})",
-        "target2": f"{_fmt_range(tg2 * 0.985, tg2 * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p2:.0f}% · {m2:.1f}배 · {tg2_note})",
+        "target1": t1_str, "target2": t2_str, "target3": t3_str, "target4": t4_str,
         "two_way": two_way,
-        "sc1": f"{_fmt_range(tg1 * 0.985, tg1 * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p1:.0f}% · {m1:.1f}배 · 반등 저항 맞으면 한 번 더 눌릴 수 있어요)" if two_way else None,
-        "sc2": f"{_fmt_range(tg2 * 0.985, tg2 * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p2:.0f}% · {m2:.1f}배 · 저항 뚫고 전고점 갈 때)" if two_way else None,
+        "sc1": t1_str if two_way else None, "sc2": t2_str if two_way else None,
+        "sc3": t3_str if two_way else None, "sc4": t4_str if two_way else None,
         "warn": None,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult,
             "buy3": b3_v * mult if b3_v is not None else None,
             "stop": st_v * mult,
             "tp1": tg1 * mult, "tp2": tg2 * mult,
-            "sc1": tg1 * mult if two_way else None,
-            "sc2": tg2 * mult if two_way else None,
+            "tp3": tg3 * mult if tg3 is not None else None,
+            "tp4": tg4 * mult if tg4 is not None else None,
+            "sc1": tg1 * mult if two_way else None, "sc2": tg2 * mult if two_way else None,
+            "sc3": tg3 * mult if (two_way and tg3 is not None) else None,
+            "sc4": tg4 * mult if (two_way and tg4 is not None) else None,
         },
     }
 

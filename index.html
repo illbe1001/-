@@ -876,8 +876,16 @@ function renderResult(d){
 
   const priceTxt = isCoin ? fmtKrw(d.price_display) : fmtStock(d.price_display, cur);
   const usdLine = (isCoin && d.price_usd) ? `<div class="hero-usd">해외 테더(달러) ≈ ${fmtUsd(d.price_usd)}</div>` : '';
+  let kimpWarn = '';
+  if(isCoin && d.kimp_pct !== null && d.kimp_pct !== undefined){
+    const kp = Number(d.kimp_pct);
+    const kpStr = `${kp >= 0 ? '+' : ''}${kp}%`;
+    if(kp >= 8) kimpWarn = ` · 🚨 김프 과열 주의 (${kpStr})`;
+    else if(kp >= 5) kimpWarn = ` · ⚠️ 김프 높음 (${kpStr})`;
+    else kimpWarn = ` (김프 ${kpStr})`;
+  }
   const subTxt = isCoin
-    ? `업비트 원화 현재가` + (d.kimp_pct !== null ? ` (김치 프리미엄 ${d.kimp_pct >= 0 ? '+' : ''}${d.kimp_pct}%)` : '')
+    ? `업비트 원화 현재가${kimpWarn}`
     : (cur === 'KRW' ? '한국 주식 시세' : '미국 주식 시세');
 
   const mcapLine = d.mcap_info ? `<div class="hero-sub" style="color:rgba(255,255,255,.92);font-weight:700">${d.mcap_info}</div>` : '';

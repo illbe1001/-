@@ -1030,7 +1030,7 @@ function renderResult(d){
       <details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
         <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span>📐 차트 도형 패턴 (17종)</span>
-          <span style="font-size:12px;font-weight:700;color:${(d.patterns && d.patterns.length) ? 'var(--accent)' : 'var(--quiet)'}">${(d.patterns && d.patterns.length) ? `${d.patterns.length}개 감지 · ${d.patterns.slice(0,2).map(p=>p.name).join(', ')}${d.patterns.length>2?' 외':''}` : '뚜렷한 패턴 없음'} ▾</span>
+          <span style="font-size:12px;font-weight:700;color:${(d.patterns && d.patterns.length) ? 'var(--accent)' : 'var(--quiet)'}">${(d.patterns && d.patterns.length) ? `${d.patterns.length}개 감지 · ${d.patterns.slice(0,2).map(p=>p.name).join(', ')}${d.patterns.length>2?' 외':''}` : '뚜렷한 패턴 없음'} · 눌러서 접기/펼치기</span>
         </summary>
         <div style="margin-top:8px">
           ${(d.patterns && d.patterns.length) ? `<div class="row-list">${d.patterns.map(p => `

@@ -448,7 +448,7 @@ def fetch_bitstamp_btc_macro() -> Dict[str, List[Dict[str, Any]]]:
 
 
 def fetch_coin_candles(coin: str, tf: str, limit: int = 200) -> Dict[str, Any]:
-    iv_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "1d": "1d", "1w": "1w", "1M": "1M"}
+    iv_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w", "1M": "1M"}
     try:
         r = requests.get("https://data-api.binance.vision/api/v3/klines", params={"symbol": f"{coin}USDT", "interval": iv_map[tf], "limit": limit}, timeout=4)
         if r.status_code == 200 and isinstance(r.json(), list) and r.json():
@@ -456,16 +456,16 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200) -> Dict[str, Any]:
             for row in r.json():
                 dt = datetime.datetime.fromtimestamp(int(row[0]) / 1000.0, datetime.timezone(datetime.timedelta(hours=9)))
                 out.append({
-                    "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("1m", "5m", "15m", "1h") else dt.strftime("%Y-%m-%d"),
+                    "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("1m", "5m", "15m", "1h", "4h") else dt.strftime("%Y-%m-%d"),
                     "o": float(row[1]), "h": float(row[2]), "l": float(row[3]), "c": float(row[4]), "v": float(row[5]),
                 })
             return {"is_usd": True, "rows": out}
     except Exception:
         pass
-    bar_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "1d": "1D", "1w": "1W", "1M": "1M"}
+    bar_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W", "1M": "1M"}
     for inst in (f"{coin}-USDT", f"{coin}-USDT-SWAP"):
         try:
-            r = requests.get("https://www.okx.com/api/v5/market/candles", params={"instId": inst, "bar": bar_map[tf], "limit": "100"}, headers=HEADERS, timeout=4)
+            r = requests.get("https://www.okx.com/api/v5/market/candles", params={"instId": inst, "bar": bar_map[tf], "limit": "180"}, headers=HEADERS, timeout=4)
             data = r.json().get("data") or []
             if data:
                 data.reverse()
@@ -473,12 +473,14 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200) -> Dict[str, Any]:
                 for row in data:
                     dt = datetime.datetime.fromtimestamp(int(row[0]) / 1000.0, datetime.timezone(datetime.timedelta(hours=9)))
                     out.append({
-                        "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("1m", "5m", "15m", "1h") else dt.strftime("%Y-%m-%d"),
+                        "t": dt.strftime("%Y-%m-%d %H:%M") if tf in ("1m", "5m", "15m", "1h", "4h") else dt.strftime("%Y-%m-%d"),
                         "o": float(row[1]), "h": float(row[2]), "l": float(row[3]), "c": float(row[4]), "v": float(row[5]),
                     })
                 return {"is_usd": True, "rows": out}
         except Exception:
             pass
+    if tf == "4h":
+        return {"is_usd": False, "rows": resample_candles(fetch_upbit_candles(coin, "1h", 200), 4)}
     return {"is_usd": False, "rows": fetch_upbit_candles(coin, tf)}
 
 
@@ -744,9 +746,9 @@ def detect_easy_power_signals(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"type": "neu", "text": f"매수·매도 힘겨루기 구간이에요 (RSI {r_now:.0f} · 매수존 기준 대응)"}
 
 
-def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
+def _macd_metrics(closes: np.ndarray) -> Optional[Dict[str, Any]]:
     if len(closes) < 35:
-        return {"type": "neu", "text": "흐름 파악 중"}
+        return None
     m = ema(closes, 12) - ema(closes, 26)
     valid = ~np.isnan(m)
     s = np.full(len(closes), np.nan)
@@ -754,25 +756,57 @@ def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
         s[valid] = ema(m[valid], 9)
     h = m - s
     if np.isnan(s[-1]) or np.isnan(s[-2]):
-        return {"type": "neu", "text": "흐름 파악 중"}
+        return None
     spread_pct = abs(m[-1] - s[-1]) / max(1e-9, closes[-1]) * 100.0
-    recent_m = m[-12:]
-    recent_s = s[-12:]
+    valid_h = np.abs(h[~np.isnan(h)])[-100:]
+    if len(valid_h) >= 15:
+        peak95 = float(np.percentile(valid_h, 95))
+        rel_ratio = abs(h[-1]) / max(1e-9, peak95)
+    else:
+        rel_ratio = 1.0 if spread_pct >= 0.25 else 0.4
+    crosses = 0
+    recent_m = m[-14:]
+    recent_s = s[-14:]
     if not np.any(np.isnan(recent_s)):
         signs = np.sign(recent_m - recent_s)
         crosses = int(np.sum((signs[1:] * signs[:-1]) < 0))
-        if crosses >= 3 and spread_pct < 0.12:
-            return {"type": "warn", "text": "MACD 와리가리 횡보 중 · 잦은 교차 속임수 주의"}
-    if m[-1] > s[-1] and h[-1] >= h[-2]:
-        if m[-1] >= 0 and spread_pct >= 0.15:
-            return {"type": "bull", "text": "0선 위·근처 폭 큰 골든크로스 (가장 힘 센 상승 구간)"}
-        if m[-1] < 0:
+    is_choppy = crosses >= 3 and (rel_ratio < 0.50 or spread_pct < 0.15)
+    is_wide = (rel_ratio >= 0.70) and (spread_pct >= 0.20)
+    is_thin = (rel_ratio < 0.35) or (spread_pct < 0.08)
+    return {
+        "m": float(m[-1]),
+        "s": float(s[-1]),
+        "h": float(h[-1]),
+        "h_prev": float(h[-2]),
+        "spread_pct": float(spread_pct),
+        "rel_ratio": float(rel_ratio),
+        "crosses": crosses,
+        "is_choppy": is_choppy,
+        "is_wide": is_wide,
+        "is_thin": is_thin,
+    }
+
+
+def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
+    mc = _macd_metrics(closes)
+    if mc is None:
+        return {"type": "neu", "text": "흐름 파악 중"}
+    if mc["is_choppy"]:
+        return {"type": "warn", "text": "MACD 와리가리 횡보 중 · 잦은 교차 속임수 주의"}
+    if mc["m"] > mc["s"] and mc["h"] >= mc["h_prev"]:
+        if mc["m"] >= 0 and mc["is_wide"]:
+            return {"type": "bull", "text": "0선 위 폭 큰 골든크로스 (강한 상승 추세 구간)"}
+        if mc["m"] < 0 and mc["rel_ratio"] >= 0.35:
             return {"type": "bull", "text": "0선 아래 깊은 골든크로스 (바닥 반등 시작)"}
-        return {"type": "bull", "text": "골든크로스 상승 힘이 이어지고 있어요"}
-    if m[-1] <= s[-1] and h[-1] > h[-2]:
+        if mc["is_thin"]:
+            return {"type": "neu", "text": "0선 근처 약한 골든크로스 (횡보 · 폭이 얇아 추세 약함)"}
+        return {"type": "bull", "text": "골든크로스 상승 흐름 (보통 폭 · 추세 유지)"}
+    if mc["m"] <= mc["s"] and mc["h"] > mc["h_prev"]:
         return {"type": "warn", "text": "하락 막대가 줄어들며 골든크로스 직전이에요 (준비 구간)"}
-    if m[-1] < s[-1] and h[-1] <= h[-2]:
+    if mc["m"] < mc["s"] and mc["h"] <= mc["h_prev"]:
         return {"type": "bear", "text": "데드크로스 · 하락 폭이 커지고 있어 진입 보류"}
+    if mc["is_thin"]:
+        return {"type": "warn", "text": "횡보 중 상승 힘이 빠지고 있어요 (관망)"}
     return {"type": "warn", "text": "오르긴 했는데 힘이 조금씩 줄고 있어요"}
 
 
@@ -1429,9 +1463,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         if (mcap_usd is not None and mcap_usd < 500_000_000) or (mcap_usd is None and coin not in UPBIT_NAME_MAP):
             small_cap_warn = "시가총액이 작은 소형 코인이에요. 세력 수급에 따라 위아래 변동폭이 매우 크니 단타든 스윙이든 소액으로만 천천히 접근하세요."
 
-        tfs = ["1m", "5m", "15m", "1h", "1d", "1w", "1M"]
+        tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
         tf_data = {}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=7) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
             for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t)), tfs):
                 tf_data[tf] = res
         d_pack = tf_data.get("1d") or {"is_usd": True, "rows": []}
@@ -1463,6 +1497,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         c5m = tf_data.get("5m", {}).get("rows") or c1m
         c15 = tf_data.get("15m", {}).get("rows") or d_cs
         c1h = tf_data.get("1h", {}).get("rows") or d_cs
+        c4h_raw = tf_data.get("4h", {}).get("rows") or []
         c1w = tf_data.get("1w", {}).get("rows") or d_cs
         c1M = tf_data.get("1M", {}).get("rows") or c1w
         if coin == "BTC":
@@ -1484,7 +1519,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
         macro_cs = c1M if (coin == "BTC" and len(c1M) >= 24) else c1w
-        c4h = resample_candles(c1h, 4)
+        c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         macro_mood = fetch_macro_mood()
         usdt_tone = (macro_mood.get("usdt_d") or {}).get("tone", "neu")
         scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True)
@@ -1524,7 +1559,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         def _r(v): return round(v * mult) if v * mult >= 100 else round(v * mult, 2)
         chart_krw = [{"t": c["t"], "o": _r(c["o"]), "h": _r(c["h"]), "l": _r(c["l"]), "c": _r(c["c"])} for c in d_cs[-60:]]
 
-        c4h = resample_candles(c1h, 4)
+        c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
             build_tf_signals(c1m, "1분봉 (진입봉)"),
@@ -1807,30 +1842,32 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
     elif wave["bias"] == "bear":
         score -= 10
 
-    # 2. MACD (all 4 states)
-    m_line = ema(closes, 12) - ema(closes, 26)
-    valid = ~np.isnan(m_line)
-    s_line = np.full(len(closes), np.nan)
-    if np.sum(valid) >= 9:
-        s_line[valid] = ema(m_line[valid], 9)
-    hist = m_line - s_line
-    if not np.isnan(hist[-1]) and not np.isnan(hist[-2]):
-        spread = abs(m_line[-1] - s_line[-1]) / max(1e-9, closes[-1]) * 100.0
-        if m_line[-1] > s_line[-1] and hist[-1] >= hist[-2]:
-            if m_line[-1] >= 0 and spread >= 0.15:
+    # 2. MACD (relative width + choppy filter)
+    mc = _macd_metrics(closes)
+    if mc is not None:
+        if mc["is_choppy"]:
+            score -= 8
+            tags.append("MACD 와리가리 횡보")
+        elif mc["m"] > mc["s"] and mc["h"] >= mc["h_prev"]:
+            if mc["m"] >= 0 and mc["is_wide"]:
                 score += 28
                 tags.append("MACD 0선위 폭큰골크")
-            elif m_line[-1] < 0:
+            elif mc["m"] < 0 and mc["rel_ratio"] >= 0.35:
                 score += 24
                 tags.append("MACD 바닥 깊은골크")
+            elif mc["is_thin"]:
+                score += 8
+                tags.append("MACD 약한골크(횡보)")
             else:
                 score += 18
                 tags.append("MACD 골크")
-        elif m_line[-1] <= s_line[-1] and hist[-1] > hist[-2]:
+        elif mc["m"] <= mc["s"] and mc["h"] > mc["h_prev"]:
             score += 14
             tags.append("MACD 골크직전")
-        elif m_line[-1] < s_line[-1] and hist[-1] < hist[-2]:
+        elif mc["m"] < mc["s"] and mc["h"] <= mc["h_prev"]:
             score -= 15
+        else:
+            score += 6
 
     # 3. Stoch Triple (all 7 states)
     k5, d5 = _stoch_kd(highs, lows, closes, 5, 3, 3)

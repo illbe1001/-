@@ -1962,6 +1962,28 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             except Exception:
                 return {"status_code": "", "status_txt": "", "score_adj": 0}
 
+        def _calc_swing_entry(c1d_cs, cur_p, fmt_fn, is_coin=False, is_btc=False, mult=1.0):
+            try:
+                if len(c1d_cs) < 20 or cur_p <= 0:
+                    return {"status_code": "", "status_txt": "", "score_adj": 0}
+                wave_d = calc_easy_trend(np.array([c["c"] for c in c1d_cs], dtype=float))
+                plan = build_fib_swing_long(c1d_cs, c1d_cs, mult, cur_p, fmt_fn, wave_d, is_btc=is_btc, is_coin=is_coin)
+                b1 = float((plan.get("zones") or {}).get("buy1") or 0)
+                if b1 <= 0:
+                    return {"status_code": "", "status_txt": "", "score_adj": 0}
+                b1_lo, b1_hi = b1 * 0.985, b1 * 1.015
+                b1_range = f"{fmt_fn(b1_lo)} ~ {fmt_fn(b1_hi)}"
+                if b1_lo * 0.99 <= cur_p <= b1_hi * 1.015:
+                    return {"status_code": "now", "status_txt": f"🟢 1차 매수존 구간 ({b1_range})", "score_adj": 12}
+                if cur_p > b1_hi * 1.015:
+                    gap = (cur_p - b1_hi) / cur_p * 100.0
+                    if gap <= 5.0:
+                        return {"status_code": "wait", "status_txt": f"🟡 1차 매수존({b1_range}) 대기 (-{gap:.1f}%)", "score_adj": 0}
+                    return {"status_code": "late", "status_txt": f"🔴 이미 크게 오름 (+{gap:.1f}% 위 · 눌림 대기)", "score_adj": -20}
+                return {"status_code": "low", "status_txt": f"🟡 1차 매수존 아래 · {b1_range} 확인", "score_adj": 5}
+            except Exception:
+                return {"status_code": "", "status_txt": "", "score_adj": 0}
+
         def _scan_coin(t):
             try:
                 m = t["market"]
@@ -1972,6 +1994,8 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d)
                 cur_p = float(t["trade_price"])
                 ei = _calc_pick_entry(c15, c1d, cur_p, fmt_krw_str)
+                mult = (fetch_usdkrw() or 1360.0) if sym == "BTC" else 1.0
+                wi = _calc_swing_entry(c1d, cur_p, fmt_krw_str, is_coin=True, is_btc=(sym == "BTC"), mult=mult)
                 base = {
                     "query": sym, "name": krw_coins.get(m, sym),
                     "price_txt": fmt_krw_str(cur_p),
@@ -1980,7 +2004,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 }
                 return (
                     {**base, "score": sc_s["score"] + ei["score_adj"], "prob": sc_s["prob"], "status_code": ei["status_code"], "status_txt": ei["status_txt"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
-                    {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
+                    {**base, "score": sc_w["score"] + wi["score_adj"], "prob": sc_w["prob"], "status_code": wi["status_code"], "status_txt": wi["status_txt"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
                 )
             except Exception:
                 return None
@@ -2073,6 +2097,26 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                         ei = {"status_code": "low", "status_txt": f"🟡 타점 아래 · {e_range} 확인", "score_adj": 5}
             except Exception:
                 pass
+            wi = {"status_code": "", "status_txt": "", "score_adj": 0}
+            try:
+                wave_d = calc_easy_trend(np.array([c["c"] for c in c1d], dtype=float))
+                w_plan = build_fib_swing_long(c1d, c1d, 1.0, last, fmt_fn, wave_d, is_btc=False, is_coin=False)
+                b1 = float((w_plan.get("zones") or {}).get("buy1") or 0)
+                if b1 > 0 and last > 0:
+                    b1_lo, b1_hi = b1 * 0.985, b1 * 1.015
+                    b1_range = f"{fmt_fn(b1_lo)} ~ {fmt_fn(b1_hi)}"
+                    if b1_lo * 0.99 <= last <= b1_hi * 1.015:
+                        wi = {"status_code": "now", "status_txt": f"🟢 1차 매수존 구간 ({b1_range})", "score_adj": 12}
+                    elif last > b1_hi * 1.015:
+                        gap = (last - b1_hi) / last * 100.0
+                        if gap <= 5.0:
+                            wi = {"status_code": "wait", "status_txt": f"🟡 1차 매수존({b1_range}) 대기 (-{gap:.1f}%)", "score_adj": 0}
+                        else:
+                            wi = {"status_code": "late", "status_txt": f"🔴 이미 크게 오름 (+{gap:.1f}% 위 · 눌림 대기)", "score_adj": -20}
+                    else:
+                        wi = {"status_code": "low", "status_txt": f"🟡 1차 매수존 아래 · {b1_range} 확인", "score_adj": 5}
+            except Exception:
+                pass
             base = {
                 "query": sym, "name": nm,
                 "price_txt": fmt_fn(last),
@@ -2080,7 +2124,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             }
             return (
                 {**base, "score": sc_s["score"] + ei["score_adj"], "prob": sc_s["prob"], "status_code": ei["status_code"], "status_txt": ei["status_txt"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
-                {**base, "score": sc_w["score"], "prob": sc_w["prob"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
+                {**base, "score": sc_w["score"] + wi["score_adj"], "prob": sc_w["prob"], "status_code": wi["status_code"], "status_txt": wi["status_txt"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
             )
         except Exception:
             return None

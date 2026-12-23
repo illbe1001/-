@@ -856,10 +856,71 @@ def resample_candles(cs: List[Dict[str, Any]], n: int) -> List[Dict[str, Any]]:
     return out
 
 
+def calc_easy_volume(cs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not cs or len(cs) < 22:
+        return {"type": "neu", "text": "거래량 확인 중", "code": "vol_neu"}
+    vols = np.array([float(c.get("v", 0.0)) for c in cs], dtype=float)
+    avg_v = float(np.mean(vols[-21:-1]))
+    if avg_v <= 0:
+        return {"type": "neu", "text": "거래량 확인 중", "code": "vol_neu"}
+    cur = cs[-1]
+    cur_v = float(cur.get("v", 0.0))
+    v_ratio = cur_v / avg_v
+    o, c_p = float(cur["o"]), float(cur["c"])
+    ret = (c_p - o) / max(1e-9, o)
+    is_up = c_p > o
+    is_down = c_p < o
+    if is_up and v_ratio >= 1.5:
+        return {"type": "bull", "text": "돈이 들어오며 오르는 중 (진짜 반등)", "code": "vol_bull"}
+    if is_up and ret >= 0.004 and v_ratio < 0.75:
+        return {"type": "bear", "text": "거래량 없는 반등 (속임수 주의)", "code": "vol_fake"}
+    if is_down and v_ratio >= 1.5:
+        return {"type": "bear", "text": "파는 힘 강함 (하락 거래량 급증)", "code": "vol_sell"}
+    if not is_down and v_ratio >= 1.25:
+        return {"type": "bull", "text": "거래량 붙는 중 · 매수 관심 유입", "code": "vol_up"}
+    return {"type": "neu", "text": "거래량 보통 · 눈치 보는 중", "code": "vol_neu"}
+
+
+def calc_easy_bollinger(cs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    if not cs or len(cs) < 25:
+        return {"type": "neu", "text": "밴드 확인 중", "code": "bb_neu"}
+    closes = np.array([float(c["c"]) for c in cs], dtype=float)
+    n = len(closes)
+    mids = np.full(n, np.nan)
+    stds = np.full(n, np.nan)
+    for i in range(19, n):
+        win = closes[i - 19:i + 1]
+        mids[i] = float(np.mean(win))
+        stds[i] = float(np.std(win))
+    uppers = mids + 2.0 * stds
+    lowers = mids - 2.0 * stds
+    widths = (uppers - lowers) / np.maximum(1e-9, mids)
+    valid_w = widths[max(19, n - 40):]
+    valid_w = valid_w[~np.isnan(valid_w)]
+    if len(valid_w) < 5 or np.isnan(uppers[-1]):
+        return {"type": "neu", "text": "밴드 확인 중", "code": "bb_neu"}
+    pct28 = float(np.percentile(valid_w, 28))
+    cur_c = float(cs[-1]["c"])
+    cur_o = float(cs[-1]["o"])
+    cur_l = float(cs[-1]["l"])
+    prev_c = float(cs[-2]["c"])
+    if (widths[-2] <= pct28 or widths[-1] <= pct28) and cur_c > uppers[-1]:
+        return {"type": "bull", "text": "힘 모으다 위로 출발 중", "code": "bb_break"}
+    if cur_c > uppers[-1] * 1.003:
+        return {"type": "bear", "text": "단기 과열 (잠깐 쉬어갈 수 있음)", "code": "bb_hot"}
+    if (prev_c <= lowers[-2] or cur_l <= lowers[-1]) and cur_c > lowers[-1] and cur_c >= cur_o:
+        return {"type": "bull", "text": "많이 빠졌다 제자리 복귀 중", "code": "bb_rebound"}
+    if cur_c < lowers[-1]:
+        return {"type": "warn", "text": "단기 과매도 이탈 · 반등 대기", "code": "bb_low"}
+    if widths[-1] <= pct28:
+        return {"type": "warn", "text": "조용히 힘 모으는 중 (곧 큰 움직임)", "code": "bb_squeeze"}
+    return {"type": "neu", "text": "밴드 안 보통 흐름", "code": "bb_neu"}
+
+
 def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
     if not cs or len(cs) < 20:
         empty = {"type": "neu", "text": "데이터가 조금 부족해요"}
-        return {"label": label, "rsi": empty, "stoch": empty, "macd": empty}
+        return {"label": label, "rsi": empty, "stoch": empty, "macd": empty, "vol": empty, "bb": empty}
     c_arr = np.array([c["c"] for c in cs], dtype=float)
     h_arr = np.array([c["h"] for c in cs], dtype=float)
     l_arr = np.array([c["l"] for c in cs], dtype=float)
@@ -868,6 +929,8 @@ def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
         "rsi": detect_easy_power_signals(cs),
         "stoch": calc_easy_timing(h_arr, l_arr, c_arr),
         "macd": calc_easy_trend(c_arr),
+        "vol": calc_easy_volume(cs),
+        "bb": calc_easy_bollinger(cs),
     }
 
 
@@ -2001,6 +2064,25 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
         score += 5
     elif ichi["pos"] == "below":
         score -= 10
+
+    # 5.5 Volume & Bollinger Bands filter
+    vol_s = calc_easy_volume(cs)
+    if vol_s.get("code") == "vol_bull":
+        score += 10
+        tags.append("거래량 실린 반등")
+    elif vol_s.get("code") == "vol_fake":
+        score -= 12
+        tags.append("거래량 없는 반등 주의")
+    elif vol_s.get("code") == "vol_sell":
+        score -= 10
+    bb_s = calc_easy_bollinger(cs)
+    if bb_s.get("code") == "bb_break":
+        score += 10
+        tags.append("변동성 돌파 출발")
+    elif bb_s.get("code") == "bb_rebound":
+        score += 8
+    elif bb_s.get("code") == "bb_hot":
+        score -= 8
 
     # 6. Daily candle pattern filter (bearish prev day / high doji penalty, reversal boost)
     cdl_src = daily_cs if daily_cs is not None else (cs if tf_label == "스윙" else None)

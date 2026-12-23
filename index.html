@@ -856,6 +856,14 @@ function renderTfGroup(tfs, groupId, defaultIdx){
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 추세 방향<br><small style="font-size:11.5px">(MACD)</small></span>
         <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}</span>
       </div>
+      ${t.vol ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 거래량 유입<br><small style="font-size:11.5px">(거래량)</small></span>
+        <span class="badge ${bClass(t.vol.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.vol.text}</span>
+      </div>` : ''}
+      ${t.bb ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 폭발 타이밍<br><small style="font-size:11.5px">(변동성 밴드)</small></span>
+        <span class="badge ${bClass(t.bb.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.bb.text}</span>
+      </div>` : ''}
     </div>`;
   }).join('');
   return `<div class="chips" style="margin-top:4px">${tabs}</div>${panels}`;

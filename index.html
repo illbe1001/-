@@ -701,12 +701,18 @@ function renderPlanBox(){
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
   const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
+  const shortHoldHint = (currentMode === 'scalp')
+    ? '⏱️ <b>권장 보유 시간:</b> 보통 30분~4시간 안에 정리 (주식은 오늘 장 끝나기 전 꼭 정리)'
+    : (currentMode === 'day'
+        ? '⏱️ <b>권장 보유 시간:</b> 보통 반나절~3일 안에 정리 (일주일 넘기면 정리 권장)'
+        : '');
   const swingHoldHint = (currentMode === 'swing_long')
     ? (isBtc
         ? '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 수개월 · 2차 목표(대세 장기) 6개월~1년 이상'
         : '⏳ <b>예상 보유 기간:</b> 1차 목표(스윙) 보통 2주~2개월 · 2차 목표(장기) 3~6개월 이상')
     : '';
-  const timeHtml = (timeHint || swingHoldHint) ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.4">${timeHint || swingHoldHint}</div>` : '';
+  const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
+  const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const basisHtml = `<div style="font-size:13px;color:var(--quiet);margin-bottom:8px">기준: ${m.basis}</div>`;
 
   if(!m.split){
@@ -1421,6 +1427,14 @@ function buyPaperPracticeNow(alloc){
   savePaperState(st);
   if(msgEl){ msgEl.style.color = 'var(--green)'; msgEl.textContent = `🎮 ${lastData.name} ${fmtHoldPrice(cur, lastData.currency)} 즉시 모의매수 완료!`; }
 }
+function _paperHoldOverdue(p){
+  const ts = Number(p.entryTs || p.id || 0);
+  if(!ts) return '';
+  const elapsedH = (Date.now() - ts) / 3600000;
+  if(p.mode === 'scalp' && elapsedH >= 4) return '⏰ 4시간 지남 · 오래 들고 있어요 (정리 확인)';
+  if(p.mode === 'day' && elapsedH >= 72) return '⏰ 3일 지남 · 오래 들고 있어요 (정리 확인)';
+  return '';
+}
 function _paperDateKey(ts){
   const d = ts ? new Date(ts) : new Date();
   const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
@@ -1518,6 +1532,14 @@ async function syncPaperPracticePrices(qMap){
     const d = fetched[pos.query];
     const cur = d && Number(d.price_display) > 0 ? Number(d.price_display) : Number(pos.lastPrice || pos.entry);
     if(cur !== pos.lastPrice){ pos.lastPrice = cur; changed = true; }
+    const ov = _paperHoldOverdue(pos);
+    if(ov && !pos.overdueNotified){
+      pos.overdueNotified = true;
+      changed = true;
+      if('Notification' in window && Notification.permission === 'granted'){
+        try{ new Notification(`⏰ 오래 들고 있어요 · ${pos.name}`, { body: `${ov} (본전·목표 근처면 정리해 보세요)` }); }catch(_){}
+      }
+    }
     let reason = null;
     if(cur >= pos.tp) reason = '자동 익절';
     else if(cur <= pos.stop) reason = '자동 손절';
@@ -1594,12 +1616,15 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
         const cur = Number(p.lastPrice || p.entry);
         const netRet = ((cur - p.entry) / p.entry) - getFeeRate(p.kind, p.currency);
         const pnl = Math.round(p.alloc * netRet);
+        const ovMsg = _paperHoldOverdue(p);
+        const ovHtml = ovMsg ? `<div style="font-size:12px;font-weight:800;color:var(--amber);margin-top:2px">${ovMsg}</div>` : '';
         return `
         <div class="pick-btn" style="cursor:default">
           <div style="min-width:0;flex:1" onclick="openFromHold('${p.query}','${p.kind}')">
             <div style="font-size:14px;font-weight:800">${p.name} <span class="badge b-neu">${p.modeLabel}</span></div>
             <div style="font-size:12.5px;color:var(--quiet)">진입 ${fmtHoldPrice(p.entry, p.currency)} → 현재 ${fmtHoldPrice(cur, p.currency)}</div>
             <div style="font-size:12px;color:var(--quiet)">익절 ${fmtHoldPrice(p.tp, p.currency)} · 손절 ${fmtHoldPrice(p.stop, p.currency)}</div>
+            ${ovHtml}
           </div>
           <div style="text-align:right;flex-shrink:0">
             <div style="font-size:14px;font-weight:800;color:${pnl>=0?'var(--red)':'var(--blue)'}">${netRet>=0?'+':''}${(netRet*100).toFixed(2)}%</div>

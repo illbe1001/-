@@ -183,7 +183,7 @@ body{
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
-      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·일정</button>
+      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
     </div>
   </div>
 
@@ -272,6 +272,16 @@ body{
     <div class="card">
       <h3 class="sec-title">⭐ 즐겨찾기 종목 매수존·목표가 알림</h3>
       <div id="alerts-fav-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
+    </div>
+    <div class="card">
+      <h3 class="sec-title">⏳ 초단타·단타·스윙·장기 예상 보유 기간</h3>
+      <div style="font-size:13px;color:var(--quiet);margin-bottom:8px;line-height:1.45">방식마다 들고 가는 기간이 달라요. 시간이 너무 지나면 힘이 빠진 자리니 본전·목표 근처에서 정리해 주세요.</div>
+      <div class="row-list">
+        <div class="row-item"><span class="row-l">⚡ 초단타 <small>(5분봉)</small></span><span class="row-r">보통 30분~4시간<br><small>(주식은 당일 장 마감 전 정리)</small></span></div>
+        <div class="row-item"><span class="row-l">🔥 단타 <small>(15분봉)</small></span><span class="row-r">보통 반나절~3일<br><small>(일주일 넘기면 정리 권장)</small></span></div>
+        <div class="row-item"><span class="row-l">🌊 스윙 <small>(주봉·일봉)</small></span><span class="row-r">보통 2주~2개월<br><small>(1차 목표가 · 비트코인은 수개월)</small></span></div>
+        <div class="row-item"><span class="row-l">🏔️ 장기 <small>(월봉·주봉)</small></span><span class="row-r">보통 3~6개월 이상<br><small>(2차 목표가 · 비트코인은 6개월~1년+)</small></span></div>
+      </div>
     </div>
     <div class="card">
       <h3 class="sec-title">⏰ 시장별 주로 움직이는 시간대 (한국시간)</h3>
@@ -808,6 +818,7 @@ function toggleModePosition(mode, isChecked){
     mode,
     modeLabel: modeNames[mode] || mode,
     lockedAt: `${hh}:${mm}`,
+    lockedTs: Date.now(),
     lockedStop: z.stop || null,
     lockedTp1: tp1,
     lockedTp2: tp2,
@@ -994,34 +1005,32 @@ function renderResult(d){
   initHoldingBox();
   drawScenarioChart(d.chart, d.modes[currentMode]?.zones);
   try{
-    if('Notification' in window && Notification.permission === 'granted'){
-      const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
-      const sent1m = sessionStorage.getItem(nkey) || '';
-      if(currentMode === 'scalp' || currentMode === 'day'){
-        const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
-        const cur = Number(d.price_display || 0);
-        const eMax = Number(dz.entry_max || dz.entry || 0);
-        if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
-          const arrived = cur <= eMax;
-          new Notification(`⚡ ${currentMode==='scalp'?'초단타':'단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, { body: `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.` });
-          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
-        }
-        const ss = es.summary_short;
-        if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
-          new Notification(`⚡ 1분봉 진입 신호 · ${d.name}`, { body: ss.text });
-          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
-        }
-      } else if(currentMode === 'swing_long'){
-        const sw = (d.modes?.swing_long?.zones) || {};
-        const cur = Number(d.price_display || 0);
-        const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
-        const inZone = cur > 0 && buys.some(b => Math.abs(cur - b) / b <= 0.02);
-        const m1 = (es.short_tfs || [])[0];
-        const m1Bull = m1 ? ['rsi','stoch','macd'].filter(k => (m1[k] || {}).type === 'bull').length : 0;
-        if(inZone && m1Bull >= 1 && !sent1m.includes('sw_' + currentQuery)){
-          new Notification(`🌊 장투 매수존 + 1분봉 반등 · ${d.name}`, { body: `1·2·3차 매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!` });
-          sessionStorage.setItem(nkey, sent1m + ',sw_' + currentQuery);
-        }
+    const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
+    const sent1m = sessionStorage.getItem(nkey) || '';
+    if(currentMode === 'scalp' || currentMode === 'day'){
+      const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
+      const cur = Number(d.price_display || 0);
+      const eMax = Number(dz.entry_max || dz.entry || 0);
+      if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
+        const arrived = cur <= eMax;
+        notifyAlert(`⚡ ${currentMode==='scalp'?'초단타':'단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
+        sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
+      }
+      const ss = es.summary_short;
+      if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
+        notifyAlert(`⚡ 1분봉 진입 신호 · ${d.name}`, ss.text);
+        sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
+      }
+    } else if(currentMode === 'swing_long'){
+      const sw = (d.modes?.swing_long?.zones) || {};
+      const cur = Number(d.price_display || 0);
+      const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
+      const inZone = cur > 0 && buys.some(b => Math.abs(cur - b) / b <= 0.02);
+      const m1 = (es.short_tfs || [])[0];
+      const m1Bull = m1 ? ['rsi','stoch','macd'].filter(k => (m1[k] || {}).type === 'bull').length : 0;
+      if(inZone && m1Bull >= 1 && !sent1m.includes('sw_' + currentQuery)){
+        notifyAlert(`🌊 장투 매수존 + 1분봉 반등 · ${d.name}`, `1·2·3차 매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!`);
+        sessionStorage.setItem(nkey, sent1m + ',sw_' + currentQuery);
       }
     }
   }catch(_){}
@@ -1179,6 +1188,13 @@ async function renderHoldingsView(){
     const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
     const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
+    const ovHoldMsg = isShortLocked && item.lockedTs
+      ? ((item.mode === 'scalp' && Date.now() - item.lockedTs >= 4 * 3600000)
+          ? '⏰ 4시간 지남 · 오래 들고 있어요 (정리 확인)'
+          : ((item.mode === 'day' && Date.now() - item.lockedTs >= 72 * 3600000)
+              ? '⏰ 3일 지남 · 오래 들고 있어요 (정리 확인)' : ''))
+      : '';
+    const ovHoldHtml = ovHoldMsg ? `<div style="font-size:12px;font-weight:800;color:var(--amber);margin-top:4px">${ovHoldMsg}</div>` : '';
     const overTp1Pct = tp1 > 0 ? ((curP - tp1) / tp1) * 100 : 0;
     const tip = item.locked
       ? (curP >= tp1 * 1.03
@@ -1199,7 +1215,7 @@ async function renderHoldingsView(){
           <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(item.lockedEntryText || fmtHoldPrice(item.avg, cur))}</span></div>
           <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(item.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
           <div class="row-item"><span class="row-l">익절가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(item.lockedTargetText || fmtHoldPrice(tp1, cur))}</span></div>
-        </div>`;
+        </div>${ovHoldHtml}`;
     } else {
       if(item.locked){
         detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
@@ -1503,9 +1519,7 @@ async function syncPaperPracticePrices(qMap){
       });
       st.missed = st.missed.slice(0, 30);
       changed = true;
-      if('Notification' in window && Notification.permission === 'granted'){
-        try{ new Notification(`⏭️ 타점 지나감 (예약 취소) · ${pd.name}`, { body: `진입가 안 오고 목표가(${fmtHoldPrice(pd.tp, pd.currency)}) 먼저 도달해 자동 취소됐어요.` }); }catch(_){}
-      }
+      notifyAlert(`⏭️ 타점 지나감 (예약 취소) · ${pd.name}`, `진입가 안 오고 목표가(${fmtHoldPrice(pd.tp, pd.currency)}) 먼저 도달해 자동 취소됐어요.`);
       continue;
     }
     if(cur > 0 && cur <= pd.targetEntry && st.cash >= pd.alloc){
@@ -1519,9 +1533,7 @@ async function syncPaperPracticePrices(qMap){
         signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
       });
       changed = true;
-      if('Notification' in window && Notification.permission === 'granted'){
-        try{ new Notification(`🎯 모의매수 자동 체결 · ${pd.name}`, { body: `${fmtHoldPrice(cur, pd.currency)} 진입 완료` }); }catch(_){}
-      }
+      notifyAlert(`🎯 모의매수 자동 체결 · ${pd.name}`, `${fmtHoldPrice(cur, pd.currency)} 진입 완료`);
     } else {
       stillPending.push(pd);
     }
@@ -1536,9 +1548,7 @@ async function syncPaperPracticePrices(qMap){
     if(ov && !pos.overdueNotified){
       pos.overdueNotified = true;
       changed = true;
-      if('Notification' in window && Notification.permission === 'granted'){
-        try{ new Notification(`⏰ 오래 들고 있어요 · ${pos.name}`, { body: `${ov} (본전·목표 근처면 정리해 보세요)` }); }catch(_){}
-      }
+      notifyAlert(`⏰ 오래 들고 있어요 · ${pos.name}`, `${ov} (본전·목표 근처면 정리해 보세요)`);
     }
     let reason = null;
     if(cur >= pos.tp) reason = '자동 익절';
@@ -1558,9 +1568,7 @@ async function syncPaperPracticePrices(qMap){
         closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
       });
       changed = true;
-      if('Notification' in window && Notification.permission === 'granted'){
-        try{ new Notification(`${reason === '자동 익절' ? '🟢' : '🔴'} 모의매매 ${reason} · ${pos.name}`, { body: `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원)` }); }catch(_){}
-      }
+      notifyAlert(`${reason === '자동 익절' ? '🟢' : '🔴'} 모의매매 ${reason} · ${pos.name}`, `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원)`);
     } else {
       stillOpen.push(pos);
     }
@@ -2033,7 +2041,7 @@ function togglePickStrongAlert(){
 
 async function checkStrongPickSignals(){
   const pref = loadAlertPref();
-  if(!pref.pickStrong || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if(!pref.pickStrong) return;
   const isScalpTab = (currentCategory === 'picks_scalp');
   const items = ((picksData[isScalpTab ? 'scalp' : 'swing'] || {})[currentPickSub]) || [];
   for(const it of items.slice(0, 3)){
@@ -2057,7 +2065,7 @@ async function checkStrongPickSignals(){
         const nearDip = cur > 0 && entryMax > 0 && cur <= entryMax * 1.006;
         if((tf15Bull && nearDip && m1Bull) || (ss.type === 'bull' && nearDip)){
           if(!sent.includes('sc_' + it.query)){
-            new Notification(`⚡ 단타 눌림 + 1분봉 반등! · ${d.name}`, { body: `15분 추세 상승 중 눌림 자리(${fmtHoldPrice(entryMax, d.currency)}) 도달 + 1분봉 신호가 떴어요!` });
+            notifyAlert(`⚡ 단타 눌림 + 1분봉 반등! · ${d.name}`, `15분 추세 상승 중 눌림 자리(${fmtHoldPrice(entryMax, d.currency)}) 도달 + 1분봉 신호가 떴어요!`);
             sessionStorage.setItem(nkey, sent + ',sc_' + it.query);
           }
         }
@@ -2069,7 +2077,7 @@ async function checkStrongPickSignals(){
         const wNote = ((d.verdict?.title || '') + (es.overlap_swing?.tags?.join(' ') || ''));
         const isBottomArea = /바닥|조정|눌림|모이는/.test(wNote) || (d.verdict?.tone !== 'bear');
         if(nearBase && isBottomArea && !sent.includes('sw_' + it.query)){
-          new Notification(`🌊 스윙 바닥 매수존 근접! · ${d.name}`, { body: `바닥 다지는 구간에서 매수존(${fmtHoldPrice(nearBase, d.currency)} ±2.5%)에 들어왔어요!` });
+          notifyAlert(`🌊 스윙 바닥 매수존 근접! · ${d.name}`, `바닥 다지는 구간에서 매수존(${fmtHoldPrice(nearBase, d.currency)} ±2.5%)에 들어왔어요!`);
           sessionStorage.setItem(nkey, sent + ',sw_' + it.query);
         }
       }
@@ -2111,22 +2119,73 @@ function renderTopAlertBanner(ev){
   el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
 }
 
+let _swReg = null;
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(r => { _swReg = r; }).catch(() => {});
+}
+function _playAlertBeep(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    const ctx = new AC();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, ctx.currentTime);
+    o.frequency.setValueAtTime(1174, ctx.currentTime + 0.09);
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.3);
+  }catch(_){}
+}
+function _showToastBanner(title, body){
+  try{
+    let box = document.getElementById('hyodo-toast-box');
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'hyodo-toast-box';
+      box.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;width:min(92vw,420px);display:flex;flex-direction:column;gap:8px;pointer-events:none';
+      document.body.appendChild(box);
+    }
+    const item = document.createElement('div');
+    item.style.cssText = 'pointer-events:auto;background:#111827;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:13px;line-height:1.45;border:1px solid rgba(255,255,255,.14)';
+    item.innerHTML = `<div style="font-weight:800;margin-bottom:2px;display:flex;justify-content:space-between;gap:8px"><span>${title}</span><span style="opacity:.6;cursor:pointer" onclick="this.parentElement.parentElement.remove()">✕</span></div><div style="opacity:.9">${body||''}</div>`;
+    box.prepend(item);
+    setTimeout(() => { try{ item.remove(); }catch(_){} }, 6500);
+  }catch(_){}
+}
+async function notifyAlert(title, body){
+  _showToastBanner(title, body);
+  _playAlertBeep();
+  if('Notification' in window && Notification.permission === 'granted'){
+    try{
+      const reg = _swReg || (navigator.serviceWorker && await navigator.serviceWorker.ready.catch(() => null));
+      if(reg && reg.showNotification){
+        await reg.showNotification(title, { body, vibrate: [200, 100, 200] });
+        return;
+      }
+    }catch(_){}
+    try{ new Notification(title, { body }); }catch(_){}
+  }
+}
+
 function toggleBrowserNotify(){
   const btn = document.getElementById('web-push-btn');
   if(!('Notification' in window)){
-    if(btn) btn.textContent = '⚠️ 이 화면(미니앱)에선 지원 안 됨 · 크롬에서 열면 작동해요';
+    notifyAlert('🔔 효도타점 화면 알림 켜짐', '폰 상단 알림은 크롬에서 지원되며, 이 화면 안에서도 배너·소리로 바로 알려드려요!');
+    if(btn) btn.textContent = '✅ 화면 안 배너·소리 알림 작동 중';
     return;
   }
   if(Notification.permission === 'granted'){
-    new Notification('코인·주식 타점판', { body: '브라우저 알림이 이미 켜져 있어요! 큰 일정·타점 체크 시 알려드릴게요.' });
+    notifyAlert('🔔 효도타점 알림 테스트', '브라우저 알림이 켜져 있어요! 타점·익절·손절·오래 보유 시 바로 알려드릴게요.');
     if(btn) btn.textContent = '✅ 브라우저(크롬) 알림 켜짐';
     return;
   }
   Notification.requestPermission().then(res => {
     if(res === 'granted'){
-      new Notification('코인·주식 타점판', { body: '알림이 켜졌어요! 이제 크롬에서 알림을 받을 수 있어요.' });
+      notifyAlert('🔔 효도타점 알림 켜짐', '알림이 켜졌어요! 이제 안드로이드·크롬에서도 알림을 받을 수 있어요.');
       if(btn) btn.textContent = '✅ 브라우저(크롬) 알림 켜짐';
     } else {
+      notifyAlert('⚠️ 브라우저 알림 차단됨', '폰 상단 알림은 차단됐지만, 앱 켜둔 동안엔 화면 배너·소리로 알려드려요!');
       if(btn) btn.textContent = '❌ 브라우저 알림이 차단되어 있어요 (설정에서 허용)';
     }
   });
@@ -2217,7 +2276,7 @@ async function renderAlertsView(){
       for(const a of alerts){
         const tag = `${a.kind}_${a.query}`;
         if(!sent.includes(tag)){
-          try{ new Notification(`${a.kind==='sl'?'🚨':'🎯'} ${a.name}`, { body: a.msg }); }catch(_){}
+          notifyAlert(`${a.kind==='sl'?'🚨':'🎯'} ${a.name}`, a.msg);
           sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + tag);
         }
       }
@@ -2273,13 +2332,13 @@ async function renderAlertsView(){
     fvBody.innerHTML = `<div class="pick-list">` + favAlerts.map(a =>
       `<button class="pick-btn" onclick="openFromPick('${a.query}','${a.kind}')"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></button>`
     ).join('') + `</div>`;
-    if(pref.fav !== false && 'Notification' in window && Notification.permission === 'granted'){
+    if(pref.fav !== false){
       try{
         const key = 'notified_fav_' + new Date().toISOString().slice(0,10);
         const sent = sessionStorage.getItem(key) || '';
         const first = favAlerts[0];
         if(!sent.includes(first.query)){
-          new Notification(`⭐ 효도타점 · ${first.name}`, { body: first.msg });
+          notifyAlert(`⭐ 효도타점 · ${first.name}`, first.msg);
           sessionStorage.setItem(key, sent + ',' + first.query);
         }
       }catch(_){}
@@ -2398,7 +2457,7 @@ function toggleTheme(){
 
 async function checkFavAlertsBg(){
   const pref = loadAlertPref();
-  if(!pref.fav || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if(!pref.fav) return;
   const favs = loadFavs();
   if(!favs.length) return;
   const nkey = 'notified_fav_' + new Date().toISOString().slice(0,13);
@@ -2418,16 +2477,16 @@ async function checkFavAlertsBg(){
       const dEntry = Number(dy.entry_max || dy.entry || 0);
       const sent = sessionStorage.getItem(nkey) || '';
       if(nearBuy && !sent.includes('fbuy_' + fItem.query)){
-        new Notification(`💧 스윙 매수존 ${Math.abs(nearBuy-curP)/curP<=0.006?'도착':'근접'}! · ${d.name}`, { body: `매수존(${fmtHoldPrice(nearBuy, cur)})에 왔어요! 매수 준비하세요.` });
+        notifyAlert(`💧 스윙 매수존 ${Math.abs(nearBuy-curP)/curP<=0.006?'도착':'근접'}! · ${d.name}`, `매수존(${fmtHoldPrice(nearBuy, cur)})에 왔어요! 매수 준비하세요.`);
         sessionStorage.setItem(nkey, sent + ',fbuy_' + fItem.query);
       } else if(dEntry > 0 && curP <= dEntry * 1.008 && !sent.includes('fdy_' + fItem.query)){
-        new Notification(`⚡ 단타 진입가 ${curP<=dEntry?'도착':'근접'}! · ${d.name}`, { body: `단타 진입가(${fmtHoldPrice(dEntry, cur)}) 근처예요! 매수 준비하세요.` });
+        notifyAlert(`⚡ 단타 진입가 ${curP<=dEntry?'도착':'근접'}! · ${d.name}`, `단타 진입가(${fmtHoldPrice(dEntry, cur)}) 근처예요! 매수 준비하세요.`);
         sessionStorage.setItem(nkey, sent + ',fdy_' + fItem.query);
       } else if(stopP && curP <= stopP * 1.025 && !sent.includes('fsl_' + fItem.query)){
-        new Notification(`🚨 스윙 손절가 ${curP<=stopP?'이탈':'근접'}! · ${d.name}`, { body: `손절가(${fmtHoldPrice(stopP, cur)}) 근처·이탈! 손절 체크하세요.` });
+        notifyAlert(`🚨 스윙 손절가 ${curP<=stopP?'이탈':'근접'}! · ${d.name}`, `손절가(${fmtHoldPrice(stopP, cur)}) 근처·이탈! 손절 체크하세요.`);
         sessionStorage.setItem(nkey, sent + ',fsl_' + fItem.query);
       } else if(tp1 && curP >= tp1 * 0.975 && !sent.includes('ftp_' + fItem.query)){
-        new Notification(`🎯 스윙 익절가 ${curP>=tp1?'도달':'근접'}! · ${d.name}`, { body: `1차 익절가(${fmtHoldPrice(tp1, cur)}) 근처·도달! 익절 준비하세요.` });
+        notifyAlert(`🎯 스윙 익절가 ${curP>=tp1?'도달':'근접'}! · ${d.name}`, `1차 익절가(${fmtHoldPrice(tp1, cur)}) 근처·도달! 익절 준비하세요.`);
         sessionStorage.setItem(nkey, sent + ',ftp_' + fItem.query);
       }
     }catch(_){}
@@ -2436,7 +2495,7 @@ async function checkFavAlertsBg(){
 
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();
-  if(!pref.price || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if(!pref.price) return;
   const holds = getAllHoldings();
   if(!holds.length) return;
   const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);
@@ -2451,11 +2510,19 @@ async function checkHoldingAlertsBg(){
         const nearM = isShort ? 0.008 : 0.025;
         const sent = sessionStorage.getItem(nkey) || '';
         if(curP >= item.lockedTp1 * (1 - nearM) && !sent.includes('tp_' + item.query)){
-          new Notification(`🎯 익절 목표가 근접! · ${item.name}`, { body: `목표가(${fmtHoldPrice(item.lockedTp1, cur)}) 근처·도달! 익절 준비하세요.` });
+          notifyAlert(`🎯 익절 목표가 근접! · ${item.name}`, `목표가(${fmtHoldPrice(item.lockedTp1, cur)}) 근처·도달! 익절 준비하세요.`);
           sessionStorage.setItem(nkey, sent + ',tp_' + item.query);
         } else if(curP <= item.lockedStop * (1 + nearM) && !sent.includes('sl_' + item.query)){
-          new Notification(`🚨 손절가 근접! · ${item.name}`, { body: `손절가(${fmtHoldPrice(item.lockedStop, cur)}) 근처·이탈! 손절 준비·체크하세요.` });
+          notifyAlert(`🚨 손절가 근접! · ${item.name}`, `손절가(${fmtHoldPrice(item.lockedStop, cur)}) 근처·이탈! 손절 준비·체크하세요.`);
           sessionStorage.setItem(nkey, sent + ',sl_' + item.query);
+        }
+        if(isShort && item.lockedTs){
+          const ovH = (Date.now() - item.lockedTs) / 3600000;
+          const isOv = (item.mode === 'scalp' && ovH >= 4) || (item.mode === 'day' && ovH >= 72);
+          if(isOv && !sent.includes('ov_' + item.query)){
+            notifyAlert(`⏰ 오래 들고 있어요 · ${item.name}`, `${item.mode==='scalp'?'4시간':'3일'} 지남 · 본전·목표 근처면 정리 확인하세요!`);
+            sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',ov_' + item.query);
+          }
         }
       }
     }catch(_){}

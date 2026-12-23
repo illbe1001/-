@@ -2237,6 +2237,12 @@ def index():
     return send_from_directory(".", "index.html")
 
 
+@app.get("/sw.js")
+def service_worker():
+    js = "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(clients.openWindow('/'));});"
+    return app.response_class(js, mimetype="application/javascript")
+
+
 @app.get("/api/load")
 def load():
     evs = get_upcoming_events()

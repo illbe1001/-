@@ -837,6 +837,29 @@ function toggleModePosition(mode, isChecked){
   renderPlanBox();
 }
 
+function renderWaveRow(title, w){
+  if(!w) return '';
+  const raw = String(w.wave || '-').replace(/원\(/g, '원 (');
+  const parts = raw.split(' · ').map(s => s.trim()).filter(Boolean);
+  const lines = parts.map(p => {
+    let icon = '•';
+    if(/넘기면|회복|3파 기대|재상승|반등 유지|반등 기대|상승/.test(p) && !/깨면/.test(p)) icon = '🚀';
+    if(/안 깨면|지지/.test(p)) icon = '🟢';
+    if(/신저갱|조정 심화|추가 하락/.test(p) || (/^[^·]*깨면/.test(p) && !/안 깨면/.test(p))) icon = '🔴';
+    return `<div style="display:flex;align-items:flex-start;gap:6px;line-height:1.45"><span>${icon}</span><span>${p}</span></div>`;
+  }).join('');
+  return `
+    <div class="row-item" style="flex-direction:column;align-items:stretch;gap:8px;padding:13px 15px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span style="font-size:14.5px;font-weight:800;color:var(--text)">${title}</span>
+        <span class="badge ${bClass(w.bias)}" style="flex-shrink:0">${w.phase}${w.wave_num ? ` (${w.wave_num})` : ''}</span>
+      </div>
+      <div style="font-size:13px;color:var(--quiet);display:flex;flex-direction:column;gap:3px;padding-top:2px;border-top:1px solid rgba(255,255,255,.06)">
+        ${lines}
+      </div>
+    </div>`;
+}
+
 function renderTfGroup(tfs, groupId, defaultIdx){
   if(!tfs || !tfs.length) return '';
   const tabs = tfs.map((t, i) => `<button class="chip${i===defaultIdx?' active':''}" id="${groupId}-tab-${i}" onclick="switchTf('${groupId}',${i})" style="min-height:34px;padding:6px 12px;font-size:13px">${t.label}</button>`).join('');
@@ -992,10 +1015,10 @@ function renderResult(d){
     <div class="card">
       <h3 class="sec-title">지금 파동 위치 (월·주·일·15분)</h3>
       <div class="row-list">
-        <div class="row-item"><span class="row-l">초장기 (월봉)</span><span class="badge ${bClass(d.waves.monthly.bias)}">${d.waves.monthly.phase} · ${d.waves.monthly.wave}${d.waves.monthly.wave_num ? ` <small style="opacity:.82">(${d.waves.monthly.wave_num})</small>` : ''}</span></div>
-        <div class="row-item"><span class="row-l">큰 흐름 (주봉)</span><span class="badge ${bClass(d.waves.weekly.bias)}">${d.waves.weekly.phase} · ${d.waves.weekly.wave}${d.waves.weekly.wave_num ? ` <small style="opacity:.82">(${d.waves.weekly.wave_num})</small>` : ''}</span></div>
-        <div class="row-item"><span class="row-l">중기 흐름 (일봉)</span><span class="badge ${bClass(d.waves.daily.bias)}">${d.waves.daily.phase} · ${d.waves.daily.wave}${d.waves.daily.wave_num ? ` <small style="opacity:.82">(${d.waves.daily.wave_num})</small>` : ''}</span></div>
-        <div class="row-item"><span class="row-l">단타 추세 (15분봉)</span><span class="badge ${bClass(d.waves.m15.bias)}">${d.waves.m15.phase} · ${d.waves.m15.wave}${d.waves.m15.wave_num ? ` <small style="opacity:.82">(${d.waves.m15.wave_num})</small>` : ''}</span></div>
+        ${renderWaveRow('초장기 · 월봉', d.waves.monthly)}
+        ${renderWaveRow('큰 흐름 · 주봉', d.waves.weekly)}
+        ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
+        ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
       </div>
     </div>
 

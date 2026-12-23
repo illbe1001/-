@@ -1131,14 +1131,16 @@ def estimate_wave(candles: List[Dict[str, Any]], pct: float) -> Dict[str, Any]:
                 return {"phase": "눌림목", "wave": f"상승 후 {ret*100:.0f}% 눌림", "wave_num": wnum, "bias": "warn"}
             return {"phase": "깊은 조정", "wave": "조정 진행 중", "wave_num": "A파", "bias": "bear"}
         if higher_l and not below_ma:
+            support_hi = float(ls[-1]) if len(ls) >= 1 else None
+            support_lo = float(ls[-2]) if len(ls) >= 2 else support_hi
             if ichi["pos"] == "below":
-                return {"phase": "조정 중 반등", "wave": "저점 높이나 위 저항 주의", "wave_num": "1파·반등", "bias": "warn"}
-            return {"phase": "상승 흐름", "wave": "저점 높이며 상승 초입", "wave_num": "1파·3파 초입", "bias": "bull"}
+                return {"phase": "조정 중 반등", "wave": "저점 높이나 위 저항 주의", "wave_num": "1파·반등", "bias": "warn", "support_hi": support_hi, "support_lo": support_lo}
+            return {"phase": "상승 흐름", "wave": "저점 높이며 상승 초입", "wave_num": "1파·3파 초입", "bias": "bull", "support_hi": support_hi, "support_lo": support_lo}
         return {"phase": "바닥 다지기", "wave": "반등 확인 필요", "wave_num": "2파 대기", "bias": "warn"}
     return {"phase": "횡보", "wave": "방향 대기", "wave_num": "횡보", "bias": "neu"}
 
 
-def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool = False) -> Dict[str, Any]:
+def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool = False, fmt_u_fn=None) -> Dict[str, Any]:
     if not macro_down:
         return w
     wn = str(w.get("wave_num") or "")
@@ -1148,7 +1150,17 @@ def _align_wave_with_macro(w: Dict[str, Any], macro_down: bool, is_short: bool =
             out["wave_num"] = "단기 반등파 (추격 금지)"
         else:
             out["phase"] = "하락 속 반등"
-            out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 신저갱 주의)"
+            shi = w.get("support_hi")
+            slo = w.get("support_lo")
+            if fmt_u_fn and shi is not None:
+                hi_s = fmt_u_fn(shi).replace("\n", "")
+                if slo is not None and abs(shi - slo) / max(1e-9, shi) >= 0.01:
+                    lo_s = fmt_u_fn(slo).replace("\n", "")
+                    out["wave"] = f"{hi_s} 안 깨면 3파 기대 · {lo_s} 깨면 신저갱 주의"
+                else:
+                    out["wave"] = f"{hi_s} 안 깨면 추가 반등 · 깨면 신저갱 주의"
+            else:
+                out["wave"] = "저점 높이나 큰 흐름은 조정 중 (저점 깨면 신저갱 주의)"
             out["wave_num"] = "반등파 (3파 단정 금물)"
         if out.get("bias") == "bull":
             out["bias"] = "warn"
@@ -1534,11 +1546,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
             or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
         )
-        wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False)
+        fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
+        fmt_u_coin = lambda u_v: fmt_coin(u_v * mult) if mult > 0 else fmt_krw_str(u_v)
+        wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False, fmt_u_fn=fmt_u_coin)
         wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
         is_down = macro_down or wave_d["bias"] == "bear"
 
-        fmt_coin = lambda krw_v: f"{fmt_krw_str(krw_v)}\n({fmt_usd_str(krw_v / mult)})" if mult > 0 else fmt_krw_str(krw_v)
         macro_cs = c1M if (coin == "BTC" and len(c1M) >= 24) else c1w
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         macro_mood = fetch_macro_mood()
@@ -1677,7 +1690,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
         or wave_M["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
     )
-    wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False)
+    wave_d = _align_wave_with_macro(wave_d, macro_down, is_short=False, fmt_u_fn=fmt_s)
     wave_15 = _align_wave_with_macro(wave_15, macro_down or wave_d["bias"] == "bear", is_short=True)
     is_down = macro_down or wave_d["bias"] == "bear"
 

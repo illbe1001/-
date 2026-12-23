@@ -1772,6 +1772,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     span_u = max(1e-9, hi - lo)
     ext_1272 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.272) if (use_log and lo > 0) else (lo + span_u * 1.272)
     ext_1618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.618) if (use_log and lo > 0) else (lo + span_u * 1.618)
+    ext_2618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 2.618) if (use_log and lo > 0) else (lo + span_u * 2.618)
 
     # Volume profile resistance clusters from daily + macro candles
     vp_bins: Dict[int, float] = {}
@@ -1789,6 +1790,8 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             (max(cur_price * 1.28, ext_1272), "피보 1.272 확장 · 2차 익절"),
             (max(cur_price * 1.50, ext_1618), "피보 1.618 확장 · 대세 상승 목표"),
         ]
+        if is_coin:
+            raw_tgs.append((max(raw_tgs[-1][0] * 1.35, ext_2618), "피보 2.618 확장 · 불장 최종 목표"))
     else:
         fib_r_up = [
             (_log_or_lin_fib(hi, deepest, r, False, use_log), f"피보 {r if r != 0.5 else '0.5'} 반등 저항")
@@ -1824,7 +1827,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     def _fmt_tg(tv, note):
         p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
         mx = tv / max(1e-9, b1_v)
-        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note})"
+        return f"{_fmt_range(tv * 0.96, tv * 1.005, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note} · 끝자락 3~4% 전 미리 분할 익절)"
 
     two_way = (wave_w.get("phase") in ("조정 중 반등", "눌림목", "바닥 다지기"))
     t1_str = _fmt_tg(tg1, tg1_note)

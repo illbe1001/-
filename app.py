@@ -1773,6 +1773,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     ext_1272 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.272) if (use_log and lo > 0) else (lo + span_u * 1.272)
     ext_1618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 1.618) if (use_log and lo > 0) else (lo + span_u * 1.618)
     ext_2618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 2.618) if (use_log and lo > 0) else (lo + span_u * 2.618)
+    ext_3618 = math.exp(math.log(lo) + (math.log(hi) - math.log(lo)) * 3.618) if (use_log and lo > 0) else (lo + span_u * 3.618)
 
     # Volume profile resistance clusters from daily + macro candles
     vp_bins: Dict[int, float] = {}
@@ -1791,7 +1792,11 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             (max(cur_price * 1.50, ext_1618), "피보 1.618 확장 · 대세 상승 목표"),
         ]
         if is_coin:
-            raw_tgs.append((max(raw_tgs[-1][0] * 1.35, ext_2618), "피보 2.618 확장 · 불장 최종 목표"))
+            t4_val = max(raw_tgs[-1][0] * 1.35, ext_2618)
+            if cur_price >= t4_val * 0.90:
+                raw_tgs.append((max(cur_price * 1.25, ext_3618), "피보 3.618 확장 · 일봉 5일선 깨질 때까지 트레일링"))
+            else:
+                raw_tgs.append((t4_val, "피보 2.618 확장 · 넘으면 일봉 5일선 트레일링"))
     else:
         fib_r_up = [
             (_log_or_lin_fib(hi, deepest, r, False, use_log), f"피보 {r if r != 0.5 else '0.5'} 반등 저항")

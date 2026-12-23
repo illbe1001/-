@@ -743,11 +743,11 @@ function renderPlanBox(){
       <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}</div>
       <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}</div>
       ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
-      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
+      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
       <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}</div>
       <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}</div>
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
-      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
+      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
       ${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">

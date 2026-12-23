@@ -840,21 +840,24 @@ function toggleModePosition(mode, isChecked){
 function renderTfGroup(tfs, groupId, defaultIdx){
   if(!tfs || !tfs.length) return '';
   const tabs = tfs.map((t, i) => `<button class="chip${i===defaultIdx?' active':''}" id="${groupId}-tab-${i}" onclick="switchTf('${groupId}',${i})" style="min-height:34px;padding:6px 12px;font-size:13px">${t.label}</button>`).join('');
-  const panels = tfs.map((t, i) => `
+  const panels = tfs.map((t, i) => {
+    const shortLbl = String(t.label || '').replace(/\s*\([^)]*\)/g, '').trim();
+    return `
     <div id="${groupId}-panel-${i}" class="row-list${i===defaultIdx?'':' hidden'}" style="margin-top:8px">
       <div class="row-item">
-        <span class="row-l">${t.label} 힘 신호<br><small>(RSI · CCI)</small></span>
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 힘 신호<br><small style="font-size:11.5px">(RSI · CCI)</small></span>
         <span class="badge ${bClass(t.rsi.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.rsi.text}</span>
       </div>
       <div class="row-item">
-        <span class="row-l">${t.label} 매수 타이밍<br><small>(스토캐스틱 533·1066·201212)</small></span>
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 매수 타이밍<br><small style="font-size:11.5px">(스토캐스틱 533·1066·201212)</small></span>
         <span class="badge ${bClass(t.stoch.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.stoch.text}</span>
       </div>
       <div class="row-item">
-        <span class="row-l">${t.label} 추세 방향<br><small>(MACD)</small></span>
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 추세 방향<br><small style="font-size:11.5px">(MACD)</small></span>
         <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}</span>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
   return `<div class="chips" style="margin-top:4px">${tabs}</div>${panels}`;
 }
 

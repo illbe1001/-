@@ -1264,13 +1264,13 @@ async function renderHoldingsView(){
     const tip = item.locked
       ? (curP >= tp1 * 1.03
           ? `🚀 익절가 돌파 (+${overTp1Pct.toFixed(1)}% 초과 · 트레일링 챙기기)`
-          : (curP >= tp1 ? `🎯 익절가 도달 (${fmtHoldPrice(tp1, cur)})` : (curP >= tp1 * 0.97 ? `🟡 익절가 코앞 (${fmtHoldPrice(tp1, cur)}) · 미리 분할 익절 추천` : (curP <= stopP ? `🚨 손절선 이탈 (${fmtHoldPrice(stopP, cur)})` : `📌 익절 ${fmtHoldPrice(tp1, cur)} · 손절 ${fmtHoldPrice(stopP, cur)}`))))
+          : (curP >= tp1 ? `🎯 익절가 도달 (${fmtHoldPrice(tp1, cur)})` : (curP >= tp1 * 0.97 ? `🟡 익절가 거의 다 옴 (${fmtHoldPrice(tp1, cur)}) · 절반 먼저 챙기기` : (curP <= stopP ? `🚨 손절선 이탈 (${fmtHoldPrice(stopP, cur)})` : `📌 익절 ${fmtHoldPrice(tp1, cur)} · 손절 ${fmtHoldPrice(stopP, cur)}`))))
       : (isGain
         ? (tp2 && curP >= tp2
             ? `🔥 2차 목표가 도달! (전량 익절·챙길 자리)`
             : (curP >= tp1 * 1.03
                 ? `🚀 1차 익절가 돌파 (+${overTp1Pct.toFixed(1)}% 초과 · 트레일링 추천)`
-                : (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : (curP >= tp1 * 0.97 ? `🟡 1차 목표가 코앞 · 미리 절반 익절 추천` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`))))
+                : (curP >= tp1 ? `🟡 1차 목표가 위 · 절반 익절 자리` : (curP >= tp1 * 0.97 ? `🟡 목표가 거의 다 옴 · 절반 먼저 챙기기` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`))))
         : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`);
 
     let detailHtml = '';
@@ -1896,7 +1896,7 @@ function renderHoldingResult(avg){
     } else if(curP >= tp1){
       action1 = `🟡 <strong>지금 1차 목표가(${fmtHoldRange(tp1, cur)}) 위예요!</strong> 수익 챙길 자리니 <strong>절반 정도 먼저 익절</strong>하고, 나머지는 <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>까지 들고 가보세요.`;
     } else if(curP >= tp1 * 0.97){
-      action1 = `🟡 <strong>1차 목표가(${fmtHoldRange(tp1, cur)}) 코앞(-3% 이내)까지 왔어요!</strong> 꼬리 달고 빠질 수 있으니 욕심내지 말고 지금 구간에서 미리 절반 챙기시는 걸 추천해요.`;
+      action1 = `🟡 <strong>1차 목표가(${fmtHoldRange(tp1, cur)}) 거의 다 왔어요!</strong> 여기서 절반 먼저 수익 챙기시고, 나머지는 <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>까지 들고 가 보세요.`;
     } else {
       action1 = `🟢 <strong>목표가까지 여유 있어요.</strong> <strong>1차 목표가(${fmtHoldRange(tp1, cur)})</strong>에서 절반 익절, <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>에서 나머지 익절을 목표로 잡아보세요.`;
     }

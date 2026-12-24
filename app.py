@@ -1191,7 +1191,7 @@ def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
     }
 
 
-def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]], tf_label: str = "일봉") -> Dict[str, Any]:
     if not d_cs or len(d_cs) < 4:
         return {"score_delta": 0, "pct_delta": 0, "tone": "neu", "tag": "", "warn": ""}
     win = d_cs[-10:]
@@ -1227,7 +1227,7 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]
             "pct_delta": -7,
             "tone": "bear",
             "tag": "고점 도지·위꼬리 주의",
-            "warn": "일봉 고점권 도지·윗꼬리 캔들이 떠서 단기 차익실현(꺾임) 위험이 있어요.",
+            "warn": f"{tf_label} 고점권 도지·윗꼬리 캔들이 떠서 단기 차익실현(꺾임) 위험이 있어요.",
         }
 
     # 2. 오늘 봉이 어제 음봉을 무효화한 반전·강한 양봉 (장악형 / 샛별형 / 망치형 / 강한 양봉 반등)
@@ -1237,9 +1237,9 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]
     is_strong_bull = (ccl > co and cret >= 0.020 and cup <= crng * 0.45)
     if is_bull_engulfing or is_morning_star or is_hammer or is_strong_bull:
         tag = (
-            "일봉 양봉 장악 반등"
+            f"{tf_label} 양봉 장악 반등"
             if is_bull_engulfing
-            else ("일봉 샛별형 반등" if is_morning_star else ("일봉 망치형 반등" if is_hammer else "일봉 양봉 반등"))
+            else (f"{tf_label} 샛별형 반등" if is_morning_star else (f"{tf_label} 망치형 반등" if is_hammer else f"{tf_label} 양봉 반등"))
         )
         return {
             "score_delta": 14,
@@ -1257,8 +1257,8 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]
             "score_delta": -16,
             "pct_delta": -6,
             "tone": "bear",
-            "tag": "전일 일봉 음봉 주의",
-            "warn": "전날 일봉이 음봉으로 마감했고 오늘도 뚜렷한 반등이 없어 추가 눌림 주의가 필요해요.",
+            "tag": "전일 음봉 주의",
+            "warn": f"전{tf_label}이 음봉으로 마감했고 지금도 뚜렷한 반등이 없어 추가 눌림 주의가 필요해요.",
         }
 
     return {"score_delta": 0, "pct_delta": 0, "tone": "neu", "tag": "", "warn": ""}
@@ -1270,9 +1270,17 @@ def summarize_tf_group(
     entry_hint: Optional[str] = None,
     c1m_cs: Optional[List[Dict[str, Any]]] = None,
     daily_candle: Optional[Dict[str, Any]] = None,
+    weekly_candle: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    cdl_delta = int((daily_candle or {}).get("pct_delta") or 0)
-    cdl_tag = (daily_candle or {}).get("tag") or ""
+    # 일봉 캔들 신호는 스윙 종합에만 반영한다. 단타(1·5·15·60분)는 봉 신호만, 장기(주·월봉)는 주봉 캔들만 본다.
+    if "장기" in label:
+        candle_src = weekly_candle or {}
+    elif "스윙" in label:
+        candle_src = daily_candle or {}
+    else:
+        candle_src = {}
+    cdl_delta = int(candle_src.get("pct_delta") or 0)
+    cdl_tag = candle_src.get("tag") or ""
     cdl_suffix = f" · 🕯️ {cdl_tag}" if cdl_tag else ""
     if "단타" in label and len(tfs) >= 4:
         t1 = tfs[0]
@@ -2124,6 +2132,123 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     }
 
 
+def _trail_swing_low(candles: List[Dict[str, Any]], lookback: int, wing: int, cur: float, buffer_pct: float):
+    """최근 캔들의 직전 눌림 저점(스윙 로우) 중 현재가 아래(버퍼 이상)에 있는 가장 최근 저점."""
+    if not candles or len(candles) < wing * 2 + 3:
+        return None
+    seg = candles[-lookback:] if lookback > 0 else candles
+    n = len(seg)
+    lows = [float(c.get("l", 0.0) or 0.0) for c in seg]
+    for i in range(n - 1 - wing, wing - 1, -1):
+        lv = lows[i]
+        if lv <= 0:
+            continue
+        left = lows[i - wing:i]
+        right = lows[i + 1:i + 1 + wing]
+        if all(lv <= x for x in left) and all(lv <= x for x in right) and (cur <= 0 or lv <= cur * (1 - buffer_pct)):
+            return lv
+    # 뚜렷한 스윙 저점이 없으면 최근 완성봉(마지막 진행봉 제외) 최저가로 대체
+    if n >= 3 and cur > 0:
+        recent = lows[max(0, n - 1 - 20): n - 1]
+        if recent:
+            lv = min(recent)
+            if lv > 0 and lv <= cur * (1 - buffer_pct):
+                return lv
+    return None
+
+
+def _trail_ma(candles: List[Dict[str, Any]], period: int):
+    if not candles or len(candles) < period:
+        return None
+    closes = [float(c["c"]) for c in candles[-period:]]
+    return sum(closes) / period
+
+
+def _build_trailing_levels(cands: List[tuple], cur: float, buffer_pct: float = 0.004) -> List[Dict[str, Any]]:
+    """(원 지지선, 라벨) 목록 → 현재가 아래·버퍼 이상 떨어진 유효 지지선을 가까운(높은) 순으로."""
+    out: List[Dict[str, Any]] = []
+    if cur <= 0:
+        return out
+    for raw, label in cands:
+        try:
+            lv = float(raw)
+        except Exception:
+            continue
+        if lv <= 0 or lv > cur * (1 - buffer_pct):
+            continue
+        stop = lv * (1 - buffer_pct)
+        if stop >= cur:
+            continue
+        out.append({"line": lv, "price": stop, "label": label, "gap_pct": round((cur - stop) / cur * 100.0, 2)})
+    out.sort(key=lambda x: x["price"], reverse=True)
+    dedup: List[Dict[str, Any]] = []
+    for x in out:
+        if dedup and abs(x["price"] - dedup[-1]["price"]) / max(1e-9, dedup[-1]["price"]) < 0.0005:
+            continue
+        dedup.append(x)
+    return dedup
+
+
+def calc_trailing_stop_levels(
+    c5m: List[Dict[str, Any]],
+    c15: List[Dict[str, Any]],
+    c1d: List[Dict[str, Any]],
+    c1w: List[Dict[str, Any]],
+    cur: float,
+    mult: float = 1.0,
+    buffer_pct: float = 0.004,
+) -> Dict[str, Any]:
+    """모드별(초단타·단타·스윙·장기) 현재 유효한 차트 지지선(수익 보호선 상향 후보).
+    캔들 원 통화 기준 cur를 받아 mult(코인 KRW 환산 배수)로 표시 통화로 바꿔 돌려준다.
+    """
+    specs: List[tuple] = [
+        ("scalp", [
+            (_trail_swing_low(c5m, 60, 2, cur, buffer_pct), "5분봉 눌림 지지선"),
+            (_trail_ma(c5m, 20), "5분봉 20선 지지선"),
+        ]),
+        ("day", [
+            (_trail_swing_low(c15, 60, 2, cur, buffer_pct), "15분봉 눌림 지지선"),
+            (_trail_ma(c15, 20), "15분봉 20선 지지선"),
+        ]),
+        ("swing", [
+            (_trail_swing_low(c1d, 90, 3, cur, buffer_pct), "일봉 눌림 지지선"),
+            (_trail_ma(c1d, 5), "일봉 5일선 지지선"),
+            (_trail_ma(c1d, 20), "일봉 20일선 지지선"),
+        ]),
+        ("long", [
+            (_trail_swing_low(c1d, 120, 3, cur, buffer_pct), "일봉 눌림 지지선"),
+            (_trail_swing_low(c1w, 60, 2, cur, buffer_pct), "주봉 눌림 지지선"),
+            (_trail_ma(c1d, 20), "일봉 20일선 지지선"),
+        ]),
+    ]
+
+    def _disp(v: float) -> float:
+        x = float(v) * mult
+        if x >= 100:
+            return float(round(x))
+        if x >= 1:
+            return round(x, 2)
+        return round(x, 4)
+
+    result: Dict[str, Any] = {}
+    for mode, cands in specs:
+        valid = _build_trailing_levels(cands, cur, buffer_pct)
+        if not valid:
+            result[mode] = {"price": None, "label": "", "gap_pct": None, "candidates": []}
+            continue
+        top = valid[0]
+        result[mode] = {
+            "price": _disp(top["price"]),
+            "label": top["label"],
+            "gap_pct": top["gap_pct"],
+            "candidates": [
+                {"price": _disp(x["price"]), "label": x["label"], "gap_pct": x["gap_pct"]}
+                for x in valid
+            ],
+        }
+    return result
+
+
 def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     info = resolve_input(raw_q)
     macro = fetch_macro_mood()
@@ -2219,6 +2344,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         pwr_d = detect_easy_power_signals(d_cs)
         cdl_d = analyze_daily_candle(d_cs)
+        cdl_w = analyze_daily_candle(c1w, "주봉")
         if cdl_d["warn"]:
             for mk in ("scalp", "day"):
                 w_prev = modes[mk].get("warn") or ""
@@ -2243,6 +2369,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         def _r(v): return round(v * mult) if v * mult >= 100 else round(v * mult, 2)
         chart_krw = [{"t": c["t"], "o": _r(c["o"]), "h": _r(c["h"]), "l": _r(c["l"]), "c": _r(c["c"])} for c in d_cs[-60:]]
+        try:
+            trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, ref_last, mult)
+        except Exception:
+            trailing_stop_levels = {}
 
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
@@ -2287,16 +2417,17 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "power_daily": pwr_d, "power_hourly": pwr_h,
                 "trend": trend_d, "timing": timing_d,
                 "trend_short": trend_short, "timing_short": timing_short,
-                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=d_cs),
+                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=None),
                 "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
-                "overlap_long": score_pick_signals(c1w, "장기", daily_cs=d_cs),
+                "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
                 "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
-                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
+                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
                 "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d),
-                "summary_long": summarize_tf_group(l_tfs, "장기", daily_candle=cdl_d),
+                "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w),
             },
             "chart": chart_krw,
+            "trailing_stop_levels": trailing_stop_levels,
         }
 
     # STOCK
@@ -2369,6 +2500,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
     pwr_d = detect_easy_power_signals(d_cs)
     cdl_d = analyze_daily_candle(d_cs)
+    cdl_w = analyze_daily_candle(c1w, "주봉")
     if cdl_d["warn"]:
         for mk in ("scalp", "day"):
             w_prev = modes[mk].get("warn") or ""
@@ -2407,6 +2539,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         build_tf_signals(c1M, "월봉"),
     ]
     mcap_info = get_kr_stock_mcap(sym) if cur == "KRW" else get_us_stock_mcap(sym, fetch_usdkrw() or 1360.0)
+    try:
+        trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, price, 1.0)
+    except Exception:
+        trailing_stop_levels = {}
 
     return {
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
@@ -2423,16 +2559,17 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "power_daily": pwr_d, "power_hourly": pwr_h,
             "trend": trend_d, "timing": timing_d,
             "trend_short": trend_short, "timing_short": timing_short,
-            "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=d_cs),
+            "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=None),
             "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
-            "overlap_long": score_pick_signals(c1w, "장기", daily_cs=d_cs),
+            "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
             "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
             "daily_candle": cdl_d,
-            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, daily_candle=cdl_d),
+            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
             "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d),
-            "summary_long": summarize_tf_group(l_tfs, "장기", daily_candle=cdl_d),
+            "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w),
         },
         "chart": d_cs[-60:],
+        "trailing_stop_levels": trailing_stop_levels,
     }
 
 

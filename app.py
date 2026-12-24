@@ -1650,8 +1650,7 @@ def summarize_tf_group(
         if state == "long_hot" and out.get("type") == "bull":
             out["type"] = "warn"
             text = text.replace("🟢 지금 진입 유리", "🟡 신중 진입", 1)
-    elif tag:
-        text = text.rstrip() + f" · ⚖️ {tag}"
+    # 선물 심리가 중립이면 종합 문구 끝에 아무것도 붙이지 않는다(롱 과열·숏 쏠림일 때만 표시)
     out["text"] = text
     return out
 

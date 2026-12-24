@@ -43,12 +43,23 @@ body{
 .cat-row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .cat-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .cat-row-2{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.cat-row-1{display:grid;grid-template-columns:1fr;gap:6px}
 .cat-btn{
   appearance:none;border:0;background:var(--fill);color:var(--text);
   font:700 13px/1 Pretendard,sans-serif;padding:12px 4px;border-radius:12px;
   min-height:42px;white-space:nowrap;cursor:pointer;text-align:center;
 }
 .cat-btn.active{background:var(--key);color:var(--on-key)}
+.cat-btn.race-btn{background:var(--amber-bg);color:var(--amber);font-weight:900}
+.cat-btn.race-btn.active{background:var(--amber);color:#111214}
+.race-warn{background:var(--red-bg);color:var(--red);border:1.5px solid rgba(225,29,72,.5);border-radius:14px;padding:13px 14px;font:800 14px/1.5 Pretendard,sans-serif;margin-bottom:10px}
+.race-item{display:flex;flex-direction:column;gap:6px;width:100%;background:var(--fill);border:0;border-radius:14px;padding:13px 14px;color:var(--text);text-align:left;cursor:pointer;min-height:56px}
+.race-item:active{transform:scale(.985)}
+.race-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:800 11.5px/1.2 Pretendard,sans-serif;background:var(--card);color:var(--quiet)}
+.race-badge.ex{background:var(--blue-bg);color:var(--blue)}
+.race-badge.ex-bt{background:var(--amber-bg);color:var(--amber)}
+.race-badge.danger{background:var(--red-bg);color:var(--red)}
+.race-badge.hot{background:var(--green-bg);color:var(--green)}
 .cat-btn:active{transform:scale(.97)}
 
 .card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px}
@@ -185,6 +196,9 @@ body{
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
       <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
     </div>
+    <div class="cat-row-1">
+      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽 (고위험 초단타 · 김치 알트)</button>
+    </div>
   </div>
 
   <div id="top-alert-banner" class="hidden" style="margin-bottom:10px"></div>
@@ -217,6 +231,19 @@ body{
       </div>
       <div id="picks-loading" class="loading hidden">거래량 많은 상위 종목 불러오는 중...</div>
       <div id="picks-body"></div>
+    </div>
+  </div>
+
+  <div id="view-race" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <h3 class="sec-title" style="margin:0">🐎 경주마 픽 <small style="font-size:12px;color:var(--quiet);font-weight:700">(업비트 + 빗썸 김치·중소형 알트)</small></h3>
+        <button class="chip" onclick="loadRacehorse(true)">🔄 새로고침</button>
+      </div>
+      <div class="race-warn">⚠️ 고위험 초단타(경주마) — 9시 직후 반짝 급등주라 윗꼬리 물리기 쉬워요. +15% 이상 추격 금지 · 시가 이탈 시 짧은 칼손절 필수 (어르신/초보 비추천)</div>
+      <div id="race-meta" style="font-size:13px;color:var(--quiet);line-height:1.45;margin-bottom:10px"></div>
+      <div id="race-loading" class="loading hidden">경주마 후보 포착 중... (10~15초 걸릴 수 있어요)</div>
+      <div id="race-body"></div>
     </div>
   </div>
 
@@ -277,8 +304,8 @@ body{
       <h3 class="sec-title">⏳ 초단타·단타·스윙·장기 예상 보유 기간</h3>
       <div style="font-size:13px;color:var(--quiet);margin-bottom:8px;line-height:1.45">방식마다 들고 가는 기간이 달라요. 시간이 너무 지나면 힘이 빠진 자리니 본전·목표 근처에서 정리해 주세요.</div>
       <div class="row-list">
-        <div class="row-item"><span class="row-l">⚡ 초단타 <small>(5분봉)</small></span><span class="row-r">보통 30분~4시간<br><small>(주식은 당일 장 마감 전 정리)</small></span></div>
-        <div class="row-item"><span class="row-l">🔥 단타 <small>(15분봉)</small></span><span class="row-r">보통 반나절~3일<br><small>(일주일 넘기면 정리 권장)</small></span></div>
+        <div class="row-item"><span class="row-l">⚡ 초단타 <small>(5분봉)</small></span><span class="row-r">보통 15분~1시간 반<br><small>(2시간 넘기면 정리 권장 · 주식은 당일 장 마감 전 정리)</small></span></div>
+        <div class="row-item"><span class="row-l">🔥 단타 <small>(15분봉)</small></span><span class="row-r">보통 2시간~당일<br><small>(하루 넘기면 정리 권장)</small></span></div>
         <div class="row-item"><span class="row-l">🌊 스윙 <small>(주봉·일봉)</small></span><span class="row-r">보통 2주~2개월<br><small>(1차 목표가 · 비트코인은 수개월)</small></span></div>
         <div class="row-item"><span class="row-l">🏔️ 장기 <small>(월봉·주봉)</small></span><span class="row-r">보통 3~6개월 이상<br><small>(2차 목표가 · 비트코인은 6개월~1년+)</small></span></div>
       </div>
@@ -306,8 +333,13 @@ body{
       </div>
     </div>
     <div class="card">
-      <h3 class="sec-title">📅 다가오는 증시·코인 큰 일정 (CPI·FOMC·고용)</h3>
-      <div id="alerts-events-body" style="font-size:13.5px;color:var(--quiet)">불러오는 중...</div>
+      <details id="det-events" style="margin:0">
+        <summary style="font-size:17px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span>📅 다가오는 증시·코인 큰 일정 <small style="font-size:12.5px;color:var(--quiet);font-weight:600">(CPI·FOMC·고용)</small></span>
+          <span id="events-summary" style="font-size:12px;font-weight:700;color:var(--quiet)">불러오는 중...</span>
+        </summary>
+        <div id="alerts-events-body" style="font-size:13.5px;color:var(--quiet);margin-top:10px">불러오는 중...</div>
+      </details>
     </div>
   </div>
 </div>
@@ -449,21 +481,25 @@ function switchCat(cat){
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', alerts:'c-alerts'};
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', alerts:'c-alerts', race:'c-race'};
   document.getElementById(idMap[cat]).classList.add('active');
 
   const isPick = (cat === 'scalp' || cat === 'swing');
   const isHold = (cat === 'holds');
   const isAlert = (cat === 'alerts');
-  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAlert);
+  const isRace = (cat === 'race');
+  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAlert || isRace);
   document.getElementById('view-picks').classList.toggle('hidden', !isPick);
   document.getElementById('view-holds').classList.toggle('hidden', !isHold);
   document.getElementById('view-alerts').classList.toggle('hidden', !isAlert);
+  document.getElementById('view-race').classList.toggle('hidden', !isRace);
 
   if(isPick){
     document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : '오늘의 스윙 추천 (거래량 최상위)';
     if(!picksCache || !picksCache[currentPickSub]) loadPicks(false);
     else renderPicks();
+  } else if(isRace){
+    loadRacehorse(false);
   } else if(isHold){
     renderHoldingsView();
   } else if(isAlert){
@@ -712,9 +748,9 @@ function renderPlanBox(){
   const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
   const shortHoldHint = (currentMode === 'scalp')
-    ? '⏱️ <b>권장 보유 시간:</b> 보통 30분~4시간 안에 정리 (주식은 오늘 장 끝나기 전 꼭 정리)'
+    ? '⏱️ <b>권장 보유 시간:</b> 보통 15분~1시간 반 안에 정리 (2시간 넘기면 정리 권장 · 주식은 오늘 장 끝나기 전 꼭 정리)'
     : (currentMode === 'day'
-        ? '⏱️ <b>권장 보유 시간:</b> 보통 반나절~3일 안에 정리 (일주일 넘기면 정리 권장)'
+        ? '⏱️ <b>권장 보유 시간:</b> 보통 2시간~당일 안에 정리 (하루 넘기면 정리 권장)'
         : '');
   const swingHoldHint = (currentMode === 'swing')
     ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가 도달 시 분할 정리'
@@ -925,7 +961,7 @@ function renderResult(d){
     else kimpWarn = ` (김프 ${kpStr})`;
   }
   const subTxt = isCoin
-    ? `업비트 원화 현재가${kimpWarn}`
+    ? `${d.exchange_label || '업비트'} 원화 현재가${kimpWarn}`
     : (cur === 'KRW' ? '한국 주식 시세' : '미국 주식 시세');
 
   const mcapLine = d.mcap_info ? `<div class="hero-sub" style="color:rgba(255,255,255,.92);font-weight:700">${d.mcap_info}</div>` : '';
@@ -970,10 +1006,13 @@ function renderResult(d){
 
   const es = d.easy_signals;
   const favOn = isFav(currentQuery);
+  const exBadgeHtml = (isCoin && d.exchange === 'bithumb') ? ' <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">[빗썸]</span>' : '';
+  const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
   body.innerHTML = `
+    ${mktWarnHtml}
     <div class="hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <div class="hero-name" style="margin:0">${d.name}</div>
+        <div class="hero-name" style="margin:0">${d.name}${exBadgeHtml}</div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
@@ -1287,10 +1326,10 @@ async function renderHoldingsView(){
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
     const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
     const ovHoldMsg = isShortLocked && item.lockedTs
-      ? ((item.mode === 'scalp' && Date.now() - item.lockedTs >= 4 * 3600000)
-          ? '⏰ 4시간 지남 · 오래 들고 있어요 (정리 확인)'
-          : ((item.mode === 'day' && Date.now() - item.lockedTs >= 72 * 3600000)
-              ? '⏰ 3일 지남 · 오래 들고 있어요 (정리 확인)' : ''))
+      ? ((item.mode === 'scalp' && Date.now() - item.lockedTs >= 2 * 3600000)
+          ? '⏰ 2시간 지남 · 오래 들고 있어요 (정리 확인)'
+          : ((item.mode === 'day' && Date.now() - item.lockedTs >= 24 * 3600000)
+              ? '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)' : ''))
       : '';
     const ovHoldHtml = ovHoldMsg ? `<div style="font-size:12px;font-weight:800;color:var(--amber);margin-top:4px">${ovHoldMsg}</div>` : '';
     const overTp1Pct = tp1 > 0 ? ((curP - tp1) / tp1) * 100 : 0;
@@ -1548,8 +1587,8 @@ function _paperHoldOverdue(p){
   const ts = Number(p.entryTs || p.id || 0);
   if(!ts) return '';
   const elapsedH = (Date.now() - ts) / 3600000;
-  if(p.mode === 'scalp' && elapsedH >= 4) return '⏰ 4시간 지남 · 오래 들고 있어요 (정리 확인)';
-  if(p.mode === 'day' && elapsedH >= 72) return '⏰ 3일 지남 · 오래 들고 있어요 (정리 확인)';
+  if(p.mode === 'scalp' && elapsedH >= 2) return '⏰ 2시간 지남 · 오래 들고 있어요 (정리 확인)';
+  if(p.mode === 'day' && elapsedH >= 24) return '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)';
   return '';
 }
 function _paperDateKey(ts){
@@ -2066,7 +2105,7 @@ function renderPicks(){
   const items = currentCat === 'scalp' ? subData.scalp : subData.swing;
   const body = document.getElementById('picks-body');
   const meta = {
-    coins: ['코인 추천 (업비트 거래대금 상위)', 'coin'],
+    coins: ['코인 추천 (업비트+빗썸 거래대금 상위)', 'coin'],
     kr_stocks: ['한국주식 추천', 'stock'],
     us_stocks: ['미국주식 추천', 'stock'],
   }[currentPickSub] || ['코인 추천', 'coin'];
@@ -2088,7 +2127,7 @@ function renderPicks(){
           const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
           return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
-              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${probBadge}</div>
+              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${it.exchange === 'bithumb' ? '<span class="race-badge ex-bt" style="margin-left:2px">[빗썸]</span>' : ''}${probBadge}</div>
               ${statusLine}
               <div style="font-size:13px;color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
             </div>
@@ -2112,7 +2151,97 @@ function openFromPick(q, kind){
   document.getElementById(idMap[currentCat]).classList.add('active');
   document.getElementById('view-main').classList.remove('hidden');
   document.getElementById('view-picks').classList.add('hidden');
+  document.getElementById('view-race').classList.add('hidden');
+  document.getElementById('view-holds').classList.add('hidden');
+  document.getElementById('view-alerts').classList.add('hidden');
   runAnalyze(q);
+}
+
+// ---------------------------------------------------------------------------
+// 🐎 경주마 픽 (업비트 + 빗썸 김치·중소형 알트 고위험 초단타)
+// ---------------------------------------------------------------------------
+let racehorseCache = null;
+let racehorseLoading = false;
+
+async function loadRacehorse(force){
+  const loadEl = document.getElementById('race-loading');
+  const bodyEl = document.getElementById('race-body');
+  if(!loadEl || !bodyEl) return;
+  if(racehorseLoading) return;
+  if(!force && racehorseCache && (Date.now() - racehorseCache.ts) < 25000){ renderRacehorse(); return; }
+  racehorseLoading = true;
+  loadEl.classList.remove('hidden');
+  try{
+    const res = await fetch('api/racehorse' + (force ? '?fresh=1' : ''));
+    const js = await res.json();
+    if(js.ok){ racehorseCache = { ts: Date.now(), data: js }; renderRacehorse(); }
+    else bodyEl.innerHTML = `<div class="err-box">${js.error || '경주마 후보를 불러오지 못했어요.'}</div>`;
+  }catch(e){
+    bodyEl.innerHTML = `<div class="err-box">경주마 후보를 불러오지 못했어요. 새로고침을 눌러 주세요.</div>`;
+  }finally{
+    racehorseLoading = false;
+    loadEl.classList.add('hidden');
+  }
+}
+
+function _raceBadgeClass(txt){
+  if(txt.indexOf('빗썸') >= 0) return 'race-badge ex-bt';
+  if(txt.indexOf('업비트') >= 0) return 'race-badge ex';
+  if(txt.indexOf('🚨') >= 0 || txt.indexOf('이탈') >= 0) return 'race-badge danger';
+  if(txt.indexOf('🔥') >= 0) return 'race-badge hot';
+  return 'race-badge';
+}
+
+function renderRacehorse(){
+  if(!racehorseCache) return;
+  const d = racehorseCache.data || {};
+  const metaEl = document.getElementById('race-meta');
+  const body = document.getElementById('race-body');
+  const isLive = d.mode === 'live';
+  metaEl.innerHTML = `
+    <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:3px">${d.mode_title || ''}</div>
+    <div>${d.mode_desc || ''}</div>
+    <div style="margin-top:4px">${d.criteria || ''} · 기준시각 <b>${d.as_of || ''}</b></div>`;
+  const items = d.items || [];
+  const listHtml = items.length ? items.map(it => {
+    const rk = it.rank === 1 ? '🥇 1위' : (it.rank === 2 ? '🥈 2위' : (it.rank === 3 ? '🥉 3위' : `${it.rank}위`));
+    const badgeHtml = (it.badges || []).map(b => `<span class="${_raceBadgeClass(b)}">${b}</span>`).join(' ');
+    const openUp = (it.open_chg_pct || 0) >= 0;
+    const curUp = (it.chg_pct || 0) >= 0;
+    if(isLive){
+      return `<button class="race-item" onclick="openFromPick('${it.query}','coin')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:15.5px;font-weight:900">${rk} · ${it.name} <span style="font-size:12.5px;color:var(--quiet);font-weight:700">${it.query}</span></span>
+          <span style="font-size:15px;font-weight:900">${it.price_txt}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${badgeHtml}</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;font-weight:800">
+          <span style="color:${openUp ? 'var(--green)' : 'var(--red)'}">시가(09:00) 대비 ${openUp?'+':''}${it.open_chg_pct}%</span>
+          <span style="color:var(--quiet);font-weight:700">현재 등락(거래소 표기) ${curUp?'+':''}${it.chg_pct}%</span>
+        </div>
+        <div style="font-size:13.5px;font-weight:800;color:var(--text)">${it.state_txt}</div>
+        <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">${it.meta}</div>
+      </button>`;
+    }
+    return `<button class="race-item" onclick="openFromPick('${it.query}','coin')">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:15.5px;font-weight:900">${rk} · ${it.name} <span style="font-size:12.5px;color:var(--quiet);font-weight:700">${it.query}</span></span>
+        <span style="font-size:15px;font-weight:900">${it.price_txt}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${badgeHtml}</div>
+      <div style="font-size:13.5px;font-weight:800;color:var(--text)">${it.state_txt}</div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">현재 등락 ${it.chg_pct >= 0 ? '+' : ''}${it.chg_pct}% · ${it.meta}</div>
+    </button>`;
+  }).join('') : `<div style="font-size:13.5px;color:var(--quiet);padding:10px 0;line-height:1.5">${isLive ? '지금은 09시 시가 대비 +2% 이상 & 거래대금 급증 조건에 맞는 경주마 후보가 없어요. 장이 출렁일 때 새로고침해 보세요.' : '지금은 압축 조건(전일 거래대금 5억 미만 · 볼린저 폭 20% 이하)에 맞는 후보가 없어요.'}</div>`;
+  const notes = d.notes || [];
+  body.innerHTML = `
+    <div class="row-list">${listHtml}</div>
+    ${notes.length ? `<details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
+      <summary style="font-size:13px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span>ℹ️ 경주마 픽 기준·안내</span><span style="font-size:12px;font-weight:600;color:var(--quiet)">눌러서 접기/펼치기</span>
+      </summary>
+      <div style="margin-top:8px;font-size:12.5px;color:var(--quiet);line-height:1.5">${notes.map(n => `• ${n}`).join('<br>')}<br>• 자동 추천에서 제외된 코인: 메이저 ${(d.excluded && d.excluded.major) || 0}종목 · 거래유의/상폐주의 ${(d.excluded && d.excluded.warning) || 0}종목</div>
+    </details>` : ''}`;
 }
 
 function loadAlertPref(){
@@ -2239,7 +2368,7 @@ function renderTopAlertBanner(ev){
     return;
   }
 
-  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 초단타 30분~4시간 · 단타 반나절~3일 · 스윙 2주~6개월+</div>`;
+  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 초단타 15분~1시간 반 · 단타 2시간~당일 · 스윙 2주~6개월+</div>`;
 
   // 2) 한국주식 움직이는 시간대 (09:05 ~ 15:20)
   if(hhmm >= 905 && hhmm < 1520){
@@ -2278,7 +2407,7 @@ function renderTopAlertBanner(ev){
     return;
   }
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">⚡ 초단타 30분~4시간 · 🔥 단타 반나절~3일 · 🌊 스윙 2주~6개월+ (눌러서 자세히 보기)</span></div>`;
+  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">⚡ 초단타 15분~1시간 반 · 🔥 단타 2시간~당일 · 🌊 스윙 2주~6개월+ (눌러서 자세히 보기)</span></div>`;
 }
 
 let _swReg = null;
@@ -2384,6 +2513,12 @@ async function renderAlertsView(){
           <div style="font-size:13px;color:var(--text);line-height:1.45;margin-top:2px">${ev.desc}</div>
         </div>`;
       }).join('') + `</div>`;
+      const sumEl = document.getElementById('events-summary');
+      if(sumEl){
+        const n = js.events.length;
+        const ev0 = js.events[0];
+        sumEl.textContent = ev0 ? `다음: ${ev0.dday} ${String(ev0.date).slice(5)} ${ev0.title}${n > 1 ? ` 외 ${n-1}건` : ''} · 눌러서 접기/펼치기` : '예정된 일정 없음 · 눌러서 접기/펼치기';
+      }
     }
   }catch(_){
     evBody.innerHTML = `일정을 불러오지 못했어요.`;
@@ -2606,6 +2741,7 @@ function toggleTheme(){
       bgTick++;
       renderTopAlertBanner(window.initialData?.upcoming_alert);
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
+      if(!document.getElementById('view-race').classList.contains('hidden') && bgTick % 2 === 0) loadRacehorse(true);
       if(isHoldsVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
       if(bgTick % 2 === 0){
@@ -2680,9 +2816,9 @@ async function checkHoldingAlertsBg(){
         }
         if(isShort && item.lockedTs){
           const ovH = (Date.now() - item.lockedTs) / 3600000;
-          const isOv = (item.mode === 'scalp' && ovH >= 4) || (item.mode === 'day' && ovH >= 72);
+          const isOv = (item.mode === 'scalp' && ovH >= 2) || (item.mode === 'day' && ovH >= 24);
           if(isOv && !sent.includes('ov_' + item.query)){
-            notifyAlert(`⏰ 오래 들고 있어요 · ${item.name}`, `${item.mode==='scalp'?'4시간':'3일'} 지남 · 본전·목표 근처면 정리 확인하세요!`);
+            notifyAlert(`⏰ 오래 들고 있어요 · ${item.name}`, `${item.mode==='scalp'?'2시간':'하루'} 지남 · 본전·목표 근처면 정리 확인하세요!`);
             sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',ov_' + item.query);
           }
         }

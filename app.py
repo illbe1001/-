@@ -187,6 +187,200 @@ def get_upbit_krw_names() -> Dict[str, str]:
     return {x["coin"]: x["name"] for x in get_upbit_krw_list()}
 
 
+# ---------------------------------------------------------------------------
+# 업비트 + 빗썸 원화 마켓 통합 (종목/유의 플래그/시세/캔들)
+# ---------------------------------------------------------------------------
+_BITHUMB_DETAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "items": [], "map": {}}
+_UPBIT_DETAIL_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}}
+_UNIVERSE_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}}
+_MERGED_TICKER_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}}
+_UPBIT_RATE_LOCK = None
+_UPBIT_NEXT_SLOT = [0.0]
+
+
+import threading as _th_lock
+_UPBIT_RATE_LOCK = _th_lock.Lock()
+
+
+def _upbit_throttle(min_interval: float = 0.115) -> None:
+    """Upbit 공개 API 초당 요청 제한(약 10회)을 넘지 않도록 간격을 맞춘다."""
+    with _UPBIT_RATE_LOCK:
+        now = time.time()
+        wait_s = _UPBIT_NEXT_SLOT[0] - now
+        _UPBIT_NEXT_SLOT[0] = max(now, _UPBIT_NEXT_SLOT[0]) + min_interval
+    if wait_s > 0:
+        time.sleep(wait_s)
+
+
+def get_upbit_krw_details() -> Dict[str, Dict[str, Any]]:
+    """업비트 KRW 마켓 + market_event(유의/상폐 주의) 플래그."""
+    now = time.time()
+    if _UPBIT_DETAIL_CACHE["map"] and now - _UPBIT_DETAIL_CACHE["ts"] < 300:
+        return _UPBIT_DETAIL_CACHE["map"]
+    mp: Dict[str, Dict[str, Any]] = {}
+    try:
+        _upbit_throttle()
+        r = requests.get("https://api.upbit.com/v1/market/all?isDetails=true", timeout=5)
+        if r.status_code == 200 and isinstance(r.json(), list):
+            for m in r.json():
+                mk = m.get("market", "")
+                if not mk.startswith("KRW-"):
+                    continue
+                coin = mk.replace("KRW-", "")
+                ev = m.get("market_event") or {}
+                caution = ev.get("caution") or {}
+                reasons: List[str] = []
+                if ev.get("warning"):
+                    reasons.append("업비트 거래지원 종료·상폐 주의")
+                if any(bool(v) for v in caution.values()):
+                    reasons.append("업비트 투자유의(가격급변·거래량 급증 등)")
+                mp[coin] = {
+                    "coin": coin,
+                    "name": m.get("korean_name") or coin,
+                    "warning": bool(reasons),
+                    "reasons": reasons,
+                }
+            if mp:
+                _UPBIT_DETAIL_CACHE["ts"] = now
+                _UPBIT_DETAIL_CACHE["map"] = mp
+                return mp
+    except Exception:
+        pass
+    if _UPBIT_DETAIL_CACHE["map"]:
+        return _UPBIT_DETAIL_CACHE["map"]
+    return {x["coin"]: {"coin": x["coin"], "name": x["name"], "warning": False, "reasons": []} for x in get_upbit_krw_list()}
+
+
+def get_bithumb_krw_details() -> Dict[str, Dict[str, Any]]:
+    """빗썸 KRW 마켓 + market_warning(CAUTION = 거래유의) 플래그."""
+    now = time.time()
+    if _BITHUMB_DETAIL_CACHE["map"] and now - _BITHUMB_DETAIL_CACHE["ts"] < 300:
+        return _BITHUMB_DETAIL_CACHE["map"]
+    mp: Dict[str, Dict[str, Any]] = {}
+    try:
+        r = requests.get("https://api.bithumb.com/v1/market/all?isDetails=true", timeout=5)
+        if r.status_code == 200 and isinstance(r.json(), list):
+            for m in r.json():
+                mk = m.get("market", "")
+                if not mk.startswith("KRW-"):
+                    continue
+                coin = mk.replace("KRW-", "")
+                warn = str(m.get("market_warning") or "NONE").upper() == "CAUTION"
+                mp[coin] = {
+                    "coin": coin,
+                    "name": m.get("korean_name") or coin,
+                    "warning": warn,
+                    "reasons": ["빗썸 거래유의(상폐·급락 주의)"] if warn else [],
+                }
+            if mp:
+                _BITHUMB_DETAIL_CACHE["ts"] = now
+                _BITHUMB_DETAIL_CACHE["items"] = list(mp.values())
+                _BITHUMB_DETAIL_CACHE["map"] = mp
+                return mp
+    except Exception:
+        pass
+    return _BITHUMB_DETAIL_CACHE["map"]
+
+
+def get_bithumb_krw_list() -> List[Dict[str, str]]:
+    return [{"coin": c, "name": d["name"]} for c, d in get_bithumb_krw_details().items()]
+
+
+def get_coin_universe() -> Dict[str, Dict[str, Any]]:
+    """업비트 + 빗썸 원화 통합 종목 지도. 둘 다 상장이면 업비트가 대표 거래소.
+    coin -> {coin, name, exchange('upbit'|'bithumb'), on_upbit, on_bithumb, warning, reasons}"""
+    now = time.time()
+    if _UNIVERSE_CACHE["map"] and now - _UNIVERSE_CACHE["ts"] < 300:
+        return _UNIVERSE_CACHE["map"]
+    up = get_upbit_krw_details()
+    bt = get_bithumb_krw_details()
+    mp: Dict[str, Dict[str, Any]] = {}
+    for c, d in up.items():
+        b = bt.get(c) or {}
+        reasons = list(d.get("reasons") or [])
+        for rs in (b.get("reasons") or []):
+            if rs not in reasons:
+                reasons.append(rs)
+        mp[c] = {
+            "coin": c, "name": d["name"], "exchange": "upbit",
+            "on_upbit": True, "on_bithumb": bool(b),
+            "warning": bool(reasons), "reasons": reasons,
+        }
+    for c, d in bt.items():
+        if c in mp:
+            continue
+        mp[c] = {
+            "coin": c, "name": d["name"], "exchange": "bithumb",
+            "on_upbit": False, "on_bithumb": True,
+            "warning": bool(d.get("warning")), "reasons": list(d.get("reasons") or []),
+        }
+    if mp:
+        _UNIVERSE_CACHE["ts"] = now
+        _UNIVERSE_CACHE["map"] = mp
+    return mp
+
+
+def coin_exchange_badge(exchange: str) -> str:
+    return "[빗썸]" if exchange == "bithumb" else "[업비트]"
+
+
+def fetch_bithumb_price(coin: str) -> Optional[float]:
+    try:
+        r = requests.get("https://api.bithumb.com/v1/ticker", params={"markets": f"KRW-{coin}"}, timeout=4)
+        if r.status_code == 200:
+            rows = r.json()
+            if rows:
+                return float(rows[0]["trade_price"])
+    except Exception:
+        pass
+    return None
+
+
+def fetch_coin_krw_price(coin: str, exchange: str = "upbit") -> Optional[float]:
+    if exchange == "bithumb":
+        p = fetch_bithumb_price(coin)
+        if p and p > 0:
+            return p
+    return fetch_upbit_price(coin)
+
+
+def fetch_bithumb_candles(coin: str, tf: str, count: int = 180) -> List[Dict[str, Any]]:
+    ep = {
+        "1m": f"minutes/1?market=KRW-{coin}&count={count}",
+        "5m": f"minutes/5?market=KRW-{coin}&count={count}",
+        "15m": f"minutes/15?market=KRW-{coin}&count={count}",
+        "1h": f"minutes/60?market=KRW-{coin}&count={count}",
+        "4h": f"minutes/240?market=KRW-{coin}&count={min(count, 200)}",
+        "1d": f"days?market=KRW-{coin}&count={count}",
+        "1w": f"weeks?market=KRW-{coin}&count={count}",
+        "1M": f"months?market=KRW-{coin}&count={min(count, 60)}",
+    }[tf]
+    try:
+        r = requests.get(f"https://api.bithumb.com/v1/candles/{ep}", timeout=4)
+        if r.status_code == 200 and isinstance(r.json(), list):
+            rows = list(reversed(r.json()))
+            out = []
+            for row in rows:
+                kst = str(row.get("candle_date_time_kst") or "")
+                out.append({
+                    "t": kst[:16].replace("T", " ") if tf in ("1m", "5m", "15m", "1h", "4h") else kst[:10],
+                    "o": float(row["opening_price"]), "h": float(row["high_price"]),
+                    "l": float(row["low_price"]), "c": float(row["trade_price"]),
+                    "v": float(row.get("candle_acc_trade_volume") or 0),
+                    "v_krw": float(row.get("candle_acc_trade_price") or 0),
+                })
+            return out
+    except Exception:
+        pass
+    return []
+
+
+def fetch_krw_candles(coin: str, tf: str, count: int = 180, exchange: str = "upbit") -> List[Dict[str, Any]]:
+    if exchange == "bithumb":
+        return fetch_bithumb_candles(coin, tf, count)
+    return fetch_upbit_candles(coin, tf, count)
+
+
 def fetch_macro_mood() -> Dict[str, Any]:
     now = time.time()
     if _MACRO_CACHE["data"] and now - _MACRO_CACHE["ts"] < 55:
@@ -305,16 +499,26 @@ def get_okx_usdt_coins() -> set:
     return _OKX_COINS_CACHE["coins"]
 
 
+def _norm_kr_name(s: str) -> str:
+    return re.sub(r"[\s()\[\]·,\-\[\]]", "", s or "")
+
+
 def resolve_input(raw_q: str) -> Dict[str, str]:
     q = (raw_q or "").strip()
     if not q:
-        return {"kind": "coin", "coin": "BTC", "name": "비트코인"}
+        return {"kind": "coin", "coin": "BTC", "name": "비트코인", "exchange": "upbit"}
     q_clean = re.sub(r"\s+", "", q)
     q_up = q.upper()
+    uni = get_coin_universe()
+
+    def _coin_info(coin: str) -> Dict[str, str]:
+        meta = uni.get(coin) or {}
+        ex = meta.get("exchange", "upbit")
+        nm = meta.get("name") or get_upbit_krw_names().get(coin, coin)
+        return {"kind": "coin", "coin": coin, "name": nm, "exchange": ex}
 
     if q_clean in CRYPTO_ALIASES:
-        c = CRYPTO_ALIASES[q_clean]
-        return {"kind": "coin", "coin": c, "name": get_upbit_krw_names().get(c, c)}
+        return _coin_info(CRYPTO_ALIASES[q_clean])
     if q_clean in STOCK_ALIASES:
         s = STOCK_ALIASES[q_clean]
         cur = "KRW" if (s.endswith((".KS", ".KQ")) or s in KR_NAME_MAP) else "USD"
@@ -326,26 +530,29 @@ def resolve_input(raw_q: str) -> Dict[str, str]:
     if q_up in US_NAME_MAP:
         return {"kind": "stock", "symbol": q_up, "name": US_NAME_MAP[q_up], "currency": "USD"}
     if q_up.startswith("KRW-"):
-        c = q_up.replace("KRW-", "")
-        return {"kind": "coin", "coin": c, "name": get_upbit_krw_names().get(c, c)}
+        return _coin_info(q_up.replace("KRW-", ""))
     if re.fullmatch(r"\d{6}", q):
         return {"kind": "stock", "symbol": f"{q}.KS", "name": KR_NAME_MAP.get(f"{q}.KS", q), "currency": "KRW"}
     if q_up.endswith((".KS", ".KQ")):
         return {"kind": "stock", "symbol": q_up, "name": KR_NAME_MAP.get(q_up, q_up), "currency": "KRW"}
 
+    # 업비트 + 빗썸 원화 통합 목록에서 심볼 매칭 (동시 상장이면 업비트 우선)
+    if q_up in uni:
+        return _coin_info(q_up)
     up_map = get_upbit_krw_names()
     if q_up in up_map:
-        return {"kind": "coin", "coin": q_up, "name": up_map[q_up]}
+        return _coin_info(q_up)
     if q_up not in US_NAME_MAP and q_up in get_okx_usdt_coins():
-        return {"kind": "coin", "coin": q_up, "name": f"{q_up} (해외코인)"}
+        return {"kind": "coin", "coin": q_up, "name": f"{q_up} (해외코인)", "exchange": "upbit"}
 
     if re.search(r"[가-힣]", q):
-        for sym, knm in up_map.items():
-            if q_clean == knm.replace(" ", ""):
-                return {"kind": "coin", "coin": sym, "name": knm}
-        for sym, knm in up_map.items():
-            if knm.replace(" ", "").startswith(q_clean):
-                return {"kind": "coin", "coin": sym, "name": knm}
+        qn = _norm_kr_name(q_clean)
+        for sym, meta in uni.items():
+            if qn == _norm_kr_name(meta.get("name")):
+                return _coin_info(sym)
+        for sym, meta in uni.items():
+            if _norm_kr_name(meta.get("name")).startswith(qn):
+                return _coin_info(sym)
         try:
             r = requests.get("https://ac.stock.naver.com/ac", params={"q": q, "target": "stock"}, headers=HEADERS, timeout=3)
             if r.status_code == 200:
@@ -362,6 +569,7 @@ def resolve_input(raw_q: str) -> Dict[str, str]:
 
 def fetch_upbit_price(coin: str) -> Optional[float]:
     try:
+        _upbit_throttle()
         r = requests.get(f"https://api.upbit.com/v1/ticker?markets=KRW-{coin}", timeout=4)
         if r.status_code == 200 and r.json():
             return float(r.json()[0]["trade_price"])
@@ -393,6 +601,7 @@ def fetch_upbit_candles(coin: str, tf: str, count: int = 180) -> List[Dict[str, 
         "1M": f"months?market=KRW-{coin}&count={min(count, 60)}",
     }[tf]
     try:
+        _upbit_throttle()
         r = requests.get(f"https://api.upbit.com/v1/candles/{ep}", timeout=4)
         if r.status_code == 200 and isinstance(r.json(), list):
             rows = list(reversed(r.json()))
@@ -401,6 +610,7 @@ def fetch_upbit_candles(coin: str, tf: str, count: int = 180) -> List[Dict[str, 
                 "o": float(row["opening_price"]), "h": float(row["high_price"]),
                 "l": float(row["low_price"]), "c": float(row["trade_price"]),
                 "v": float(row["candle_acc_trade_volume"]),
+                "v_krw": float(row.get("candle_acc_trade_price") or 0),
             } for row in rows]
     except Exception:
         pass
@@ -447,7 +657,7 @@ def fetch_bitstamp_btc_macro() -> Dict[str, List[Dict[str, Any]]]:
     return {"1M": monthly, "1w": weekly}
 
 
-def fetch_coin_candles(coin: str, tf: str, limit: int = 200) -> Dict[str, Any]:
+def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "upbit") -> Dict[str, Any]:
     iv_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w", "1M": "1M"}
     try:
         r = requests.get("https://data-api.binance.vision/api/v3/klines", params={"symbol": f"{coin}USDT", "interval": iv_map[tf], "limit": limit}, timeout=4)
@@ -479,9 +689,11 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200) -> Dict[str, Any]:
                 return {"is_usd": True, "rows": out}
         except Exception:
             pass
+    if tf == "4h" and exchange == "bithumb":
+        return {"is_usd": False, "rows": fetch_bithumb_candles(coin, "4h", 200)}
     if tf == "4h":
         return {"is_usd": False, "rows": resample_candles(fetch_upbit_candles(coin, "1h", 200), 4)}
-    return {"is_usd": False, "rows": fetch_upbit_candles(coin, tf)}
+    return {"is_usd": False, "rows": fetch_krw_candles(coin, tf, exchange=exchange)}
 
 
 _KR_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
@@ -1873,7 +2085,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
     if info["kind"] == "coin":
         coin = info["coin"]
-        upbit_krw = fetch_upbit_price(coin)
+        exchange = info.get("exchange", "upbit")
+        coin_meta = get_coin_universe().get(coin) or {}
+        upbit_krw = fetch_coin_krw_price(coin, exchange)
         usdkrw = fetch_usdkrw()
         mcap_map = get_coin_mcap_map()
         mcap_usd = mcap_map.get(coin)
@@ -1884,7 +2098,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
         tf_data = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-            for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t)), tfs):
+            for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t, exchange=exchange)), tfs):
                 tf_data[tf] = res
         d_pack = tf_data.get("1d") or {"is_usd": True, "rows": []}
         d_cs = d_pack["rows"]
@@ -2010,6 +2224,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         return {
             "kind": "coin", "name": info["name"], "price_display": display_krw,
+            "exchange": exchange, "exchange_label": ("빗썸" if exchange == "bithumb" else "업비트"),
+            "market_warning": bool(coin_meta.get("warning")),
+            "market_warning_reasons": list(coin_meta.get("reasons") or []),
             "price_usd": round(ref_last, 4) if is_usd_src else (round(display_krw / usdkrw, 4) if usdkrw else None),
             "kimp_pct": kimp_pct, "chg_pct": round(chg_pct, 2), "currency": "KRW",
             "mcap_info": mcap_info,
@@ -2183,8 +2400,13 @@ def api_symbols():
     if _SYMBOLS_CACHE[1] and (now - _SYMBOLS_CACHE[0]) < 3600:
         return jsonify(items=_SYMBOLS_CACHE[1])
     items: List[Dict[str, str]] = []
-    for it in get_upbit_krw_list():
-        items.append({"query": it["coin"], "label": f"{it['name']} ({it['coin']})", "tag": "코인"})
+    for sym, meta in get_coin_universe().items():
+        suffix = ""
+        if meta.get("exchange") == "bithumb":
+            suffix += " [빗썸]"
+        if meta.get("warning"):
+            suffix += " 🚨유의"
+        items.append({"query": sym, "label": f"{meta.get('name', sym)} ({sym}){suffix}", "tag": "코인"})
     for sym, nm in US_NAME_MAP.items():
         items.append({"query": sym, "label": nm, "tag": "미국주식"})
     for sym, nm in KR_NAME_MAP.items():
@@ -2206,18 +2428,28 @@ def api_search():
         return jsonify(items=cached[1])
     out = []
 
-    up_list = get_upbit_krw_list()
+    up_list = get_coin_universe()
     starts, contains = [], []
-    for it in up_list:
-        nm_c = it["name"].replace(" ", "")
-        c_up = it["coin"].upper()
+    for sym, meta in up_list.items():
+        nm_c = re.sub(r"\s+", "", meta.get("name") or "")
+        c_up = sym.upper()
+        if not (nm_c.startswith(q_clean) or c_up.startswith(q_up)) and not (q_clean in nm_c or q_up in c_up):
+            continue
+        suffix = ""
+        if meta.get("exchange") == "bithumb":
+            suffix += " [빗썸]"
+        if meta.get("warning"):
+            suffix += " 🚨유의"
+        item = {"query": sym, "label": f"{meta.get('name', sym)} ({sym}){suffix}", "tag": "코인"}
+        if meta.get("warning"):
+            item["warning"] = True
         if nm_c.startswith(q_clean) or c_up.startswith(q_up):
-            starts.append({"query": it["coin"], "label": f"{it['name']} ({it['coin']})", "tag": "코인"})
-        elif q_clean in nm_c or q_up in c_up:
-            contains.append({"query": it["coin"], "label": f"{it['name']} ({it['coin']})", "tag": "코인"})
+            starts.append(item)
+        else:
+            contains.append(item)
     out.extend(starts[:6] + contains[:3])
 
-    up_coins = {it["coin"].upper() for it in up_list}
+    up_coins = {sym.upper() for sym in up_list.keys()}
     if len(q_up) >= 2:
         okx_hits = sorted([c for c in get_okx_usdt_coins() if c not in up_coins and c.startswith(q_up)])
         for c in okx_hits[:3]:
@@ -2429,28 +2661,107 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
 
 
 _PICKS_SUB_CACHE: Dict[str, Dict[str, Any]] = {}
+_PICKS_EXCLUDE_STABLE = {"USDT", "USDC", "USDS", "DAI", "TUSD", "FDUSD", "PYUSD", "USDE", "USDD", "WBTC", "WETH", "WBETH", "STETH"}
+
+
+def _normalize_venue_ticker(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "trade_price": float(row.get("trade_price") or 0),
+        "opening_price": float(row.get("opening_price") or 0),
+        "high_price": float(row.get("high_price") or 0),
+        "low_price": float(row.get("low_price") or 0),
+        "prev_closing_price": float(row.get("prev_closing_price") or 0),
+        "signed_change_rate": float(row.get("signed_change_rate") or 0),
+        "acc_trade_price": float(row.get("acc_trade_price") or 0),
+        "acc_trade_price_24h": float(row.get("acc_trade_price_24h") or 0),
+        "acc_trade_volume_24h": float(row.get("acc_trade_volume_24h") or 0),
+    }
+
+
+def fetch_merged_coin_tickers(max_age: float = 15.0) -> Dict[str, Dict[str, Any]]:
+    """업비트 + 빗썸 원화 통합 시세.
+    coin -> {coin, name, exchange, on_upbit, on_bithumb, warning, reasons, upbit, bithumb}"""
+    now = time.time()
+    if _MERGED_TICKER_CACHE["map"] and (now - _MERGED_TICKER_CACHE["ts"]) < max_age:
+        return _MERGED_TICKER_CACHE["map"]
+    uni = get_coin_universe()
+    up_keys = [f"KRW-{c}" for c, m in uni.items() if m.get("on_upbit")]
+    bt_keys = [f"KRW-{c}" for c, m in uni.items() if m.get("on_bithumb")]
+
+    def _get(url: str, keys: List[str], throttle: bool = False) -> List[Dict[str, Any]]:
+        chunks = [keys[i : i + 100] for i in range(0, len(keys), 100)]
+
+        def one(part: List[str]):
+            try:
+                if throttle:
+                    _upbit_throttle(0.06)
+                r = requests.get(url, params={"markets": ",".join(part)}, headers=HEADERS, timeout=5)
+                if r.status_code == 200 and isinstance(r.json(), list):
+                    return r.json()
+            except Exception:
+                pass
+            return []
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as e2:
+            res = list(e2.map(one, chunks))
+        return [x for sub in res for x in sub]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        fu = ex.submit(_get, "https://api.upbit.com/v1/ticker", up_keys, True)
+        fb = ex.submit(_get, "https://api.bithumb.com/v1/ticker", bt_keys, False)
+        up_rows = fu.result()
+        bt_rows = fb.result()
+    up_map = {str(r.get("market", ""))[4:]: _normalize_venue_ticker(r) for r in up_rows if str(r.get("market", "")).startswith("KRW-")}
+    bt_map = {str(r.get("market", ""))[4:]: _normalize_venue_ticker(r) for r in bt_rows if str(r.get("market", "")).startswith("KRW-")}
+    mp: Dict[str, Dict[str, Any]] = {}
+    for c, meta in uni.items():
+        u = up_map.get(c)
+        b = bt_map.get(c)
+        if not u and not b:
+            continue
+        mp[c] = {
+            "coin": c, "name": meta.get("name", c), "exchange": meta.get("exchange", "upbit"),
+            "on_upbit": bool(meta.get("on_upbit")), "on_bithumb": bool(meta.get("on_bithumb")),
+            "warning": bool(meta.get("warning")), "reasons": list(meta.get("reasons") or []),
+            "upbit": u, "bithumb": b,
+        }
+    if mp:
+        _MERGED_TICKER_CACHE["ts"] = now
+        _MERGED_TICKER_CACHE["map"] = mp
+    return _MERGED_TICKER_CACHE["map"] or mp
+
+
+def _pick_primary_venue(meta: Dict[str, Any]) -> str:
+    u, b = meta.get("upbit"), meta.get("bithumb")
+    if u and b:
+        uv = float(u.get("acc_trade_price_24h") or 0)
+        bv = float(b.get("acc_trade_price_24h") or 0)
+        return "bithumb" if bv > uv * 1.2 else "upbit"
+    return "bithumb" if b else "upbit"
 
 
 def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
     if sub == "coins":
-        up_list = get_upbit_krw_list()
-        krw_coins = {f"KRW-{x['coin']}": x["name"] for x in up_list}
-        ticks = []
-        all_keys = list(krw_coins.keys())
-        for i in range(0, len(all_keys), 100):
-            part = ",".join(all_keys[i : i + 100])
-            res = requests.get(f"https://api.upbit.com/v1/ticker?markets={part}", timeout=3.5).json()
-            if isinstance(res, list):
-                ticks.extend(res)
+        tickers = fetch_merged_coin_tickers(max_age=15.0)
+        krw_coins = {f"KRW-{c}": meta["name"] for c, meta in tickers.items()}
         filtered = []
-        for t in ticks:
-            m = t.get("market", "")
-            if m in ("KRW-USDT", "KRW-USDC", "KRW-USDS", "KRW-DAI", "KRW-TUSD"):
+        for c, meta in tickers.items():
+            if meta.get("warning"):
+                continue  # 거래유의·상폐주의 코인은 추천에서 제외
+            if c in _PICKS_EXCLUDE_STABLE:
                 continue
-            vol_krw = float(t.get("acc_trade_price_24h", 0))
-            cur = float(t.get("trade_price", 0))
+            exchange = _pick_primary_venue(meta)
+            row = meta.get(exchange) or meta.get("upbit") or meta.get("bithumb")
+            if not row:
+                continue
+            vol_krw = float(row.get("acc_trade_price_24h") or 0)
+            cur = float(row.get("trade_price") or 0)
             if vol_krw > 0 and cur > 0:
-                filtered.append((vol_krw, t))
+                filtered.append((vol_krw, {
+                    "market": f"KRW-{c}", "coin": c, "name": meta["name"], "exchange": exchange,
+                    "trade_price": cur, "signed_change_rate": row.get("signed_change_rate", 0),
+                    "acc_trade_price_24h": vol_krw,
+                }))
         lim = 25 if deep else 6
         top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:lim]]
 
@@ -2501,8 +2812,9 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             try:
                 m = t["market"]
                 sym = m.replace("KRW-", "")
-                c15 = fetch_upbit_candles(sym, "15m", 100)
-                c1d = fetch_upbit_candles(sym, "1d", 100)
+                ex_name = t.get("exchange", "upbit")
+                c15 = fetch_krw_candles(sym, "15m", 100, exchange=ex_name)
+                c1d = fetch_krw_candles(sym, "1d", 100, exchange=ex_name)
                 sc_s = score_pick_signals(c15, "단타", daily_cs=c1d)
                 sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d)
                 cur_p = float(t["trade_price"])
@@ -2511,6 +2823,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 wi = _calc_swing_entry(c1d, cur_p, fmt_krw_str, is_coin=True, is_btc=(sym == "BTC"), mult=mult)
                 base = {
                     "query": sym, "name": krw_coins.get(m, sym),
+                    "exchange": ex_name, "badge": coin_exchange_badge(ex_name),
                     "price_txt": fmt_krw_str(cur_p),
                     "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
                     "vol_krw": float(t.get("acc_trade_price_24h", 0)),
@@ -2703,7 +3016,411 @@ def _warm_picks_bg():
 
 
 import threading as _threading
-_threading.Thread(target=_warm_picks_bg, daemon=True).start()
+import os as _os
+if not _os.environ.get("HYODO_NO_WARM"):
+    _threading.Thread(target=_warm_picks_bg, daemon=True).start()
+
+
+# ---------------------------------------------------------------------------
+# 🐎 경주마 픽 (업비트 + 빗썸 김치코인 전용 · 고위험 초단타)
+# ---------------------------------------------------------------------------
+KST_TZ = datetime.timezone(datetime.timedelta(hours=9))
+_RACE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+# 시총 무거운 글로벌 메이저 코인은 경주마 후보에서 제외
+_RACE_EXCLUDE_MAJOR = {
+    "BTC", "ETH", "XRP", "SOL", "ADA", "DOGE", "AVAX", "DOT", "LINK", "SUI", "TRX", "BCH", "ETC", "LTC",
+    "BNB", "TON", "SHIB", "PEPE", "NEAR", "APT", "ARB", "OP", "ATOM", "FIL", "UNI", "AAVE", "XLM", "ALGO",
+    "VET", "ICP", "HBAR", "INJ", "TIA", "SEI", "STX", "IMX", "RENDER", "WLD", "FET", "ONDO", "ENA", "KAVA",
+    "CRO", "MKR", "TAO", "DASH", "ZEC", "QTUM", "BTG", "COMP", "SNX", "GRT", "SAND", "MANA", "CHZ", "BAT",
+    "OMG", "AXS", "EOS", "XTZ", "THETA", "NEO", "IOTA", "QNT", "KSM", "WAVES", "OKB", "LEO", "MNT", "JUP",
+    "PYTH", "JTO", "DYM", "OM", "STRK", "W", "ZRO", "ZK", "ETHFI", "EIGEN", "BERA", "LAYER", "KAITO", "IP",
+    "MOVE", "ME", "USUAL", "PENGU", "FLOKI", "BONK", "BRETT", "POPCAT", "XAUT", "PAXG",
+}
+_RACE_EXCLUDE_STABLE = _PICKS_EXCLUDE_STABLE | {"USDS", "USD1", "XUSD", "USDG", "RLUSD", "EUR", "JPY", "WBTC", "STETH"}
+
+
+def _fmt_eok_krw(v: float) -> str:
+    if v >= 1e8:
+        return f"{v / 1e8:.1f}억"
+    if v >= 1e4:
+        return f"{round(v / 1e4):,}만"
+    return f"{round(v):,}원"
+
+
+def _bb_width_pct(closes: List[float], period: int = 20) -> Optional[float]:
+    if len(closes) < period:
+        return None
+    arr = np.array(closes[-period:], dtype=float)
+    mid = float(np.mean(arr))
+    if mid <= 0:
+        return None
+    sd = float(np.std(arr, ddof=0))
+    return (4.0 * sd) / mid * 100.0
+
+
+def _fetch_upbit_daily_rows(coin: str, count: int = 3) -> List[Dict[str, Any]]:
+    for _ in range(2):
+        _upbit_throttle()
+        try:
+            r = requests.get("https://api.upbit.com/v1/candles/days", params={"market": f"KRW-{coin}", "count": count}, timeout=5)
+            if r.status_code == 200 and isinstance(r.json(), list):
+                rows = list(reversed(r.json()))
+                return [{
+                    "t": str(x.get("candle_date_time_kst", ""))[:10],
+                    "o": float(x["opening_price"]), "h": float(x["high_price"]),
+                    "l": float(x["low_price"]), "c": float(x["trade_price"]),
+                    "v_krw": float(x.get("candle_acc_trade_price") or 0),
+                } for x in rows]
+            if r.status_code == 429:
+                time.sleep(0.45)
+                continue
+            break
+        except Exception:
+            break
+    return []
+
+
+def _bithumb_session_metrics(coin: str, anchor: datetime.datetime, cur_price: float) -> Optional[Dict[str, Any]]:
+    """빗썸은 일봉·누적거래대금 기준이 00:00 KST라서, 60분봉에서 09:00 KST 시가/고점/09시 이후 거래대금/전일 세션 거래대금을 직접 계산한다."""
+    try:
+        r = requests.get("https://api.bithumb.com/v1/candles/minutes/60", params={"market": f"KRW-{coin}", "count": 72}, timeout=5)
+        if r.status_code != 200 or not isinstance(r.json(), list):
+            return None
+        rows = []
+        for row in r.json():
+            kst = str(row.get("candle_date_time_kst") or "")
+            dt = datetime.datetime.strptime(kst[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=KST_TZ)
+            rows.append({
+                "dt": dt, "o": float(row["opening_price"]), "h": float(row["high_price"]),
+                "l": float(row["low_price"]), "c": float(row["trade_price"]),
+                "v_krw": float(row.get("candle_acc_trade_price") or 0),
+            })
+        rows.sort(key=lambda x: x["dt"])
+        sess = [x for x in rows if x["dt"] >= anchor]
+        if not sess or sess[0]["dt"] != anchor:
+            return None
+        prev = [x for x in rows if anchor - datetime.timedelta(hours=24) <= x["dt"] < anchor]
+        return {
+            "open": sess[0]["o"],
+            "high": max(x["h"] for x in sess),
+            "low": min(x["l"] for x in sess),
+            "since09": sum(x["v_krw"] for x in sess),
+            "prev_vol": sum(x["v_krw"] for x in prev) if prev else 0.0,
+            "cur": cur_price or sess[-1]["c"],
+        }
+    except Exception:
+        return None
+
+
+def _race_is_major(coin: str, major_rank: Dict[str, int]) -> bool:
+    if coin in _RACE_EXCLUDE_MAJOR or coin in _RACE_EXCLUDE_STABLE:
+        return True
+    rk = major_rank.get(coin)
+    return bool(rk is not None and rk <= 35)
+
+
+def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
+    now = datetime.datetime.now(KST_TZ)
+    now_ts = time.time()
+    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < 45:
+        return _RACE_CACHE["data"]
+
+    uni = get_coin_universe()
+    tickers = fetch_merged_coin_tickers(max_age=12.0)
+    try:
+        get_coin_mcap_map()
+    except Exception:
+        pass
+    major_rank: Dict[str, int] = _MCAP_CACHE.get("rank") or {}
+
+    excluded_major = 0
+    excluded_warn = 0
+    eligible: List[tuple] = []
+    for c, meta in uni.items():
+        tk = tickers.get(c)
+        if not tk:
+            continue
+        if meta.get("warning"):
+            excluded_warn += 1
+            continue
+        if _race_is_major(c, major_rank):
+            excluded_major += 1
+            continue
+        eligible.append((c, meta, tk))
+
+    hm = now.hour * 60 + now.minute
+    preopen = (8 * 60 + 50) <= hm < (9 * 60)
+
+    notes_base = [
+        "BTC·ETH·XRP·SOL 등 시총 무거운 글로벌 메이저와 스테이블·거래유의(상폐주의) 코인은 후보에서 뺐어요.",
+        "업비트·빗썸 동시 상장 코인은 24시간 거래대금이 큰 거래소 기준으로 표시해요.",
+    ]
+
+    if preopen:
+        # 08:50~08:59 출발 전 압축 후보: 전일 거래대금 5억 미만 + 일봉 볼린저밴드 폭 20% 이하
+        cands = []
+        for c, meta, tk in eligible:
+            venue = _pick_primary_venue(tk)
+            row = tk.get(venue) or tk.get("upbit") or tk.get("bithumb")
+            if not row:
+                continue
+            vol24 = float(row.get("acc_trade_price_24h") or 0)
+            cur = float(row.get("trade_price") or 0)
+            if cur <= 0 or vol24 <= 0:
+                continue
+            if vol24 < 30_000_000 or vol24 >= 500_000_000:
+                continue
+            cands.append({"coin": c, "meta": meta, "venue": venue, "row": row, "vol24": vol24})
+        pref = [x for x in cands if x["vol24"] >= 100_000_000]
+        if len(pref) < 5:
+            pref = cands
+
+        def _calc_bw(x):
+            rows = fetch_krw_candles(x["coin"], "1d", 25, exchange=x["venue"])
+            if not rows or len(rows) < 20:
+                return None
+            bw = _bb_width_pct([r["c"] for r in rows], 20)
+            if bw is None:
+                return None
+            return (x, bw)
+
+        out_bw = []
+        if pref:
+            ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+            try:
+                futs = [ex.submit(_calc_bw, x) for x in pref]
+                concurrent.futures.wait(futs, timeout=20.0)
+                for f in futs:
+                    if f.done() and not f.exception():
+                        rr = f.result()
+                        if rr:
+                            out_bw.append(rr)
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
+
+        comp = [(x, bw) for (x, bw) in out_bw if bw <= 20.0]
+        comp.sort(key=lambda t: t[1])
+        items = []
+        for i, (x, bw) in enumerate(comp[:8]):
+            row = x["row"]
+            cur = float(row.get("trade_price") or 0)
+            chg = float(row.get("signed_change_rate") or 0) * 100.0
+            vol_txt = _fmt_eok_krw(x["vol24"])
+            items.append({
+                "rank": i + 1, "query": x["coin"], "name": x["meta"]["name"], "kind": "coin",
+                "exchange": x["venue"], "exchange_badge": coin_exchange_badge(x["venue"]),
+                "price_txt": fmt_krw_str(cur), "chg_pct": round(chg, 2),
+                "bb_width_pct": round(float(bw), 2), "prev_vol_txt": vol_txt,
+                "state": "preopen",
+                "state_txt": f"🔋 일봉 볼린저 폭 {bw:.1f}% 압축 · 전일 거래대금 {vol_txt}",
+                "badges": [f"🔋 압축 {bw:.1f}%", "🌅 09:00 출발 대기"],
+                "meta": "9시 직전까지 좁게 압축된 가벼운 알트 — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지",
+            })
+        notes = [
+            "08:50~08:59 출발 전 후보: 전일 거래대금 1억~5억 미만(부족 시 3천만~) + 일봉 볼린저밴드(20일) 폭 20% 이하 압축 종목 Top 8.",
+            "09:00 시가가 압축 범위를 위로 뚫고 거래대금이 붙는지 확인한 뒤 들어가세요. 시가 이탈 시 짧은 칼손절, +15% 이상 추격 금지!",
+        ] + notes_base
+        data = {
+            "sub": "coins", "mode": "preopen",
+            "mode_title": "🌅 출발 전 압축 후보 (08:50~08:59)",
+            "mode_desc": "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8",
+            "as_of": now.strftime("%m/%d %H:%M KST"),
+            "anchor": now.strftime("%m/%d 09:00"),
+            "items": items, "notes": notes,
+            "excluded": {"major": excluded_major, "warning": excluded_warn},
+            "criteria": "전일 거래대금 5억 미만 · 일봉 볼린저밴드 폭 20% 이하 · 메이저/유의종목 제외",
+        }
+        _RACE_CACHE["ts"] = now_ts
+        _RACE_CACHE["data"] = data
+        return data
+
+    # 그 외 시간 / 09:00 이후: 실시간 출발 포착 (최근 09:00 KST 시가 기준 세션)
+    if hm >= 9 * 60:
+        anchor = now.replace(hour=9, minute=0, second=0, microsecond=0)
+    else:
+        anchor = (now - datetime.timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    elapsed_min = max(15.0, min(1440.0, (now - anchor).total_seconds() / 60.0))
+    MIN_SINCE09 = 50_000_000
+    SURGE_PACE = 1.3
+
+    up_short = []
+    bt_short = []
+    for c, meta, tk in eligible:
+        venue = _pick_primary_venue(tk)
+        if venue == "upbit":
+            row = tk.get("upbit")
+            if not row:
+                continue
+            o, cur, hi = row["opening_price"], row["trade_price"], row["high_price"]
+            since = row["acc_trade_price"]
+            if o <= 0 or cur <= 0 or since < MIN_SINCE09:
+                continue
+            open_chg = (cur / o - 1) * 100.0
+            high_chg = (hi / o - 1) * 100.0
+            if open_chg >= 2.0 or high_chg >= 3.0:
+                up_short.append({"coin": c, "meta": meta, "venue": "upbit", "row": row, "open": o, "high": hi, "cur": cur, "since09": since, "chg_pct": row["signed_change_rate"] * 100.0, "open_chg": open_chg, "high_chg": high_chg})
+        else:
+            row = tk.get("bithumb")
+            if not row:
+                continue
+            cur = row["trade_price"]
+            hi, lo, o = row["high_price"], row["low_price"], row["opening_price"]
+            vol24 = row["acc_trade_price_24h"]
+            if cur <= 0 or vol24 < 30_000_000:
+                continue
+            rng = (hi - lo) / lo * 100.0 if lo > 0 else 0.0
+            if rng >= 1.5 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):
+                bt_short.append({"coin": c, "meta": meta, "venue": "bithumb", "row": row})
+
+    # 업비트: 전일 세션(09:00~09:00) 거래대금을 일봉에서 확인
+    # 빗썸: 60분봉에서 09:00 KST 시가·고점·09시 이후 거래대금·전일 세션 거래대금 계산
+    # 두 거래소 요청을 동시에 돌려 대기 시간을 줄인다.
+    prev_map: Dict[str, float] = {}
+    bt_metrics: List[tuple] = []
+    ex_up = concurrent.futures.ThreadPoolExecutor(max_workers=6) if up_short else None
+    ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=8) if bt_short else None
+    try:
+        up_futs = {}
+        if ex_up:
+            up_futs = {ex_up.submit(_fetch_upbit_daily_rows, x["coin"], 3): x["coin"] for x in up_short}
+        bt_futs = {}
+        if ex_bt:
+            bt_futs = {ex_bt.submit(_bithumb_session_metrics, x["coin"], anchor, x["row"]["trade_price"]): x for x in bt_short}
+        if up_futs:
+            concurrent.futures.wait(list(up_futs.keys()), timeout=18.0)
+            for f, cc in up_futs.items():
+                if f.done() and not f.exception():
+                    rows_d = f.result()
+                    if rows_d and len(rows_d) >= 2:
+                        prev_map[cc] = rows_d[-2]["v_krw"]
+        if bt_futs:
+            concurrent.futures.wait(list(bt_futs.keys()), timeout=16.0)
+            for f, x in bt_futs.items():
+                if f.done() and not f.exception():
+                    m = f.result()
+                    if m:
+                        bt_metrics.append((x, m))
+    finally:
+        if ex_up:
+            ex_up.shutdown(wait=False, cancel_futures=True)
+        if ex_bt:
+            ex_bt.shutdown(wait=False, cancel_futures=True)
+
+    allx = []
+    for x in up_short:
+        if x["coin"] not in prev_map:
+            continue
+        x = dict(x)
+        x["prev_vol"] = prev_map[x["coin"]]
+        allx.append(x)
+    for x, m in bt_metrics:
+        o = m["open"]
+        cur = m["cur"]
+        if o <= 0 or cur <= 0:
+            continue
+        open_chg = (cur / o - 1) * 100.0
+        high_chg = (m["high"] / o - 1) * 100.0
+        if not (open_chg >= 2.0 or high_chg >= 3.0):
+            continue
+        allx.append({
+            "coin": x["coin"], "meta": x["meta"], "venue": "bithumb", "row": x["row"],
+            "open": o, "high": m["high"], "cur": cur, "since09": m["since09"], "prev_vol": m["prev_vol"],
+            "chg_pct": x["row"]["signed_change_rate"] * 100.0, "open_chg": open_chg, "high_chg": high_chg,
+        })
+
+    runners, records = [], []
+    for d in allx:
+        if d["since09"] < MIN_SINCE09:
+            continue
+        pv = d["prev_vol"]
+        pace = (d["since09"] / (pv * elapsed_min / 1440.0)) if pv > 0 else 99.0
+        surge = (pv > 0 and (pace >= SURGE_PACE or d["since09"] >= pv)) or (pv <= 0)
+        if not surge:
+            continue
+        d["pace"] = pace
+        if d["open_chg"] >= 2.0:
+            runners.append(d)
+        elif d["high_chg"] >= 3.0:
+            records.append(d)
+    runners.sort(key=lambda x: x["open_chg"], reverse=True)
+    records.sort(key=lambda x: x["high_chg"], reverse=True)
+
+    picked: List[tuple] = [(x, "runner") for x in runners[:8]]
+    if len(picked) < 8:
+        picked += [(x, "record") for x in records[: 8 - len(picked)]]
+
+    items = []
+    for i, (d, kind) in enumerate(picked):
+        open_p, cur, hi = d["open"], d["cur"], d["high"]
+        drawdown = (cur / hi - 1) * 100.0 if hi > 0 else 0.0
+        high_chg = d["high_chg"]
+        below_open = cur < open_p
+        if kind == "runner":
+            if drawdown <= -8.0:
+                state_txt = f"🪤 윗꼬리 물림 (고점 대비 {drawdown:.1f}%) · 추격 금지"
+            elif drawdown <= -3.0:
+                state_txt = f"💧 고점 대비 {drawdown:.1f}% 눌림 · 재반등 확인"
+            else:
+                state_txt = f"🔥 시가 +{d['open_chg']:.1f}% 상승 중 (고점 근처)"
+            if below_open:
+                state_txt = f"⚠️ 시가 이탈 ({d['open_chg']:+.1f}%) · 칼손절 필수"
+        else:
+            state_txt = f"📉 한때 시가 +{high_chg:.1f}% → 지금 {d['open_chg']:+.1f}% (눌림/윗꼬리)"
+            if below_open:
+                state_txt += " · 시가 이탈"
+        badges = [coin_exchange_badge(d["venue"])]
+        if d["open_chg"] >= 15.0 or high_chg >= 15.0:
+            badges.append("🚨 +15% 이상 추격 금지")
+        else:
+            badges.append("⚠️ +15% 이상 추격 금지")
+        if below_open:
+            badges.append("시가 이탈")
+        items.append({
+            "rank": i + 1, "query": d["coin"], "name": d["meta"]["name"], "kind": "coin",
+            "exchange": d["venue"], "exchange_badge": coin_exchange_badge(d["venue"]),
+            "price_txt": fmt_krw_str(cur),
+            "open_chg_pct": round(d["open_chg"], 2),
+            "chg_pct": round(d["chg_pct"], 2),
+            "high_chg_pct": round(high_chg, 2),
+            "drawdown_pct": round(drawdown, 2),
+            "since09_vol_txt": _fmt_eok_krw(d["since09"]),
+            "prev_vol_txt": _fmt_eok_krw(d["prev_vol"]) if d["prev_vol"] > 0 else "-",
+            "pace_ratio": round(min(d["pace"], 99.9), 2),
+            "state": kind,
+            "state_txt": state_txt,
+            "badges": badges,
+            "meta": f"09:00 시가 {fmt_krw_str(open_p)} · 09시 이후 거래대금 {_fmt_eok_krw(d['since09'])} (전일 페이스 {min(d['pace'], 99.9):.1f}배)",
+        })
+
+    notes = [
+        f"최근 09:00({anchor.strftime('%m/%d %H:%M')} KST) 시가 대비 +2% 이상 상승 & 09시 이후 거래대금 급증(전일 대비 페이스 {SURGE_PACE}배 이상 또는 전일 세션 거래대금 돌파) 종목 Top 8.",
+        "오후·밤에도 09시 이후 뛴 기록을 계속 보여줘요. 단, 시가를 이탈하면 바로 칼손절, +15% 이상 추격 금지!",
+        "빗썸은 일봉 기준시간이 00:00이라 09:00 시가·09시 이후 거래대금·전일 세션 거래대금을 빗썸 60분봉에서 직접 계산했어요 (현재 등락률은 빗썸 표기 기준).",
+    ] + notes_base
+    data = {
+        "sub": "coins", "mode": "live",
+        "mode_title": "🏇 실시간 출발 포착 (09:00 이후)",
+        "mode_desc": "09:00 시가 대비 +2% 이상 & 거래대금 급증한 가벼운 김치·중소형 알트 Top 8",
+        "as_of": now.strftime("%m/%d %H:%M KST"),
+        "anchor": anchor.strftime("%m/%d 09:00"),
+        "items": items, "notes": notes,
+        "excluded": {"major": excluded_major, "warning": excluded_warn},
+        "criteria": "09:00 시가 대비 +2% 이상 · 09시 이후 거래대금 급증 · 메이저/유의종목 제외",
+    }
+    _RACE_CACHE["ts"] = now_ts
+    _RACE_CACHE["data"] = data
+    return data
+
+
+@app.get("/api/racehorse")
+def api_racehorse():
+    fresh = request.args.get("fresh") == "1"
+    try:
+        d = build_racehorse_data(fresh=fresh)
+        return jsonify(ok=True, **d)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 400
 
 
 MACRO_EVENTS_KST = [
@@ -2797,7 +3514,7 @@ def api_price():
         info = resolve_input(q)
         if info["kind"] == "coin":
             c = info["coin"]
-            p = fetch_upbit_price(c)
+            p = fetch_coin_krw_price(c, info.get("exchange", "upbit"))
             if p is not None and p > 0:
                 return jsonify(ok=True, price=p, currency="KRW")
             r = requests.get("https://www.okx.com/api/v5/market/ticker", params={"instId": f"{c}-USDT"}, headers=HEADERS, timeout=3)

@@ -3273,47 +3273,22 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
             if rng >= 1.5 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):
                 bt_short.append({"coin": c, "meta": meta, "venue": "bithumb", "row": row})
 
-    # 업비트: 전일 세션(09:00~09:00) 거래대금을 일봉에서 확인
-    # 빗썸: 60분봉에서 09:00 KST 시가·고점·09시 이후 거래대금·전일 세션 거래대금 계산
-    # 두 거래소 요청을 동시에 돌려 대기 시간을 줄인다.
-    prev_map: Dict[str, float] = {}
+    # 빗썸: 60분봉에서 09:00 KST 시가·고점·09시 이후 거래대금·전일 세션 거래대금 계산 (병렬)
     bt_metrics: List[tuple] = []
-    ex_up = concurrent.futures.ThreadPoolExecutor(max_workers=6) if up_short else None
-    ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=8) if bt_short else None
-    try:
-        up_futs = {}
-        if ex_up:
-            up_futs = {ex_up.submit(_fetch_upbit_daily_rows, x["coin"], 3): x["coin"] for x in up_short}
-        bt_futs = {}
-        if ex_bt:
+    if bt_short:
+        ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        try:
             bt_futs = {ex_bt.submit(_bithumb_session_metrics, x["coin"], anchor, x["row"]["trade_price"]): x for x in bt_short}
-        if up_futs:
-            concurrent.futures.wait(list(up_futs.keys()), timeout=18.0)
-            for f, cc in up_futs.items():
-                if f.done() and not f.exception():
-                    rows_d = f.result()
-                    if rows_d and len(rows_d) >= 2:
-                        prev_map[cc] = rows_d[-2]["v_krw"]
-        if bt_futs:
             concurrent.futures.wait(list(bt_futs.keys()), timeout=16.0)
             for f, x in bt_futs.items():
                 if f.done() and not f.exception():
                     m = f.result()
                     if m:
                         bt_metrics.append((x, m))
-    finally:
-        if ex_up:
-            ex_up.shutdown(wait=False, cancel_futures=True)
-        if ex_bt:
+        finally:
             ex_bt.shutdown(wait=False, cancel_futures=True)
 
-    allx = []
-    for x in up_short:
-        if x["coin"] not in prev_map:
-            continue
-        x = dict(x)
-        x["prev_vol"] = prev_map[x["coin"]]
-        allx.append(x)
+    bt_all: List[Dict[str, Any]] = []
     for x, m in bt_metrics:
         o = m["open"]
         cur = m["cur"]
@@ -3323,28 +3298,87 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
         high_chg = (m["high"] / o - 1) * 100.0
         if not (open_chg >= 2.0 or high_chg >= 3.0):
             continue
-        allx.append({
+        bt_all.append({
             "coin": x["coin"], "meta": x["meta"], "venue": "bithumb", "row": x["row"],
             "open": o, "high": m["high"], "cur": cur, "since09": m["since09"], "prev_vol": m["prev_vol"],
             "chg_pct": x["row"]["signed_change_rate"] * 100.0, "open_chg": open_chg, "high_chg": high_chg,
         })
 
-    runners, records = [], []
-    for d in allx:
-        if d["since09"] < MIN_SINCE09:
-            continue
-        pv = d["prev_vol"]
-        pace = (d["since09"] / (pv * elapsed_min / 1440.0)) if pv > 0 else 99.0
-        surge = (pv > 0 and (pace >= SURGE_PACE or d["since09"] >= pv)) or (pv <= 0)
-        if not surge:
+    def _is_surge(prev_vol: float, since09: float):
+        if prev_vol > 0:
+            pace = since09 / (prev_vol * elapsed_min / 1440.0)
+            return (pace >= SURGE_PACE or since09 >= prev_vol), pace
+        return (since09 > 0), 99.0
+
+    # 업비트: 전일 세션(09:00~09:00) 거래대금은 일봉에서 확인.
+    # 후보가 많으면 요청이 많아지므로 시가대비 상승률 높은 순으로 12개씩 확인해 러너 8종목이 차면 멈춘다.
+    up_by_open = sorted(up_short, key=lambda x: x["open_chg"], reverse=True)
+    up_by_high = sorted(up_short, key=lambda x: x["high_chg"], reverse=True)
+    prev_map: Dict[str, float] = {}
+    up_runners: List[Dict[str, Any]] = []
+    up_records: List[Dict[str, Any]] = []
+    tried: set = set()
+    ex_up = concurrent.futures.ThreadPoolExecutor(max_workers=10)
+
+    def _fetch_prev_batch(batch: List[Dict[str, Any]]):
+        todo = [x for x in batch if x["coin"] not in tried]
+        if not todo:
+            return
+        for x in todo:
+            tried.add(x["coin"])
+        futs = {ex_up.submit(_fetch_upbit_daily_rows, x["coin"], 3): x["coin"] for x in todo}
+        concurrent.futures.wait(list(futs.keys()), timeout=10.0)
+        for f, cc in futs.items():
+            if f.done() and not f.exception():
+                rows_d = f.result()
+                if rows_d and len(rows_d) >= 2:
+                    prev_map[cc] = rows_d[-2]["v_krw"]
+
+    try:
+        idx = 0
+        while idx < len(up_by_open) and len(up_runners) < 8 and idx < 48:
+            batch = up_by_open[idx : idx + 12]
+            idx += 12
+            _fetch_prev_batch(batch)
+            for x in batch:
+                if x["coin"] not in prev_map:
+                    continue
+                ok, pace = _is_surge(prev_map[x["coin"]], x["since09"])
+                if ok and x["open_chg"] >= 2.0:
+                    xx = dict(x)
+                    xx["prev_vol"] = prev_map[x["coin"]]
+                    xx["pace"] = pace
+                    up_runners.append(xx)
+        if len(up_runners) < 8:
+            idx2 = 0
+            while idx2 < len(up_by_high) and len(up_records) < 8 and idx2 < 36:
+                batch = up_by_high[idx2 : idx2 + 12]
+                idx2 += 12
+                _fetch_prev_batch(batch)
+                for x in batch:
+                    if x["open_chg"] >= 2.0 or x["coin"] not in prev_map:
+                        continue
+                    ok, pace = _is_surge(prev_map[x["coin"]], x["since09"])
+                    if ok and x["high_chg"] >= 3.0:
+                        xx = dict(x)
+                        xx["prev_vol"] = prev_map[x["coin"]]
+                        xx["pace"] = pace
+                        up_records.append(xx)
+    finally:
+        ex_up.shutdown(wait=False, cancel_futures=True)
+
+    b_runners, b_records = [], []
+    for d in bt_all:
+        ok, pace = _is_surge(d["prev_vol"], d["since09"])
+        if not ok:
             continue
         d["pace"] = pace
         if d["open_chg"] >= 2.0:
-            runners.append(d)
+            b_runners.append(d)
         elif d["high_chg"] >= 3.0:
-            records.append(d)
-    runners.sort(key=lambda x: x["open_chg"], reverse=True)
-    records.sort(key=lambda x: x["high_chg"], reverse=True)
+            b_records.append(d)
+    runners = sorted(up_runners + b_runners, key=lambda x: x["open_chg"], reverse=True)
+    records = sorted(up_records + b_records, key=lambda x: x["high_chg"], reverse=True)
 
     picked: List[tuple] = [(x, "runner") for x in runners[:8]]
     if len(picked) < 8:

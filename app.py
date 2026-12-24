@@ -3,7 +3,7 @@ import datetime
 import math
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
@@ -543,22 +543,41 @@ def get_okx_usdt_coins() -> set:
 
 # ── OKX 선물 심리 (펀딩비 · 미결제약정 OI 변화 · 롱/숏 계정 비율) ─────────────
 _FUTURES_CACHE: Dict[str, Dict[str, Any]] = {}
-_FUTURES_CACHE_TTL = 240.0   # 4분 메모리 캐시 (실패·미상장 결과도 함께 캐시해 반복 호출을 막는다)
-_FUTURES_BUDGET_S = 3.2      # 코인 하나당 전체 시도 예산(초)
-_FUTURES_REQ_TIMEOUT = 2.6   # 개별 요청 타임아웃(초)
+_FUTURES_CACHE_TTL = 240.0        # 4분 메모리 캐시
+_FUTURES_CACHE_TTL_FAIL = 60.0    # 실패·미상장 결과는 1분만 캐시해 잠시 뒤 다시 시도
+_FUTURES_BUDGET_S = 3.8           # 코인 하나당 전체 시도 예산(초, 재시도 포함)
+_FUTURES_REQ_TIMEOUT = 2.6        # 개별 요청 타임아웃(초)
+_OKX_FUTURES_SESSION: Optional[requests.Session] = None
+
+
+def _okx_futures_http() -> requests.Session:
+    """OKX 요청용 keep-alive 세션. 연결을 재사용해 해외 서버(Render)에서도 TLS 핸드셰이크를 줄인다."""
+    global _OKX_FUTURES_SESSION
+    if _OKX_FUTURES_SESSION is None:
+        s = requests.Session()
+        s.headers.update(HEADERS)
+        s.mount("https://", requests.adapters.HTTPAdapter(pool_connections=6, pool_maxsize=12))
+        _OKX_FUTURES_SESSION = s
+    return _OKX_FUTURES_SESSION
+
+
+def _okx_get_ex(path: str, params: Dict[str, str], timeout: float = _FUTURES_REQ_TIMEOUT) -> Tuple[Optional[List[Any]], bool]:
+    """OKX 공개 API GET → (data, retryable). code 51001/51012(미상장)는 재시도해도 소용없음."""
+    try:
+        r = _okx_futures_http().get(f"https://www.okx.com/api/v5{path}", params=params, timeout=timeout)
+        if r.status_code != 200:
+            return None, (r.status_code == 429 or r.status_code >= 500)
+        j = r.json()
+        code = str(j.get("code"))
+        if code != "0":
+            return None, code not in ("51001", "51012")
+        return j.get("data") or [], False
+    except Exception:
+        return None, True
 
 
 def _okx_get(path: str, params: Dict[str, str], timeout: float = _FUTURES_REQ_TIMEOUT) -> Optional[List[Any]]:
-    try:
-        r = requests.get(f"https://www.okx.com/api/v5{path}", params=params, headers=HEADERS, timeout=timeout)
-        if r.status_code != 200:
-            return None
-        j = r.json()
-        if str(j.get("code")) != "0":
-            return None
-        return j.get("data") or []
-    except Exception:
-        return None
+    return _okx_get_ex(path, params, timeout)[0]
 
 
 def _futures_symbol_candidates(coin: str, meta: Optional[Dict[str, Any]] = None) -> List[str]:
@@ -592,26 +611,46 @@ def _fmt_signed_pct(v: Optional[float], nd: int = 2) -> str:
     return s + "%"
 
 
-def _okx_futures_one(sym: str, timeout: float = _FUTURES_REQ_TIMEOUT) -> Optional[Dict[str, Any]]:
+def _okx_futures_one(sym: str, timeout: float = _FUTURES_REQ_TIMEOUT, deadline: Optional[float] = None) -> Optional[Dict[str, Any]]:
     inst = f"{sym}-USDT-SWAP"
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=3)
-    res: Dict[str, Any] = {}
+    specs = {
+        "fr": ("/public/funding-rate", {"instId": inst}),
+        "oi": ("/rubik/stat/contracts/open-interest-volume", {"ccy": sym, "period": "1H"}),
+        "ls": ("/rubik/stat/contracts/long-short-account-ratio", {"ccy": sym, "period": "1H"}),
+    }
+    res: Dict[str, Any] = {"fr": None, "oi": None, "ls": None}
+    retryable: Dict[str, bool] = {}
+
+    def _batch(keys: List[str], tmo: float) -> None:
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(keys)))
+        try:
+            fut_map = {k: ex.submit(_okx_get_ex, specs[k][0], specs[k][1], tmo) for k in keys}
+            concurrent.futures.wait(list(fut_map.values()), timeout=tmo + 0.2)
+            for k, f in fut_map.items():
+                try:
+                    if f.done() and f.exception() is None:
+                        data, rtry = f.result(timeout=0)
+                        res[k] = data
+                        if data is None:
+                            retryable[k] = bool(rtry)
+                        else:
+                            retryable.pop(k, None)
+                    else:
+                        retryable[k] = True
+                except Exception:
+                    retryable[k] = True
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+
     try:
-        futs = {
-            "fr": ex.submit(_okx_get, "/public/funding-rate", {"instId": inst}, timeout),
-            "oi": ex.submit(_okx_get, "/rubik/stat/contracts/open-interest-volume", {"ccy": sym, "period": "1H"}, timeout),
-            "ls": ex.submit(_okx_get, "/rubik/stat/contracts/long-short-account-ratio", {"ccy": sym, "period": "1H"}, timeout),
-        }
-        concurrent.futures.wait(list(futs.values()), timeout=timeout + 0.2)
-        for k, f in futs.items():
-            try:
-                res[k] = f.result(timeout=0) if f.done() else None
-            except Exception:
-                res[k] = None
+        _batch(list(specs.keys()), timeout)
+        miss = [k for k in specs if res.get(k) is None and retryable.get(k)]
+        if miss and deadline is not None:
+            remain = deadline - time.time()
+            if remain > 0.7:
+                _batch(miss, min(timeout, remain))
     except Exception:
-        return None
-    finally:
-        ex.shutdown(wait=False, cancel_futures=True)
+        pass
 
     fr_rows = res.get("fr") or []
     oi_rows = res.get("oi") or []
@@ -710,18 +749,21 @@ def fetch_okx_futures_sentiment(coin: str, meta: Optional[Dict[str, Any]] = None
         return None
     now = time.time()
     hit = _FUTURES_CACHE.get(key)
-    if hit and (now - hit["ts"]) < _FUTURES_CACHE_TTL:
-        return hit["data"]
+    if hit:
+        ttl = _FUTURES_CACHE_TTL if hit.get("data") else _FUTURES_CACHE_TTL_FAIL
+        if (now - hit["ts"]) < ttl:
+            return hit["data"]
     data: Optional[Dict[str, Any]] = None
     try:
         if meta is None:
             meta = get_coin_universe().get(key) or {}
         t0 = time.time()
         for sym in _futures_symbol_candidates(key, meta)[:4]:
-            remain = _FUTURES_BUDGET_S - (time.time() - t0)
+            deadline = t0 + _FUTURES_BUDGET_S
+            remain = deadline - time.time()
             if remain <= 0.4:
                 break
-            data = _okx_futures_one(sym, timeout=min(_FUTURES_REQ_TIMEOUT, remain))
+            data = _okx_futures_one(sym, timeout=min(_FUTURES_REQ_TIMEOUT, remain), deadline=deadline)
             if data:
                 break
     except Exception:
@@ -2499,14 +2541,17 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
         tf_data = {}
         futures_sentiment = None
-        with concurrent.futures.ThreadPoolExecutor(max_workers=9) as ex:
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=9)
+        try:
             fs_fut = ex.submit(fetch_okx_futures_sentiment, coin, coin_meta)
             for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t, exchange=exchange)), tfs):
                 tf_data[tf] = res
             try:
-                futures_sentiment = fs_fut.result(timeout=3.6)
+                futures_sentiment = fs_fut.result(timeout=3.9)
             except Exception:
                 futures_sentiment = None
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         d_pack = tf_data.get("1d") or {"is_usd": True, "rows": []}
         d_cs = d_pack["rows"]
         if not d_cs:
@@ -4107,6 +4152,22 @@ def api_price():
         return jsonify(ok=False), 404
     except Exception:
         return jsonify(ok=False), 400
+
+
+@app.get("/api/futures_debug")
+def api_futures_debug():
+    ccy = (request.args.get("ccy") or "BTC").strip().upper()
+    probes = []
+    t0 = time.time()
+    for p, params in [
+        ("/public/funding-rate", {"instId": f"{ccy}-USDT-SWAP"}),
+        ("/rubik/stat/contracts/open-interest-volume", {"ccy": ccy, "period": "1H"}),
+        ("/rubik/stat/contracts/long-short-account-ratio", {"ccy": ccy, "period": "1H"}),
+    ]:
+        t = time.time()
+        d, rtry = _okx_get_ex(p, params, 5.0)
+        probes.append({"path": p.split("/")[-1], "ms": int((time.time() - t) * 1000), "ok": d is not None, "len": len(d) if d else 0, "retryable": rtry})
+    return jsonify(ccy=ccy, elapsed_ms=int((time.time() - t0) * 1000), probes=probes)
 
 
 if __name__ == "__main__":

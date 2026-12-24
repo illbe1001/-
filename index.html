@@ -1047,7 +1047,7 @@ function renderResult(d){
     </div>
 
     <div class="card">
-      <h3 class="sec-title">매수존 · 목표가 (${isCoin ? '업비트 원화' : '주식'})</h3>
+      <h3 class="sec-title">매수존 · 목표가 (${isCoin ? ((d.exchange_label || '업비트') + ' 원화') : '주식'})</h3>
       <div class="mode-tabs">
         <button class="mode-btn ${currentMode==='scalp'?'active':''}" id="m-scalp" onclick="setMode('scalp')">초단타</button>
         <button class="mode-btn ${currentMode==='day'?'active':''}" id="m-day" onclick="setMode('day')">단타</button>

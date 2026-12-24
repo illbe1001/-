@@ -1209,14 +1209,29 @@ function renderResult(d){
             ${es.summary_swing ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🌊 스윙 종합<br><small>(4시간·일·3일봉)</small></span><span class="badge ${bClass(es.summary_swing.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_swing.text}</span></div>` : ''}
             ${es.summary_long ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🏦 장기 종합<br><small>(주봉·월봉)</small></span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
           </div>
-          ${es.futures_sentiment ? (() => { const fss = es.futures_sentiment; return `
+          ${es.futures_sentiment ? (() => {
+            const fss = es.futures_sentiment;
+            const la = fss.liq_above || null;
+            const lb = fss.liq_below || null;
+            const liqItems = [];
+            if(la) liqItems.push('위(숏청산) ' + la.price_krw_txt + '(' + la.price_usd_txt + ', ' + la.dist_txt + ')');
+            if(lb) liqItems.push('아래(롱청산) ' + lb.price_krw_txt + '(' + lb.price_usd_txt + ', ' + lb.dist_txt + ')');
+            const liqScales = [];
+            if(la) liqScales.push('위 벽 규모 ' + (la.usd_txt || '—'));
+            if(lb) liqScales.push('아래 벽 규모 ' + (lb.usd_txt || '—'));
+            return `
           <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(128,128,128,.08)">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span style="font-size:13.5px;font-weight:800">⚖️ 선물 심리 (OKX)</span>
+              <span style="font-size:13.5px;font-weight:800">${fss.futures_unavailable ? '⚖️ 선물 심리' : '⚖️ 선물 심리 (OKX)'}</span>
               <span class="badge ${bClass(fss.tone)}" style="font-size:11.5px">${fss.badge}</span>
             </div>
-            <div style="font-size:13px;font-weight:700;margin-top:5px;line-height:1.45">${fss.numbers || ('펀딩 ' + (fss.funding_rate_txt || '—') + ' · 롱 ' + (fss.long_pct != null ? fss.long_pct + '%' : '—') + ' · OI ' + (fss.oi_change_txt || '—'))}</div>
+            ${fss.numbers ? `<div style="font-size:13px;font-weight:700;margin-top:5px;line-height:1.45">${fss.numbers}</div>` : ''}
             ${fss.plain ? `<div style="font-size:12.5px;color:var(--quiet);margin-top:4px;line-height:1.5">${fss.plain}</div>` : ''}
+            ${liqItems.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.16)">
+              <div style="font-size:13px;font-weight:800">🧲 청산 자석 (추정)</div>
+              <div style="font-size:12.5px;font-weight:700;margin-top:4px;line-height:1.5">${liqItems.join(' · ')}</div>
+              <div style="font-size:11.5px;color:var(--quiet);margin-top:3px;line-height:1.45">${liqScales.join(' · ')}${liqScales.length ? ' · ' : ''}CoinBoss 추정 모델 기준(실제 청산과 다를 수 있어요)</div>
+            </div>` : ''}
           </div>`; })() : ''}
         </div>` : ''}
 

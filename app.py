@@ -772,6 +772,125 @@ def fetch_okx_futures_sentiment(coin: str, meta: Optional[Dict[str, Any]] = None
     return data
 
 
+# ── CoinBoss 무료 청산 히트맵 (추정 청산 자석 가격대) ─────────────────────────
+_LIQ_CACHE: Dict[str, Dict[str, Any]] = {}
+_LIQ_CACHE_TTL = 180.0        # 3분 메모리 캐시
+_LIQ_CACHE_TTL_FAIL = 60.0    # 실패·미지원 결과는 1분만 캐시
+_LIQ_BUDGET_S = 3.2
+_LIQ_REQ_TIMEOUT = 2.8
+_COINBOSS_SESSION: Optional[requests.Session] = None
+
+
+def _coinboss_http() -> requests.Session:
+    global _COINBOSS_SESSION
+    if _COINBOSS_SESSION is None:
+        s = requests.Session()
+        s.headers.update(HEADERS)
+        s.mount("https://", requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=8))
+        _COINBOSS_SESSION = s
+    return _COINBOSS_SESSION
+
+
+def _fmt_liq_usd(v: float) -> str:
+    if v >= 100:
+        return f"${v:,.0f}"
+    s = f"{v:,.4f}".rstrip("0").rstrip(".")
+    return f"${s}"
+
+
+def _coinboss_liq_one(sym: str, timeout: float = _LIQ_REQ_TIMEOUT) -> Optional[Dict[str, Any]]:
+    try:
+        r = _coinboss_http().get("https://www.coinboss.com/api/liq-heatmap", params={"symbol": sym, "range": "24h"}, timeout=timeout)
+        if r.status_code != 200:
+            return None
+        j = r.json()
+        cur = float(j.get("currentPrice") or 0)
+        clusters = j.get("clusters") or []
+        if cur <= 0 or not clusters:
+            return None
+        up: List[Dict[str, Any]] = []
+        dn: List[Dict[str, Any]] = []
+        for c in clusters:
+            try:
+                p = float(c.get("price"))
+                if p <= 0:
+                    continue
+                dist = round((p - cur) / cur * 100.0, 2)
+                item = {
+                    "price_usd": p,
+                    "strength": float(c.get("strength") or 0),
+                    "usd": float(c.get("usd") or 0),
+                    "dist_pct": dist,
+                    "dist_txt": (f"{dist:+.2f}%" if abs(dist) < 0.1 else f"{dist:+.1f}%"),
+                }
+                (up if p > cur else dn).append(item)
+            except Exception:
+                continue
+
+        def _strongest(lst: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+            if not lst:
+                return None
+            return max(lst, key=lambda x: (x.get("usd") or 0.0, x.get("strength") or 0.0))
+
+        return {
+            "source": "CoinBoss", "symbol": sym, "range": "24h", "model": j.get("model"),
+            "updated_at": j.get("updatedAt"), "current_price_usd": cur,
+            "liq_above": _strongest(up), "liq_below": _strongest(dn),
+        }
+    except Exception:
+        return None
+
+
+def fetch_coinboss_liq_heatmap(coin: str, meta: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """CoinBoss 청산 히트맵을 짧은 타임아웃으로 조회. 미지원 코인·실패 시 조용히 None."""
+    key = re.sub(r"[^A-Z0-9]", "", str(coin or "").upper())
+    if not key:
+        return None
+    now = time.time()
+    hit = _LIQ_CACHE.get(key)
+    if hit:
+        ttl = _LIQ_CACHE_TTL if hit.get("data") else _LIQ_CACHE_TTL_FAIL
+        if (now - hit["ts"]) < ttl:
+            return hit["data"]
+    data: Optional[Dict[str, Any]] = None
+    try:
+        if meta is None:
+            meta = get_coin_universe().get(key) or {}
+        t0 = time.time()
+        for sym in _futures_symbol_candidates(key, meta)[:4]:
+            remain = _LIQ_BUDGET_S - (time.time() - t0)
+            if remain <= 0.4:
+                break
+            data = _coinboss_liq_one(sym, timeout=min(_LIQ_REQ_TIMEOUT, remain))
+            if data:
+                break
+    except Exception:
+        data = None
+    _LIQ_CACHE[key] = {"ts": now, "data": data}
+    return data
+
+
+def _with_liq_krw(liq: Optional[Dict[str, Any]], fx_krw: float) -> Optional[Dict[str, Any]]:
+    """CoinBoss 달러 기준 청산 자석 가격을 코인 원화 표시 기준으로 환산해 새 객체로 돌려준다."""
+    if not liq or not fx_krw or fx_krw <= 0:
+        return None
+    out = dict(liq)
+    for side in ("liq_above", "liq_below"):
+        c = liq.get(side)
+        if not c:
+            out[side] = None
+            continue
+        cc = dict(c)
+        usd_p = float(c.get("price_usd") or 0)
+        krw = usd_p * fx_krw
+        cc["price_krw"] = round(krw) if krw >= 100 else round(krw, 4)
+        cc["price_krw_txt"] = fmt_krw_str(krw)
+        cc["price_usd_txt"] = _fmt_liq_usd(usd_p)
+        cc["usd_txt"] = _fmt_usd_cap(float(c.get("usd") or 0)) if c.get("usd") else "—"
+        out[side] = cc
+    return out
+
+
 def _norm_kr_name(s: str) -> str:
     return re.sub(r"[\s()\[\]·,\-\[\]]", "", s or "")
 
@@ -2541,15 +2660,21 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
         tf_data = {}
         futures_sentiment = None
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=9)
+        liq_raw = None
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
         try:
             fs_fut = ex.submit(fetch_okx_futures_sentiment, coin, coin_meta)
+            liq_fut = ex.submit(fetch_coinboss_liq_heatmap, coin, coin_meta)
             for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t, exchange=exchange)), tfs):
                 tf_data[tf] = res
             try:
                 futures_sentiment = fs_fut.result(timeout=3.9)
             except Exception:
                 futures_sentiment = None
+            try:
+                liq_raw = liq_fut.result(timeout=3.4)
+            except Exception:
+                liq_raw = None
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
         d_pack = tf_data.get("1d") or {"is_usd": True, "rows": []}
@@ -2576,6 +2701,25 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             kimp_pct = None
             mult = 1.0
             display_krw = upbit_krw or ref_last
+
+        # CoinBoss 청산 자석(USD 기준)을 코인 원화 표시 기준으로 환산해 선물 심리에 붙임
+        fx_krw = mult if (is_usd_src and mult > 0) else (usdkrw or 1360.0)
+        liq_heatmap = _with_liq_krw(liq_raw, fx_krw)
+        if liq_heatmap and (liq_heatmap.get("liq_above") or liq_heatmap.get("liq_below")):
+            futures_sentiment = dict(futures_sentiment) if futures_sentiment else {
+                "source": "OKX", "futures_unavailable": True,
+                "state": "neutral", "badge": "균형", "tone": "neu", "tag": "",
+                "plain": "OKX 선물 심리 데이터는 지금 불러오지 못했어요. 청산 자석은 CoinBoss 추정치예요.",
+                "prob_delta_short": 0, "prob_delta_swing": 0, "numbers": "",
+            }
+            futures_sentiment.update({
+                "liq_above": liq_heatmap.get("liq_above"),
+                "liq_below": liq_heatmap.get("liq_below"),
+                "liq_source": "CoinBoss", "liq_model": liq_heatmap.get("model"),
+                "liq_range": liq_heatmap.get("range"),
+                "liq_current_usd": liq_heatmap.get("current_price_usd"),
+                "liq_updated_at": liq_heatmap.get("updated_at"),
+            })
 
         c1m = tf_data.get("1m", {}).get("rows") or d_cs
         c5m = tf_data.get("5m", {}).get("rows") or c1m
@@ -4152,22 +4296,6 @@ def api_price():
         return jsonify(ok=False), 404
     except Exception:
         return jsonify(ok=False), 400
-
-
-@app.get("/api/futures_debug")
-def api_futures_debug():
-    ccy = (request.args.get("ccy") or "BTC").strip().upper()
-    probes = []
-    t0 = time.time()
-    for p, params in [
-        ("/public/funding-rate", {"instId": f"{ccy}-USDT-SWAP"}),
-        ("/rubik/stat/contracts/open-interest-volume", {"ccy": ccy, "period": "1H"}),
-        ("/rubik/stat/contracts/long-short-account-ratio", {"ccy": ccy, "period": "1H"}),
-    ]:
-        t = time.time()
-        d, rtry = _okx_get_ex(p, params, 5.0)
-        probes.append({"path": p.split("/")[-1], "ms": int((time.time() - t) * 1000), "ok": d is not None, "len": len(d) if d else 0, "retryable": rtry})
-    return jsonify(ccy=ccy, elapsed_ms=int((time.time() - t0) * 1000), probes=probes)
 
 
 if __name__ == "__main__":

@@ -541,6 +541,195 @@ def get_okx_usdt_coins() -> set:
     return _OKX_COINS_CACHE["coins"]
 
 
+# ── OKX 선물 심리 (펀딩비 · 미결제약정 OI 변화 · 롱/숏 계정 비율) ─────────────
+_FUTURES_CACHE: Dict[str, Dict[str, Any]] = {}
+_FUTURES_CACHE_TTL = 240.0   # 4분 메모리 캐시 (실패·미상장 결과도 함께 캐시해 반복 호출을 막는다)
+_FUTURES_BUDGET_S = 3.2      # 코인 하나당 전체 시도 예산(초)
+_FUTURES_REQ_TIMEOUT = 2.6   # 개별 요청 타임아웃(초)
+
+
+def _okx_get(path: str, params: Dict[str, str], timeout: float = _FUTURES_REQ_TIMEOUT) -> Optional[List[Any]]:
+    try:
+        r = requests.get(f"https://www.okx.com/api/v5{path}", params=params, headers=HEADERS, timeout=timeout)
+        if r.status_code != 200:
+            return None
+        j = r.json()
+        if str(j.get("code")) != "0":
+            return None
+        return j.get("data") or []
+    except Exception:
+        return None
+
+
+def _futures_symbol_candidates(coin: str, meta: Optional[Dict[str, Any]] = None) -> List[str]:
+    """업비트·빗썸 티커를 OKX 선물 심볼 후보로 정규화한다.
+    업비트 중복 상장 티커(UP2·MEME2·MET2 등)는 빗썸 티커(UP·MEME·MET)나 뒤 숫자를 뗀 이름도 시도한다."""
+    out: List[str] = []
+
+    def _add(s: Any) -> None:
+        t = re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+        if t and t not in out:
+            out.append(t)
+
+    coin = re.sub(r"[^A-Z0-9]", "", str(coin or "").upper())
+    _add(coin)
+    meta = meta or {}
+    _add(meta.get("coin"))
+    _add(meta.get("bithumb_coin"))
+    if re.fullmatch(r"[A-Z][A-Z0-9]*\d+", coin):
+        _add(re.sub(r"\d+$", "", coin))
+    return out
+
+
+def _fmt_signed_pct(v: Optional[float], nd: int = 2) -> str:
+    if v is None:
+        return "—"
+    if abs(v) < 0.0005:
+        return "0.0%"
+    s = f"{v:+.{nd}f}"
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s + "%"
+
+
+def _okx_futures_one(sym: str, timeout: float = _FUTURES_REQ_TIMEOUT) -> Optional[Dict[str, Any]]:
+    inst = f"{sym}-USDT-SWAP"
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+    res: Dict[str, Any] = {}
+    try:
+        futs = {
+            "fr": ex.submit(_okx_get, "/public/funding-rate", {"instId": inst}, timeout),
+            "oi": ex.submit(_okx_get, "/rubik/stat/contracts/open-interest-volume", {"ccy": sym, "period": "1H"}, timeout),
+            "ls": ex.submit(_okx_get, "/rubik/stat/contracts/long-short-account-ratio", {"ccy": sym, "period": "1H"}, timeout),
+        }
+        concurrent.futures.wait(list(futs.values()), timeout=timeout + 0.2)
+        for k, f in futs.items():
+            try:
+                res[k] = f.result(timeout=0) if f.done() else None
+            except Exception:
+                res[k] = None
+    except Exception:
+        return None
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+    fr_rows = res.get("fr") or []
+    oi_rows = res.get("oi") or []
+    ls_rows = res.get("ls") or []
+    if not fr_rows and not ls_rows:
+        return None  # OKX 선물 미상장 또는 일시 실패 → 조용히 None
+
+    funding_pct: Optional[float] = None
+    try:
+        if fr_rows and fr_rows[0].get("fundingRate") not in (None, ""):
+            funding_pct = round(float(fr_rows[0]["fundingRate"]) * 100.0, 4)
+    except Exception:
+        funding_pct = None
+
+    oi_1h: Optional[float] = None
+    oi_4h: Optional[float] = None
+    try:
+        if len(oi_rows) >= 2:
+            rows = sorted(oi_rows, key=lambda x: int(x[0]), reverse=True)
+            o0, o1 = float(rows[0][1]), float(rows[1][1])
+            if o1 > 0:
+                oi_1h = round((o0 - o1) / o1 * 100.0, 2)
+            if len(rows) >= 5:
+                o4 = float(rows[4][1])
+                if o4 > 0:
+                    oi_4h = round((o0 - o4) / o4 * 100.0, 2)
+    except Exception:
+        oi_1h, oi_4h = None, None
+
+    ratio: Optional[float] = None
+    long_pct: Optional[int] = None
+    try:
+        if ls_rows:
+            rows = sorted(ls_rows, key=lambda x: int(x[0]), reverse=True)
+            r0 = float(rows[0][1])
+            if r0 > 0:
+                ratio = round(r0, 2)
+                long_pct = int(round(r0 / (1.0 + r0) * 100.0))
+    except Exception:
+        ratio, long_pct = None, None
+
+    if funding_pct is None and ratio is None and oi_1h is None:
+        return None
+
+    # 롱 과열: 펀딩비 >= +0.03% 또는 롱/숏 비율 >= 2.4 / 숏 쏠림: 펀딩비 <= -0.01% 또는 롱/숏 비율 <= 0.85
+    long_hot = (funding_pct is not None and funding_pct >= 0.03) or (ratio is not None and ratio >= 2.4)
+    short_squeeze = (funding_pct is not None and funding_pct <= -0.01) or (ratio is not None and ratio <= 0.85)
+    if long_hot and short_squeeze:  # 신호가 엇갈리면 펀딩비 부호를 우선
+        long_hot = funding_pct is not None and funding_pct >= 0.03
+        short_squeeze = not long_hot
+
+    if long_hot:
+        severe = (funding_pct is not None and funding_pct >= 0.05) or (ratio is not None and ratio >= 3.0)
+        state, badge, tone = "long_hot", "롱 쏠림 주의", "warn"
+        tag = "⚠️ 롱 과열(휩쏘 주의)"
+        plain = "선물에서 롱(상승 베팅)이 많이 몰려 있어요. 이럴 때는 위아래로 흔드는 휩쏘가 나오기 쉬우니 추격매수는 조심하세요."
+        d_short, d_swing = (-6, -5) if severe else (-5, -4)
+    elif short_squeeze:
+        severe = (funding_pct is not None and funding_pct <= -0.03) or (ratio is not None and ratio <= 0.6)
+        state, badge, tone = "short_squeeze", "숏 스퀴즈 기대", "bull"
+        tag = "🔥 숏 쏠림(스퀴즈 기대)"
+        plain = "선물에서 숏(하락 베팅)이 많이 몰려 있어요. 반대로 튀어 오르는 숏 스퀴즈가 나올 수 있는 자리예요."
+        d_short, d_swing = (5, 4) if severe else (4, 3)
+    else:
+        state, badge, tone = "neutral", "균형", "neu"
+        tag = "선물 중립"
+        plain = "선물 시장은 한쪽으로 크게 쏠리지 않고 균형이에요. 선물 심리만으로는 방향을 바꾸지 않아요."
+        d_short, d_swing = 0, 0
+
+    fr_txt = _fmt_signed_pct(funding_pct, 3) if funding_pct is not None else "—"
+    oi_txt = _fmt_signed_pct(oi_1h, 2)
+    num_parts: List[str] = []
+    if funding_pct is not None:
+        num_parts.append(f"펀딩 {fr_txt}")
+    if long_pct is not None:
+        num_parts.append(f"롱 {long_pct}%")
+    if oi_1h is not None:
+        num_parts.append(f"OI {oi_txt}")
+    return {
+        "source": "OKX", "inst_id": inst,
+        "funding_rate": funding_pct, "funding_rate_txt": fr_txt,
+        "long_short_ratio": ratio, "long_pct": long_pct,
+        "short_pct": (100 - long_pct) if long_pct is not None else None,
+        "oi_change_pct": oi_1h, "oi_change_4h_pct": oi_4h, "oi_change_txt": oi_txt,
+        "state": state, "badge": badge, "tone": tone, "tag": tag, "plain": plain,
+        "prob_delta_short": d_short, "prob_delta_swing": d_swing,
+        "numbers": " · ".join(num_parts),
+    }
+
+
+def fetch_okx_futures_sentiment(coin: str, meta: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """OKX 공개 선물 데이터(펀딩비·OI 변화·롱/숏 비율)를 병렬·짧은 타임아웃으로 조회한다.
+    OKX 선물에 상장되지 않은 코인이나 API 실패 시 오류 없이 조용히 None을 돌려준다."""
+    key = re.sub(r"[^A-Z0-9]", "", str(coin or "").upper())
+    if not key:
+        return None
+    now = time.time()
+    hit = _FUTURES_CACHE.get(key)
+    if hit and (now - hit["ts"]) < _FUTURES_CACHE_TTL:
+        return hit["data"]
+    data: Optional[Dict[str, Any]] = None
+    try:
+        if meta is None:
+            meta = get_coin_universe().get(key) or {}
+        t0 = time.time()
+        for sym in _futures_symbol_candidates(key, meta)[:4]:
+            remain = _FUTURES_BUDGET_S - (time.time() - t0)
+            if remain <= 0.4:
+                break
+            data = _okx_futures_one(sym, timeout=min(_FUTURES_REQ_TIMEOUT, remain))
+            if data:
+                break
+    except Exception:
+        data = None
+    _FUTURES_CACHE[key] = {"ts": now, "data": data}
+    return data
+
+
 def _norm_kr_name(s: str) -> str:
     return re.sub(r"[\s()\[\]·,\-\[\]]", "", s or "")
 
@@ -1265,6 +1454,48 @@ def analyze_daily_candle(d_cs: Optional[List[Dict[str, Any]]], tf_label: str = "
 
 
 def summarize_tf_group(
+    tfs: List[Dict[str, Any]],
+    label: str,
+    entry_hint: Optional[str] = None,
+    c1m_cs: Optional[List[Dict[str, Any]]] = None,
+    daily_candle: Optional[Dict[str, Any]] = None,
+    weekly_candle: Optional[Dict[str, Any]] = None,
+    futures: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    res = _summarize_tf_group_core(
+        tfs, label, entry_hint=entry_hint, c1m_cs=c1m_cs,
+        daily_candle=daily_candle, weekly_candle=weekly_candle,
+    )
+    if not futures or "장기" in label:
+        return res
+    is_swing = "스윙" in label
+    delta = int(futures.get("prob_delta_swing" if is_swing else "prob_delta_short") or 0)
+    old_pct = int(res.get("pct") or 0)
+    new_pct = old_pct if not delta else int(round(max(12.0, min(90.0, old_pct + delta))))
+    out = dict(res)
+    out["pct"] = new_pct
+    text = res.get("text") or ""
+    if new_pct != old_pct:
+        text = text.replace(f"약 {old_pct}%", f"약 {new_pct}%")
+    state = futures.get("state")
+    tag = futures.get("tag") or ""
+    if state in ("long_hot", "short_squeeze"):
+        detail = []
+        if futures.get("funding_rate") is not None:
+            detail.append(f"펀딩 {futures.get('funding_rate_txt')}")
+        if futures.get("long_pct") is not None:
+            detail.append(f"롱 {futures.get('long_pct')}%")
+        text = text.rstrip() + f" {tag}" + (f" · {' · '.join(detail)}" if detail else "")
+        if state == "long_hot" and out.get("type") == "bull":
+            out["type"] = "warn"
+            text = text.replace("🟢 지금 진입 유리", "🟡 신중 진입", 1)
+    elif tag:
+        text = text.rstrip() + f" · ⚖️ {tag}"
+    out["text"] = text
+    return out
+
+
+def _summarize_tf_group_core(
     tfs: List[Dict[str, Any]],
     label: str,
     entry_hint: Optional[str] = None,
@@ -2267,9 +2498,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]
         tf_data = {}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        futures_sentiment = None
+        with concurrent.futures.ThreadPoolExecutor(max_workers=9) as ex:
+            fs_fut = ex.submit(fetch_okx_futures_sentiment, coin, coin_meta)
             for tf, res in ex.map(lambda t: (t, fetch_coin_candles(coin, t, exchange=exchange)), tfs):
                 tf_data[tf] = res
+            try:
+                futures_sentiment = fs_fut.result(timeout=3.6)
+            except Exception:
+                futures_sentiment = None
         d_pack = tf_data.get("1d") or {"is_usd": True, "rows": []}
         d_cs = d_pack["rows"]
         if not d_cs:
@@ -2422,9 +2659,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
                 "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
-                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m),
-                "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d),
+                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment),
+                "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment),
                 "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w),
+                **({"futures_sentiment": futures_sentiment} if futures_sentiment else {}),
             },
             "chart": chart_krw,
             "trailing_stop_levels": trailing_stop_levels,

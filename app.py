@@ -3123,13 +3123,17 @@ def _race_is_major(coin: str, major_rank: Dict[str, int]) -> bool:
 def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
     now = datetime.datetime.now(KST_TZ)
     now_ts = time.time()
-    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < 45:
+    hm = now.hour * 60 + now.minute
+    preopen = (8 * 60 + 50) <= hm < (9 * 60)
+    cache_ttl = 90.0 if preopen else 45.0
+    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < cache_ttl and _RACE_CACHE["data"].get("mode") == ("preopen" if preopen else "live"):
         return _RACE_CACHE["data"]
 
     uni = get_coin_universe()
     tickers = fetch_merged_coin_tickers(max_age=12.0)
     try:
-        get_coin_mcap_map()
+        if (not _MCAP_CACHE.get("map")) or (now_ts - float(_MCAP_CACHE.get("ts") or 0.0) > 3600.0):
+            get_coin_mcap_map()
     except Exception:
         pass
     major_rank: Dict[str, int] = _MCAP_CACHE.get("rank") or {}
@@ -3148,9 +3152,6 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
             excluded_major += 1
             continue
         eligible.append((c, meta, tk))
-
-    hm = now.hour * 60 + now.minute
-    preopen = (8 * 60 + 50) <= hm < (9 * 60)
 
     notes_base = [
         "BTC·ETH·XRP·SOL 등 시총 무거운 글로벌 메이저와 스테이블·거래유의(상폐주의) 코인은 후보에서 뺐어요.",
@@ -3270,13 +3271,13 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
             if cur <= 0 or vol24 < 30_000_000:
                 continue
             rng = (hi - lo) / lo * 100.0 if lo > 0 else 0.0
-            if rng >= 1.5 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):
+            if rng >= 2.0 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):
                 bt_short.append({"coin": c, "meta": meta, "venue": "bithumb", "row": row})
 
     # 빗썸: 60분봉에서 09:00 KST 시가·고점·09시 이후 거래대금·전일 세션 거래대금 계산 (병렬)
     bt_metrics: List[tuple] = []
     if bt_short:
-        ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=16)
         try:
             bt_futs = {ex_bt.submit(_bithumb_session_metrics, x["coin"], anchor, x["row"]["trade_price"]): x for x in bt_short}
             concurrent.futures.wait(list(bt_futs.keys()), timeout=16.0)

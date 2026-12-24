@@ -331,6 +331,11 @@ def get_coin_universe() -> Dict[str, Dict[str, Any]]:
             "on_upbit": False, "on_bithumb": True, "bithumb_coin": c,
             "warning": bool(d.get("warning")), "reasons": list(d.get("reasons") or []),
         }
+    for m in mp.values():
+        on_u, on_b = bool(m.get("on_upbit")), bool(m.get("on_bithumb"))
+        both = on_u and on_b
+        m["listed_both"] = both
+        m["exclusive_exchange"] = None if both else ("upbit" if on_u else ("bithumb" if on_b else None))
     if mp:
         _UNIVERSE_CACHE["ts"] = now
         _UNIVERSE_CACHE["map"] = mp
@@ -338,7 +343,27 @@ def get_coin_universe() -> Dict[str, Dict[str, Any]]:
 
 
 def coin_exchange_badge(exchange: str) -> str:
+    """경주마 픽처럼 거래소 시세 기준을 항상 보여줘야 하는 곳의 배지."""
     return "[빗썸]" if exchange == "bithumb" else "[업비트]"
+
+
+def coin_listing_badge(meta: Dict[str, Any]) -> str:
+    """검색·추천·상세용 거래소 배지: 한쪽 거래소에만 상장된 코인에만 붙이고, 양쪽 상장 코인은 빈 문자열."""
+    ex = meta.get("exclusive_exchange")
+    if ex == "upbit":
+        return "[업비트]"
+    if ex == "bithumb":
+        return "[빗썸]"
+    if meta.get("listed_both"):
+        return ""
+    on_u, on_b = bool(meta.get("on_upbit")), bool(meta.get("on_bithumb"))
+    if on_u and on_b:
+        return ""
+    if on_u:
+        return "[업비트]"
+    if on_b:
+        return "[빗썸]"
+    return "[빗썸]" if meta.get("exchange") == "bithumb" else ""
 
 
 def fetch_bithumb_price(coin: str) -> Optional[float]:
@@ -2245,6 +2270,8 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         return {
             "kind": "coin", "name": info["name"], "price_display": display_krw,
             "exchange": exchange, "exchange_label": ("빗썸" if exchange == "bithumb" else "업비트"),
+            "exchange_badge": coin_listing_badge(coin_meta),
+            "listed_both": bool(coin_meta.get("listed_both")), "exclusive_exchange": coin_meta.get("exclusive_exchange"),
             "market_warning": bool(coin_meta.get("warning")),
             "market_warning_reasons": list(coin_meta.get("reasons") or []),
             "price_usd": round(ref_last, 4) if is_usd_src else (round(display_krw / usdkrw, 4) if usdkrw else None),
@@ -2422,8 +2449,9 @@ def api_symbols():
     items: List[Dict[str, str]] = []
     for sym, meta in get_coin_universe().items():
         suffix = ""
-        if meta.get("exchange") == "bithumb":
-            suffix += " [빗썸]"
+        lb = coin_listing_badge(meta)
+        if lb:
+            suffix += f" {lb}"
         if meta.get("warning"):
             suffix += " 🚨유의"
         items.append({"query": sym, "label": f"{meta.get('name', sym)} ({sym}){suffix}", "tag": "코인"})
@@ -2457,8 +2485,9 @@ def api_search():
         if not (nm_c.startswith(q_clean) or c_up.startswith(q_up)) and not (q_clean in nm_c or q_up in c_up or (b_up and b_up.startswith(q_up))):
             continue
         suffix = ""
-        if meta.get("exchange") == "bithumb":
-            suffix += " [빗썸]"
+        lb = coin_listing_badge(meta)
+        if lb:
+            suffix += f" {lb}"
         if meta.get("warning"):
             suffix += " 🚨유의"
         item = {"query": sym, "label": f"{meta.get('name', sym)} ({sym}){suffix}", "tag": "코인"}
@@ -2747,6 +2776,7 @@ def fetch_merged_coin_tickers(max_age: float = 15.0) -> Dict[str, Dict[str, Any]
             "coin": c, "name": meta.get("name", c), "exchange": meta.get("exchange", "upbit"),
             "on_upbit": bool(meta.get("on_upbit")), "on_bithumb": bool(meta.get("on_bithumb")),
             "warning": bool(meta.get("warning")), "reasons": list(meta.get("reasons") or []),
+            "listed_both": bool(meta.get("listed_both")), "exclusive_exchange": meta.get("exclusive_exchange"),
             "upbit": u, "bithumb": b,
         }
     if mp:
@@ -2783,6 +2813,8 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             if vol_krw > 0 and cur > 0:
                 filtered.append((vol_krw, {
                     "market": f"KRW-{c}", "coin": c, "name": meta["name"], "exchange": exchange,
+                    "listed_both": bool(meta.get("listed_both")), "exclusive_exchange": meta.get("exclusive_exchange"),
+                    "on_upbit": bool(meta.get("on_upbit")), "on_bithumb": bool(meta.get("on_bithumb")),
                     "trade_price": cur, "signed_change_rate": row.get("signed_change_rate", 0),
                     "acc_trade_price_24h": vol_krw,
                 }))
@@ -2845,9 +2877,11 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 ei = _calc_pick_entry(c15, c1d, cur_p, fmt_krw_str)
                 mult = (fetch_usdkrw() or 1360.0) if sym == "BTC" else 1.0
                 wi = _calc_swing_entry(c1d, cur_p, fmt_krw_str, is_coin=True, is_btc=(sym == "BTC"), mult=mult)
+                listing_badge = coin_listing_badge(t)
                 base = {
                     "query": sym, "name": krw_coins.get(m, sym),
-                    "exchange": ex_name, "badge": coin_exchange_badge(ex_name),
+                    "exchange": ex_name, "badge": listing_badge, "exchange_badge": listing_badge,
+                    "listed_both": bool(t.get("listed_both")), "exclusive_exchange": t.get("exclusive_exchange"),
                     "price_txt": fmt_krw_str(cur_p),
                     "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
                     "vol_krw": float(t.get("acc_trade_price_24h", 0)),
@@ -3145,13 +3179,72 @@ def _race_is_major(coin: str, major_rank: Dict[str, int]) -> bool:
     return bool(rk is not None and rk <= 35)
 
 
+_RACE_TINGLE_VOL_RATIO = 2.0
+_RACE_TINGLE_CHG_PCT = 0.5
+
+
+def _race_tingle_metrics(coin: str, venue: str, now_kst: datetime.datetime) -> Optional[Dict[str, Any]]:
+    """08:50~08:59 출발 직전 꿈틀 감지.
+    최근 1분봉 거래대금이 직전 30분 평균의 2배 이상이거나 직전 봉 대비 +0.5% 이상 오르면 꿈틀."""
+    rows = fetch_krw_candles(coin, "1m", 32, exchange=venue)
+    if not rows or len(rows) < 5:
+        return None
+    last = rows[-1]
+    base = rows[-31:-1] if len(rows) >= 31 else rows[:-1]
+    base_vols = [float(r.get("v_krw") or 0.0) for r in base]
+    avg_vol = (sum(base_vols) / len(base_vols)) if base_vols else 0.0
+    last_vol = float(last.get("v_krw") or 0.0)
+    # 마지막 봉이 지금 진행 중인 분이면 지난 시간만큼 분당 페이스로 환산해서 평균과 비교한다.
+    vol_proj = last_vol
+    try:
+        lt = datetime.datetime.strptime(str(last.get("t") or ""), "%Y-%m-%d %H:%M").replace(tzinfo=KST_TZ)
+        if lt == now_kst.replace(second=0, microsecond=0):
+            elapsed = max(6.0, (now_kst - lt).total_seconds())
+            vol_proj = last_vol * min(60.0 / elapsed, 10.0)
+    except Exception:
+        pass
+    if avg_vol > 0:
+        vol_ratio = vol_proj / avg_vol
+    else:
+        vol_ratio = 99.0 if vol_proj > 0 else 0.0
+    prev_c = float(rows[-2].get("c") or 0.0)
+    last_c = float(last.get("c") or 0.0)
+    chg_pct = ((last_c / prev_c) - 1.0) * 100.0 if prev_c > 0 else 0.0
+    vol_up = vol_ratio >= _RACE_TINGLE_VOL_RATIO
+    price_up = chg_pct >= _RACE_TINGLE_CHG_PCT
+    return {
+        "vol_ratio": round(vol_ratio, 2), "chg_pct": round(chg_pct, 2),
+        "vol_up": bool(vol_up), "price_up": bool(price_up), "tingle": bool(vol_up or price_up),
+    }
+
+
+def _race_tingle_scan(picks: List[tuple], now_kst: datetime.datetime) -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    if not picks:
+        return out
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+    try:
+        futs = {ex.submit(_race_tingle_metrics, x["coin"], x["venue"], now_kst): x["coin"] for (x, _bw) in picks}
+        concurrent.futures.wait(list(futs.keys()), timeout=8.0)
+        for f, cc in futs.items():
+            if f.done() and not f.exception():
+                m = f.result()
+                if m:
+                    out[cc] = m
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    return out
+
+
 def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
     now = datetime.datetime.now(KST_TZ)
     now_ts = time.time()
     hm = now.hour * 60 + now.minute
-    preopen = (8 * 60 + 50) <= hm < (9 * 60)
-    cache_ttl = 90.0 if preopen else 45.0
-    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < cache_ttl and _RACE_CACHE["data"].get("mode") == ("preopen" if preopen else "live"):
+    preopen = (8 * 60 + 30) <= hm < (9 * 60)
+    tingle_window = (8 * 60 + 50) <= hm < (9 * 60)
+    phase = "preopen_tingle" if (preopen and tingle_window) else ("preopen_early" if preopen else "live")
+    cache_ttl = 45.0 if phase == "preopen_tingle" else (90.0 if phase == "preopen_early" else 45.0)
+    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < cache_ttl and _RACE_CACHE["data"].get("phase") == phase:
         return _RACE_CACHE["data"]
 
     uni = get_coin_universe()
@@ -3184,7 +3277,7 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
     ]
 
     if preopen:
-        # 08:50~08:59 출발 전 압축 후보: 전일 거래대금 5억 미만 + 일봉 볼린저밴드 폭 20% 이하
+        # 08:30~08:59 출발 전 압축 후보: 전일 거래대금 5억 미만 + 일봉 볼린저밴드 폭 20% 이하
         cands = []
         for c, meta, tk in eligible:
             venue = _pick_primary_venue(tk)
@@ -3227,35 +3320,71 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
 
         comp = [(x, bw) for (x, bw) in out_bw if bw <= 20.0]
         comp.sort(key=lambda t: t[1])
+        # 08:30~08:49는 분봉 추가 호출 없이 압축률 순, 08:50~08:59에만 🔥 꿈틀 감지를 돌린다.
+        picks_src = comp[:8]
+        tingle_map: Dict[str, Dict[str, Any]] = {}
+        if tingle_window and picks_src:
+            tingle_map = _race_tingle_scan(picks_src, now)
+            picks_src.sort(key=lambda t: (0 if (tingle_map.get(t[0]["coin"]) or {}).get("tingle") else 1, t[1]))
         items = []
-        for i, (x, bw) in enumerate(comp[:8]):
+        for i, (x, bw) in enumerate(picks_src):
             row = x["row"]
             cur = float(row.get("trade_price") or 0)
             chg = float(row.get("signed_change_rate") or 0) * 100.0
             vol_txt = _fmt_eok_krw(x["vol24"])
-            items.append({
+            tm = tingle_map.get(x["coin"]) or {}
+            tingled = bool(tm.get("tingle"))
+            badges = (["🔥 출발 직전 꿈틀"] if tingled else []) + [f"🔋 압축 {bw:.1f}%", "🌅 09:00 출발 대기"]
+            if tingled:
+                parts = []
+                if tm.get("vol_up"):
+                    parts.append(f"거래대금 직전 30분 평균의 {tm.get('vol_ratio', 0):.1f}배")
+                if tm.get("price_up"):
+                    parts.append(f"직전 봉 대비 +{tm.get('chg_pct', 0):.2f}%")
+                state_txt = "🔥 출발 직전 꿈틀 — " + (" · ".join(parts) if parts else "거래량·가격 움직임 감지")
+                meta_txt = f"최근 1분봉 거래대금 직전 30분 평균의 {tm.get('vol_ratio', 0):.1f}배 · 직전 봉 대비 {tm.get('chg_pct', 0):+.2f}% — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지"
+            else:
+                state_txt = f"🔋 일봉 볼린저 폭 {bw:.1f}% 압축 · 전일 거래대금 {vol_txt}" + (" · 아직 잠잠" if tingle_window else "")
+                meta_txt = "9시 직전까지 좁게 압축된 가벼운 알트 — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지"
+            item = {
                 "rank": i + 1, "query": x["coin"], "name": x["meta"]["name"], "kind": "coin",
                 "exchange": x["venue"], "exchange_badge": coin_exchange_badge(x["venue"]),
                 "price_txt": fmt_krw_str(cur), "chg_pct": round(chg, 2),
                 "bb_width_pct": round(float(bw), 2), "prev_vol_txt": vol_txt,
                 "state": "preopen",
-                "state_txt": f"🔋 일봉 볼린저 폭 {bw:.1f}% 압축 · 전일 거래대금 {vol_txt}",
-                "badges": [f"🔋 압축 {bw:.1f}%", "🌅 09:00 출발 대기"],
-                "meta": "9시 직전까지 좁게 압축된 가벼운 알트 — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지",
-            })
+                "state_txt": state_txt,
+                "badges": badges,
+                "meta": meta_txt,
+            }
+            if tingle_window:
+                item["tingle"] = tingled
+                if tm:
+                    item["tingle_vol_ratio"] = tm.get("vol_ratio")
+                    item["tingle_chg_pct"] = tm.get("chg_pct")
+            items.append(item)
+        if tingle_window:
+            mode_title = "🌅 출발 전 압축 후보 (08:30~08:59 · 08:50~08:59 🔥 꿈틀 감지)"
+            mode_desc = "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8 — 08:50~08:59에는 최근 1분봉 거래대금 2배↑·+0.5%↑ 종목에 🔥 꿈틀 배지를 달아 맨 위로 올려요"
+        else:
+            mode_title = "🌅 출발 전 압축 후보 (08:30~08:59)"
+            mode_desc = "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8 — 08:30~08:49는 압축률 순으로 빠르게 보여줘요"
+        criteria_txt = "전일 거래대금 5억 미만 · 일봉 볼린저밴드 폭 20% 이하 · 메이저/유의종목 제외"
+        if tingle_window:
+            criteria_txt += " · 08:50~08:59 🔥 꿈틀 우선 정렬"
         notes = [
-            "08:50~08:59 출발 전 후보: 전일 거래대금 1억~5억 미만(부족 시 3천만~) + 일봉 볼린저밴드(20일) 폭 20% 이하 압축 종목 Top 8.",
+            "08:30~08:59 출발 전 후보: 전일 거래대금 1억~5억 미만(부족 시 3천만~) + 일봉 볼린저밴드(20일) 폭 20% 이하 압축 종목 Top 8.",
+            "08:30~08:49는 압축률 순으로 빠르게 보여주고, 08:50~08:59에는 최근 1분봉 거래대금이 직전 30분 평균 대비 2배 이상 늘거나 직전 봉 대비 +0.5% 이상 올라오는 종목에 🔥 꿈틀 배지를 달아 맨 위로 정렬해요.",
             "09:00 시가가 압축 범위를 위로 뚫고 거래대금이 붙는지 확인한 뒤 들어가세요. 시가 이탈 시 짧은 칼손절, +15% 이상 추격 금지!",
         ] + notes_base
         data = {
-            "sub": "coins", "mode": "preopen",
-            "mode_title": "🌅 출발 전 압축 후보 (08:50~08:59)",
-            "mode_desc": "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8",
+            "sub": "coins", "mode": "preopen", "phase": phase,
+            "mode_title": mode_title,
+            "mode_desc": mode_desc,
             "as_of": now.strftime("%m/%d %H:%M KST"),
             "anchor": now.strftime("%m/%d 09:00"),
             "items": items, "notes": notes,
             "excluded": {"major": excluded_major, "warning": excluded_warn},
-            "criteria": "전일 거래대금 5억 미만 · 일봉 볼린저밴드 폭 20% 이하 · 메이저/유의종목 제외",
+            "criteria": criteria_txt,
         }
         _RACE_CACHE["ts"] = now_ts
         _RACE_CACHE["data"] = data
@@ -3459,7 +3588,7 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
         "빗썸은 일봉 기준시간이 00:00이라 09:00 시가·09시 이후 거래대금·전일 세션 거래대금을 빗썸 60분봉에서 직접 계산했어요 (현재 등락률은 빗썸 표기 기준).",
     ] + notes_base
     data = {
-        "sub": "coins", "mode": "live",
+        "sub": "coins", "mode": "live", "phase": phase,
         "mode_title": "🏇 실시간 출발 포착 (09:00 이후)",
         "mode_desc": "09:00 시가 대비 +2% 이상 & 거래대금 급증한 가벼운 김치·중소형 알트 Top 8",
         "as_of": now.strftime("%m/%d %H:%M KST"),

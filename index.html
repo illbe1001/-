@@ -241,6 +241,7 @@ body{
         <button class="chip" onclick="loadRacehorse(true)">🔄 새로고침</button>
       </div>
       <div class="race-warn">⚠️ 고위험 초단타(경주마) — 9시 직후 반짝 급등주라 윗꼬리 물리기 쉬워요. +15% 이상 추격 금지 · 시가 이탈 시 짧은 칼손절 필수 (어르신/초보 비추천)</div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin:8px 0 10px">🌅 <strong>장전 08:30~08:59</strong>엔 09:00 출발 전 압축 후보를 보여주고, <strong>08:50~08:59</strong>엔 최근 1분봉 거래대금이 직전 30분 평균의 2배 이상 늘거나 +0.5% 이상 오르는 종목에 <strong>🔥 출발 직전 꿈틀</strong> 배지를 달아 맨 위로 올려요. (08:30~08:49는 압축률 순)</div>
       <div id="race-meta" style="font-size:13px;color:var(--quiet);line-height:1.45;margin-bottom:10px"></div>
       <div id="race-loading" class="loading hidden">경주마 후보 포착 중... (10~30초 걸릴 수 있어요)</div>
       <div id="race-body"></div>
@@ -316,7 +317,7 @@ body{
       <div class="row-list">
         <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
           <span class="row-l">🌅 아침 단타 팁 (한국주식 · 코인)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>08:40~08:55 준비</strong> 밤사이 미국장(나스닥) 마감·관심 종목 타점만 체크 (8시대 프리마켓 패스)<br>• <strong>09:00~09:05 구경</strong> 코인 일봉 리셋·주식 개장 갭 흔들림 지나가기<br>• <strong>09:05~09:20 진입</strong> 방향 정해진 뒤 1·5분봉 1차 눌림·골크에 진입</span>
+          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>08:30~08:55 준비</strong> 밤사이 미국장(나스닥) 마감·관심 종목 타점만 체크 (장전 08:30~08:59 경주마 픽 압축 후보 · 08:50~08:59 🔥 꿈틀 체크, 8시대 프리마켓 패스)<br>• <strong>09:00~09:05 구경</strong> 코인 일봉 리셋·주식 개장 갭 흔들림 지나가기<br>• <strong>09:05~09:20 진입</strong> 방향 정해진 뒤 1·5분봉 1차 눌림·골크에 진입</span>
         </div>
         <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
           <span class="row-l">🇰🇷 한국주식 (09:00~15:30)</span>
@@ -1006,7 +1007,7 @@ function renderResult(d){
 
   const es = d.easy_signals;
   const favOn = isFav(currentQuery);
-  const exBadgeHtml = (isCoin && d.exchange === 'bithumb') ? ' <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">[빗썸]</span>' : '';
+  const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
   body.innerHTML = `
     ${mktWarnHtml}
@@ -2123,11 +2124,13 @@ function renderPicks(){
           const up = it.chg_pct >= 0;
           const rk = idx===0 ? '🥇 1위' : (idx===1 ? '🥈 2위' : (idx===2 ? '🥉 3위' : `${idx+1}위`));
           const probBadge = it.prob ? `<span class="badge ${it.prob>=70?'b-bull':'b-warn'}" style="margin-left:6px">상승확률 ${it.prob}%</span>` : '';
+          const pickExBadge = (it.exchange_badge !== undefined && it.exchange_badge !== null) ? it.exchange_badge : (it.exclusive_exchange === 'bithumb' ? '[빗썸]' : (it.exclusive_exchange === 'upbit' ? '[업비트]' : ''));
+          const pickExBadgeHtml = pickExBadge ? `<span class="race-badge ${pickExBadge.indexOf('빗썸')>=0?'ex-bt':'ex'}" style="margin-left:2px">${pickExBadge}</span>` : '';
           const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
           const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
           return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
-              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${it.exchange === 'bithumb' ? '<span class="race-badge ex-bt" style="margin-left:2px">[빗썸]</span>' : ''}${probBadge}</div>
+              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${pickExBadgeHtml}${probBadge}</div>
               ${statusLine}
               <div style="font-size:13px;color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
             </div>
@@ -2232,7 +2235,7 @@ function renderRacehorse(){
       <div style="font-size:13.5px;font-weight:800;color:var(--text)">${it.state_txt}</div>
       <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">현재 등락 ${it.chg_pct >= 0 ? '+' : ''}${it.chg_pct}% · ${it.meta}</div>
     </button>`;
-  }).join('') : `<div style="font-size:13.5px;color:var(--quiet);padding:10px 0;line-height:1.5">${isLive ? '지금은 09시 시가 대비 +2% 이상 & 거래대금 급증 조건에 맞는 경주마 후보가 없어요. 장이 출렁일 때 새로고침해 보세요.' : '지금은 압축 조건(전일 거래대금 5억 미만 · 볼린저 폭 20% 이하)에 맞는 후보가 없어요.'}</div>`;
+  }).join('') : `<div style="font-size:13.5px;color:var(--quiet);padding:10px 0;line-height:1.5">${isLive ? '지금은 09시 시가 대비 +2% 이상 & 거래대금 급증 조건에 맞는 경주마 후보가 없어요. 장이 출렁일 때 새로고침해 보세요.' : '지금은 장전 압축 조건(전일 거래대금 5억 미만 · 볼린저 폭 20% 이하)에 맞는 후보가 없어요. 08:50~08:59엔 🔥 꿈틀 종목을 맨 위로 보여줘요.'}</div>`;
   const notes = d.notes || [];
   body.innerHTML = `
     <div class="row-list">${listHtml}</div>
@@ -2364,7 +2367,7 @@ function renderTopAlertBanner(ev){
   // 1) 아침 단타 팁 (08:30 ~ 09:05)
   if(hhmm >= 830 && hhmm < 905){
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:05)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:40~08:55</b>: 전날 미장·코인·관심종목 자리 체크<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)</span></div>`;
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:05)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:30~08:55</b>: 전날 미장·코인·관심종목 자리 체크 · 경주마 픽 장전 압축 후보(08:30~08:59), 08:50~08:59엔 🔥 꿈틀 감지<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)</span></div>`;
     return;
   }
 

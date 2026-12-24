@@ -288,30 +288,47 @@ def get_bithumb_krw_list() -> List[Dict[str, str]]:
 
 def get_coin_universe() -> Dict[str, Dict[str, Any]]:
     """업비트 + 빗썸 원화 통합 종목 지도. 둘 다 상장이면 업비트가 대표 거래소.
-    coin -> {coin, name, exchange('upbit'|'bithumb'), on_upbit, on_bithumb, warning, reasons}"""
+    티커가 다른 동일 코인(예: 업비트 UP2 ↔ 빗썸 UP 슈퍼폼)은 한글명으로 묶어 중복을 막는다.
+    coin -> {coin, name, exchange('upbit'|'bithumb'), on_upbit, on_bithumb, bithumb_coin, warning, reasons}"""
     now = time.time()
     if _UNIVERSE_CACHE["map"] and now - _UNIVERSE_CACHE["ts"] < 300:
         return _UNIVERSE_CACHE["map"]
     up = get_upbit_krw_details()
     bt = get_bithumb_krw_details()
     mp: Dict[str, Dict[str, Any]] = {}
+    up_by_name: Dict[str, str] = {}
     for c, d in up.items():
-        b = bt.get(c) or {}
-        reasons = list(d.get("reasons") or [])
-        for rs in (b.get("reasons") or []):
-            if rs not in reasons:
-                reasons.append(rs)
+        nm_key = _norm_kr_name(d.get("name") or "")
+        if nm_key and nm_key not in up_by_name:
+            up_by_name[nm_key] = c
         mp[c] = {
             "coin": c, "name": d["name"], "exchange": "upbit",
-            "on_upbit": True, "on_bithumb": bool(b),
-            "warning": bool(reasons), "reasons": reasons,
+            "on_upbit": True, "on_bithumb": False, "bithumb_coin": None,
+            "warning": bool(d.get("reasons")), "reasons": list(d.get("reasons") or []),
         }
     for c, d in bt.items():
         if c in mp:
+            m = mp[c]
+            m["on_bithumb"] = True
+            m["bithumb_coin"] = c
+            for rs in (d.get("reasons") or []):
+                if rs not in m["reasons"]:
+                    m["reasons"].append(rs)
+            m["warning"] = bool(m["reasons"])
+            continue
+        nc = up_by_name.get(_norm_kr_name(d.get("name") or ""))
+        if nc and nc in mp:
+            m = mp[nc]
+            m["on_bithumb"] = True
+            m["bithumb_coin"] = c
+            for rs in (d.get("reasons") or []):
+                if rs not in m["reasons"]:
+                    m["reasons"].append(rs)
+            m["warning"] = bool(m["reasons"])
             continue
         mp[c] = {
             "coin": c, "name": d["name"], "exchange": "bithumb",
-            "on_upbit": False, "on_bithumb": True,
+            "on_upbit": False, "on_bithumb": True, "bithumb_coin": c,
             "warning": bool(d.get("warning")), "reasons": list(d.get("reasons") or []),
         }
     if mp:
@@ -539,6 +556,9 @@ def resolve_input(raw_q: str) -> Dict[str, str]:
     # 업비트 + 빗썸 원화 통합 목록에서 심볼 매칭 (동시 상장이면 업비트 우선)
     if q_up in uni:
         return _coin_info(q_up)
+    for c, meta in uni.items():
+        if (meta.get("bithumb_coin") or "").upper() == q_up:
+            return _coin_info(c)
     up_map = get_upbit_krw_names()
     if q_up in up_map:
         return _coin_info(q_up)
@@ -2433,7 +2453,8 @@ def api_search():
     for sym, meta in up_list.items():
         nm_c = re.sub(r"\s+", "", meta.get("name") or "")
         c_up = sym.upper()
-        if not (nm_c.startswith(q_clean) or c_up.startswith(q_up)) and not (q_clean in nm_c or q_up in c_up):
+        b_up = (meta.get("bithumb_coin") or "").upper()
+        if not (nm_c.startswith(q_clean) or c_up.startswith(q_up)) and not (q_clean in nm_c or q_up in c_up or (b_up and b_up.startswith(q_up))):
             continue
         suffix = ""
         if meta.get("exchange") == "bithumb":
@@ -2686,7 +2707,9 @@ def fetch_merged_coin_tickers(max_age: float = 15.0) -> Dict[str, Dict[str, Any]
         return _MERGED_TICKER_CACHE["map"]
     uni = get_coin_universe()
     up_keys = [f"KRW-{c}" for c, m in uni.items() if m.get("on_upbit")]
-    bt_keys = [f"KRW-{c}" for c, m in uni.items() if m.get("on_bithumb")]
+    bt_pairs = [(m.get("bithumb_coin") or c, c) for c, m in uni.items() if m.get("on_bithumb")]
+    bt_sym_to_coin = {bs: c for bs, c in bt_pairs}
+    bt_keys = [f"KRW-{bs}" for bs, _ in bt_pairs]
 
     def _get(url: str, keys: List[str], throttle: bool = False) -> List[Dict[str, Any]]:
         chunks = [keys[i : i + 100] for i in range(0, len(keys), 100)]
@@ -2712,7 +2735,8 @@ def fetch_merged_coin_tickers(max_age: float = 15.0) -> Dict[str, Dict[str, Any]
         up_rows = fu.result()
         bt_rows = fb.result()
     up_map = {str(r.get("market", ""))[4:]: _normalize_venue_ticker(r) for r in up_rows if str(r.get("market", "")).startswith("KRW-")}
-    bt_map = {str(r.get("market", ""))[4:]: _normalize_venue_ticker(r) for r in bt_rows if str(r.get("market", "")).startswith("KRW-")}
+    bt_raw = {str(r.get("market", ""))[4:]: _normalize_venue_ticker(r) for r in bt_rows if str(r.get("market", "")).startswith("KRW-")}
+    bt_map = {bt_sym_to_coin[s]: row for s, row in bt_raw.items() if s in bt_sym_to_coin}
     mp: Dict[str, Dict[str, Any]] = {}
     for c, meta in uni.items():
         u = up_map.get(c)
@@ -3003,6 +3027,7 @@ def api_picks():
 
 
 def _warm_picks_bg():
+    time.sleep(25)
     while True:
         for k in ("coins", "kr_stocks", "us_stocks"):
             try:
@@ -3188,10 +3213,10 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
 
         out_bw = []
         if pref:
-            ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+            ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
             try:
                 futs = [ex.submit(_calc_bw, x) for x in pref]
-                concurrent.futures.wait(futs, timeout=20.0)
+                concurrent.futures.wait(futs, timeout=45.0)
                 for f in futs:
                     if f.done() and not f.exception():
                         rr = f.result()
@@ -3242,7 +3267,7 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
     else:
         anchor = (now - datetime.timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     elapsed_min = max(15.0, min(1440.0, (now - anchor).total_seconds() / 60.0))
-    MIN_SINCE09 = 50_000_000
+    MIN_SINCE09 = 100_000_000
     SURGE_PACE = 1.3
 
     up_short = []
@@ -3268,7 +3293,7 @@ def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
             cur = row["trade_price"]
             hi, lo, o = row["high_price"], row["low_price"], row["opening_price"]
             vol24 = row["acc_trade_price_24h"]
-            if cur <= 0 or vol24 < 30_000_000:
+            if cur <= 0 or vol24 < 100_000_000:
                 continue
             rng = (hi - lo) / lo * 100.0 if lo > 0 else 0.0
             if rng >= 2.0 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):

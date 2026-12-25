@@ -206,14 +206,14 @@ body{
     <div class="cat-row-4">
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
-      <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
-      <button class="cat-btn" id="c-auto" onclick="switchCat('auto')">🤖 자동매매</button>
+      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽</button>
+      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
     </div>
     <div class="cat-row-4">
-      <button class="cat-btn" id="c-paper" onclick="switchCat('paper')">🎮 모의매매</button>
+      <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
+      <button class="cat-btn" id="c-auto" onclick="switchCat('auto')">🤖 자동매매</button>
       <button class="cat-btn" id="c-journal" onclick="switchCat('journal')">📒 매매일지</button>
-      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
-      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽</button>
+      <button class="cat-btn" id="c-paper" onclick="switchCat('paper')">🎮 모의매매</button>
     </div>
   </div>
 
@@ -320,8 +320,16 @@ body{
           <button class="chip" onclick="resetPaperPractice()">초기화</button>
         </div>
       </div>
-      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산되면 <strong>📒 매매일지</strong> 탭의 <strong>하루 매매일지</strong>에 자동으로 쌓여요.</div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산된 거래는 아래 <strong>📒 모의매매 일지</strong>에 날짜별로 자동으로 쌓여요. (실제 계좌 매매는 <strong>📒 매매일지</strong> 탭에 따로 남아요.)</div>
       <div id="paper-practice-box"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 class="sec-title" style="margin:0">📒 모의매매 일지</h3>
+        <button class="chip" onclick="renderPaperJournal()">🔄 새로고침</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">모의매매 연습장에서 <strong>청산된 거래만</strong> 날짜별로 모아 보여줘요. 매수가 → 청산가·청산 사유·승률·총 손익을 한눈에 복기해 보세요.</div>
+      <div id="paper-journal-body"></div>
     </div>
   </div>
 
@@ -334,6 +342,7 @@ body{
           <button class="chip" onclick="renderJournalTab()">🔄 새로고침</button>
         </div>
       </div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">실제 계좌에서 한 매매만 모아 보여줘요 — <strong>[🤖 자동]</strong> 자동매매 · <strong>[⚡ 반자동]</strong> 내 보유 매도 완료 · <strong>[✍️ 수동]</strong> 직접 기록. 모의매매 청산 기록은 <strong>🎮 모의매매</strong> 탭의 <strong>📒 모의매매 일지</strong>에 따로 있어요.</div>
       <div id="journal-form-box" class="hidden" style="margin-bottom:10px"></div>
       <div id="journal-body"></div>
     </div>
@@ -1824,8 +1833,8 @@ async function syncTradeJournalFromServer(){
     const js = await fetch('api/trade-journal').then(r => r.json());
     if(!js || !js.ok || !js.data) return;
     if(js.source === 'file' || js.source === 'memory' || js.source === 'state'){
-      const srv = js.data.entries || [];
-      const loc = loadTradeJournal().entries || [];
+      const srv = (js.data.entries || []).filter(e => !_isPracticeJournalEntry(e));
+      const loc = (loadTradeJournal().entries || []).filter(e => !_isPracticeJournalEntry(e));
       if(srv.length || !loc.length){
         const was = journalSynced;
         journalSynced = true;
@@ -1926,10 +1935,13 @@ function submitJournalForm(){
   renderTradeJournal();
   if(typeof notifyAlert === 'function') notifyAlert('📒 매매일지에 추가했어요', `${name} · ${retPct >= 0 ? '+' : ''}${retPct}% (${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}원)`);
 }
+function _isPracticeJournalEntry(e){
+  return Boolean(e) && (e.source === 'practice' || String(e.srcKey || '').startsWith('paper_'));
+}
 function renderTradeJournal(){
   const box = document.getElementById('journal-body');
   if(!box) return;
-  const all = loadTradeJournal().entries || [];
+  const all = (loadTradeJournal().entries || []).filter(e => !_isPracticeJournalEntry(e));
   const today = _paperDateKey();
   if(!journalDate) journalDate = today;
   const byDate = {};
@@ -1990,7 +2002,7 @@ function renderTradeJournal(){
       ${e.memo ? `<div style="font-size:12px;color:var(--text);line-height:1.45">📝 ${_escHtml(e.memo)}</div>` : ''}
       <div style="text-align:right"><button class="chip" style="font-size:11.5px;padding:4px 9px;min-height:30px" onclick="deleteTradeJournalEntry('${_escHtml(e.id)}')">삭제</button></div>
     </div>`;
-  }).join('') + `</div>` : `<div style="font-size:13px;color:var(--quiet);padding:10px 0;line-height:1.5">${dayAll.length ? '이 구분의 기록이 없어요.' : '이 날짜에는 기록이 없어요. 모의매매가 청산되면 자동으로 쌓이고, 실제 계좌 매매는 <strong>✍️ 수동 기록 추가</strong>로 남겨 보세요.'}</div>`;
+  }).join('') + `</div>` : `<div style="font-size:13px;color:var(--quiet);padding:10px 0;line-height:1.5">${dayAll.length ? '이 구분의 기록이 없어요.' : '이 날짜에는 실제 계좌 매매 기록이 없어요. 직접 매매는 <strong>✍️ 수동 기록 추가</strong>로 남기고, 모의매매 청산 기록은 <strong>🎮 모의매매 → 📒 모의매매 일지</strong>에서 볼 수 있어요.'}</div>`;
 
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2017,6 +2029,7 @@ function renderAutoTab(){
 }
 function renderPaperTab(){
   renderPaperPractice(true);
+  renderPaperJournal();
   syncAutoSettingsFromServer();
 }
 function renderJournalTab(){
@@ -2946,19 +2959,20 @@ function sellPaperManual(id){
     retPct: Number((netRet * 100).toFixed(2)), pnl, fee,
     signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
     isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
+    entryTime: pos.entryTime || '',
     closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
   };
   st.closed.unshift(closedRec);
   savePaperState(st);
-  journalFromPaperClose(pos, closedRec, false);
   renderPaperPractice(false);
-  renderTradeJournal();
+  renderPaperJournal();
 }
 function resetPaperPractice(){
   if(!confirm('모의매매 연습장 시드와 기록을 모두 초기화할까요? (내 시드 ' + getUserSeedMan().toLocaleString() + '만원)')) return;
   const seed = Math.round(getUserSeedMan() * 10000);
   savePaperState({ seed, cash: seed, pending: [], open: [], closed: [], missed: [] });
   renderPaperPractice(false);
+  renderPaperJournal();
 }
 async function syncPaperPracticePrices(qMap){
   const st = loadPaperState();
@@ -3081,11 +3095,10 @@ async function syncPaperPracticePrices(qMap){
         partial: sellAlloc < pos.alloc ? true : undefined,
         signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
         isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
+        entryTime: pos.entryTime || '',
         closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
       });
-      const closedRec = st.closed[0];
       changed = true;
-      journalFromPaperClose(pos, closedRec, true);
       if(sellAlloc < pos.alloc){
         pos.alloc = pos.alloc - sellAlloc;
         pos.tp1Done = true;
@@ -3102,33 +3115,103 @@ async function syncPaperPracticePrices(qMap){
     }
   }
   st.open = stillOpen;
-  if(changed){ savePaperState(st); renderTradeJournal(); }
+  if(changed){ savePaperState(st); renderPaperJournal(); }
   return st;
 }
-function journalFromPaperClose(pos, closedRec, isAutoExit){
-  try{
-    const entryKind = pos.entryKind || 'auto';
-    const tag = (entryKind === 'manual') ? 'manual' : (isAutoExit ? 'auto' : 'semi');
-    const isPartial = Boolean(closedRec.partial);
-    const srcKey = 'paper_' + (pos.id || '') + '_' + (closedRec.closedTs || Date.now()) + (isPartial ? '_part' : '');
-    addTradeJournalEntry({
-      date: closedRec.closedDate || _paperDateKey(closedRec.closedTs || Date.now()),
-      ts: closedRec.closedTs || Date.now(), tag,
-      name: closedRec.name, query: closedRec.query, kind: pos.kind || '',
-      mode: pos.mode || '', modeLabel: pos.modeLabel || '',
-      entry: closedRec.entry, exit: closedRec.exit, currency: closedRec.currency,
-      retPct: closedRec.retPct, pnl: closedRec.pnl, alloc: closedRec.alloc || pos.alloc,
-      entryTime: pos.entryTime || '', exitTime: closedRec.closedAt || _paperTime(),
-      entryReason: entryKind === 'manual' ? '직접 모의매수' : '타점 자동 예약 매수',
-      exitReason: closedRec.reason || (isAutoExit ? '자동 청산' : '수동 매도'),
-      memo: '', source: 'practice', srcKey,
-    });
-  }catch(_){}
-}
+// 모의매매 청산 기록은 실제 매매일지(hyodo_trade_journal_v1)에 넣지 않고, hyodo_paper_v1.closed 를
+// 📒 모의매매 일지(renderPaperJournal)가 그대로 읽어 보여준다.
 function posTp2Txt(p){
   const tpm = p.tpMode || (p.tp2 ? 'split' : 'tp1_all');
   if(tpm === 'split' && p.tp2 > 0 && !p.tp1Done) return ` / 2차 ${fmtHoldPrice(p.tp2, p.currency)}`;
   return '';
+}
+// 📒 모의매매 일지 — 모의매매 연습장(hyodo_paper_v1)에서 청산된 거래만 날짜별로 모아 본다
+let paperJournalDate = '';
+function _paperClosedList(st){
+  const list = [].concat(Array.isArray(st.closed) ? st.closed : [], Array.isArray(st.history) ? st.history : []);
+  const seen = new Set();
+  const out = [];
+  list.forEach((r) => {
+    if(!r) return;
+    const k = String(r.closedTs || r.ts || r.id || (r.closedDate || r.date || '') + '_' + (r.query || r.name || '') + '_' + (r.entry || '') + '_' + (r.exit || ''));
+    if(seen.has(k)) return;
+    seen.add(k);
+    const date = r.closedDate || r.date || _paperDateKey(r.closedTs || r.ts || Date.now());
+    out.push({ ...r, _date: date, _ts: Number(r.closedTs || r.ts || 0), _reason: r.reason || r.exitReason || '청산' });
+  });
+  out.sort((a, b) => b._ts - a._ts);
+  return out;
+}
+function setPaperJournalDate(v){ if(v){ paperJournalDate = v; renderPaperJournal(); } }
+function renderPaperJournal(){
+  const box = document.getElementById('paper-journal-body');
+  if(!box) return;
+  const st = loadPaperState();
+  const closed = _paperClosedList(st);
+  const today = _paperDateKey();
+  if(!closed.length){
+    box.innerHTML = `<div style="font-size:13px;color:var(--quiet);padding:8px 0;line-height:1.5">아직 모의매매 청산 기록이 없어요. 모의매매 연습장에서 자동 익절·손절 또는 수동 매도하면 여기에 날짜별로 쌓여요.</div>`;
+    return;
+  }
+  const byDate = {};
+  closed.forEach(c => { (byDate[c._date] = byDate[c._date] || []).push(c); });
+  if(!paperJournalDate || !byDate[paperJournalDate]) paperJournalDate = byDate[today] ? today : Object.keys(byDate).sort().reverse()[0];
+  const dayAll = byDate[paperJournalDate] || [];
+  const sumPnl = arr => arr.reduce((s, e) => s + (Number(e.pnl) || 0), 0);
+  const stat = arr => {
+    const wins = arr.filter(e => (Number(e.pnl) || 0) > 0).length;
+    return { wins, losses: arr.length - wins, rate: arr.length ? ((wins / arr.length) * 100).toFixed(1) + '%' : '-', pnl: sumPnl(arr) };
+  };
+  const ds = stat(dayAll), as = stat(closed);
+  const otherDates = Object.keys(byDate).filter(d => d !== paperJournalDate).sort().reverse();
+  const rows = dayAll.map(e => {
+    const pnl = Number(e.pnl) || 0, ret = Number(e.retPct) || 0;
+    const color = pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+    return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:5px;padding:11px 13px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div style="min-width:0;flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:5px">
+          <span class="jtag jtag-semi">🎮 모의</span>
+          ${e.modeLabel ? `<span class="badge b-neu" style="font-size:11.5px;padding:3px 7px">${_escHtml(e.modeLabel)}</span>` : ''}
+          <span style="font-size:14.5px;font-weight:800">${_escHtml(e.name || e.query || '')}</span>
+          ${e.partial ? '<span class="badge b-warn" style="font-size:11px;padding:2px 6px">1차 절반</span>' : ''}
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-size:13.5px;font-weight:800;color:${color}">${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%</div>
+          <div style="font-size:12px;color:${color};font-weight:700">${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}원</div>
+        </div>
+      </div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.45">${e.entry > 0 ? fmtHoldPrice(e.entry, e.currency || 'KRW') : '-'} → ${e.exit > 0 ? fmtHoldPrice(e.exit, e.currency || 'KRW') : '-'}</div>
+      <div style="font-size:12px;color:var(--quiet);line-height:1.45">${_escHtml(e._reason)}${e.closedAt ? ' (' + _escHtml(e.closedAt) + ')' : ''}${e.alloc > 0 ? ' · 금액 ' + Math.round(e.alloc).toLocaleString() + '원' : ''}${e.entryTime ? ' · 진입 ' + _escHtml(e.entryTime) : ''}</div>
+    </div>`;
+  }).join('');
+  const prevHtml = otherDates.length ? `
+    <details style="margin-top:10px">
+      <summary style="font-size:13px;font-weight:800;cursor:pointer;color:var(--quiet);padding:6px 0">📅 이전 날짜 보기 (${otherDates.length}일)</summary>
+      <div class="row-list" style="margin-top:6px">
+        ${otherDates.slice(0, 30).map(dk => {
+          const arr = byDate[dk] || []; const s = stat(arr);
+          return `<button class="pick-btn" style="min-height:44px;padding:9px 12px" onclick="setPaperJournalDate('${dk}')">
+            <span style="font-size:13.5px;font-weight:800">${dk}</span>
+            <span style="text-align:right;font-size:12.5px;font-weight:800;color:${s.pnl >= 0 ? 'var(--red)' : 'var(--blue)'}">${arr.length}건 · 승률 ${s.rate} · ${s.pnl >= 0 ? '+' : ''}${s.pnl.toLocaleString()}원</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </details>` : '';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <input type="date" value="${paperJournalDate}" onchange="setPaperJournalDate(this.value)" style="font-size:12.5px;padding:7px 9px;border-radius:10px;border:1px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);min-height:38px" />
+        <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="setPaperJournalDate('${today}')">오늘</button>
+      </div>
+      <span style="font-size:11.5px;color:var(--quiet)">누적 ${closed.length}건 · 승률 ${as.rate} · ${as.pnl >= 0 ? '+' : ''}${as.pnl.toLocaleString()}원</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:14.5px;font-weight:800;margin-top:2px;color:${ds.pnl >= 0 ? 'var(--red)' : 'var(--blue)'}">${ds.pnl >= 0 ? '+' : ''}${ds.pnl.toLocaleString()}원</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">승률 (${ds.wins}승 ${ds.losses}패)</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${ds.rate}</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">청산 건수</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${dayAll.length}건</div></div>
+    </div>
+    <div class="row-list" style="margin-top:8px">${rows}</div>
+    ${prevHtml}`;
 }
 async function renderPaperPractice(refreshPrices = false, qMap = null){
   const box = document.getElementById('paper-practice-box');

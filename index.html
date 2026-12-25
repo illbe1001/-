@@ -1036,6 +1036,10 @@ function toggleModePosition(mode, isChecked){
     }catch(_){}
     const inp = document.getElementById('avg-input');
     if(inp) inp.value = '';
+    const ai = document.getElementById('hold-invest-input');
+    if(ai) ai.value = '';
+    const qi = document.getElementById('hold-qty-input');
+    if(qi) qi.value = '';
     const hr = document.getElementById('hold-result');
     if(hr) hr.innerHTML = '';
     renderPlanBox();
@@ -1051,10 +1055,14 @@ function toggleModePosition(mode, isChecked){
   const modeNames = { scalp: '초단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
   const tp1 = z.tp || z.tp1 || z.sc1 || null;
   const tp2 = z.tp2 || z.sc2 || null;
+  const buyAmt = computeBuyAlloc();
+  const buyQty = buyAmt > 0 && entryVal > 0 ? _roundHoldQty(buyAmt / entryVal) : 0;
   const meta = {
     query: currentQuery,
     name: lastData.name || currentQuery,
     avg: entryVal,
+    investAmt: buyAmt > 0 ? buyAmt : 0,
+    qty: buyQty,
     currency: lastData.currency || 'KRW',
     kind: lastData.kind || 'coin',
     locked: true,
@@ -1081,6 +1089,10 @@ function toggleModePosition(mode, isChecked){
   }catch(_){}
   const inp = document.getElementById('avg-input');
   if(inp) inp.value = entryVal;
+  const ai = document.getElementById('hold-invest-input');
+  if(ai) ai.value = buyAmt > 0 ? buyAmt : '';
+  const qi = document.getElementById('hold-qty-input');
+  if(qi) qi.value = buyQty > 0 ? buyQty : '';
   renderHoldingResult(entryVal);
   renderPlanBox();
 }
@@ -1338,6 +1350,15 @@ function renderResult(d){
         <input class="search-input" id="avg-input" type="number" step="any" inputmode="decimal" placeholder="${d.currency==='USD' ? '예: 140.5 (달러)' : '예: 75000 (원)'}" />
         <button class="search-btn" onclick="calcHolding()">계산</button>
       </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">
+        <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet)">금액 (${d.currency==='USD' ? '달러' : '원'}, 선택)
+          <input class="search-input" id="hold-invest-input" type="number" step="any" inputmode="decimal" placeholder="${d.currency==='USD' ? '예: 1000 (달러)' : '예: 1000000 (원)'}" oninput="holdBoxSync('amt')" style="width:100%;margin-top:4px;min-height:44px;padding:10px 12px" />
+        </label>
+        <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet)">수량 (${d.kind==='coin' ? '개' : '주'}, 선택)
+          <input class="search-input" id="hold-qty-input" type="number" step="any" inputmode="decimal" placeholder="${d.kind==='coin' ? '예: 0.5 (개)' : '예: 10 (주)'}" oninput="holdBoxSync('qty')" style="width:100%;margin-top:4px;min-height:44px;padding:10px 12px" />
+        </label>
+      </div>
+      <div style="font-size:12px;color:var(--quiet);margin-top:5px;line-height:1.4">평단가만 넣어도 저장되고, 금액·수량 중 하나만 넣으면 평단가로 나머지가 자동 계산돼요.</div>
       <div id="hold-result" style="margin-top:10px"></div>
     </div>
 
@@ -1873,8 +1894,8 @@ function addTradeJournalEntry(entry){
     name: entry.name || entry.query || '', query: entry.query || '', kind: entry.kind || '',
     mode: entry.mode || '', modeLabel: entry.modeLabel || '',
     entry: Number(entry.entry) || 0, exit: Number(entry.exit) || 0, currency: entry.currency || 'KRW',
-    retPct: Math.round((Number(entry.retPct) || 0) * 100) / 100, pnl: Math.round(Number(entry.pnl) || 0),
-    alloc: Math.round(Number(entry.alloc) || 0), qty: entry.qty || null,
+    retPct: Math.round((Number(entry.retPct) || 0) * 100) / 100, pnl: entry.currency === 'USD' ? Math.round((Number(entry.pnl) || 0) * 100) / 100 : Math.round(Number(entry.pnl) || 0),
+    alloc: entry.currency === 'USD' ? Math.round((Number(entry.alloc) || 0) * 100) / 100 : Math.round(Number(entry.alloc) || 0), qty: entry.qty || null,
     memo: entry.memo || '',
     entryTime: entry.entryTime || '', exitTime: entry.exitTime || '',
     entryReason: entry.entryReason || '', exitReason: entry.exitReason || '',
@@ -1949,6 +1970,7 @@ function renderTradeJournal(){
   const dayAll = byDate[journalDate] || [];
   const dayEntries = journalFilter === 'all' ? dayAll : dayAll.filter(e => e.tag === journalFilter);
   const sumPnl = arr => arr.reduce((s, e) => s + (Number(e.pnl) || 0), 0);
+  const dayCur = (dayEntries.length && dayEntries.every(e => e.currency === 'USD')) ? 'USD' : 'KRW';
   const tot = sumPnl(dayEntries);
   const wins = dayEntries.filter(e => (Number(e.pnl) || 0) > 0).length;
   const losses = dayEntries.filter(e => (Number(e.pnl) || 0) <= 0).length;
@@ -1984,7 +2006,8 @@ function renderTradeJournal(){
     const reasonBits = [];
     if(e.entryReason) reasonBits.push(`진입: ${_escHtml(e.entryReason)}${e.entryTime ? ' (' + _escHtml(e.entryTime) + ')' : ''}`);
     if(e.exitReason) reasonBits.push(`청산: ${_escHtml(e.exitReason)}${e.exitTime ? ' (' + _escHtml(e.exitTime) + ')' : ''}`);
-    if(e.alloc > 0) reasonBits.push(`금액 ${Math.round(e.alloc).toLocaleString()}원`);
+    if(e.alloc > 0) reasonBits.push(e.currency === 'USD' ? `금액 $${Number(e.alloc).toLocaleString('en-US', {maximumFractionDigits: 2})}` : `금액 ${Math.round(e.alloc).toLocaleString()}원`);
+    if(e.qty > 0) reasonBits.push(`수량 ${Number(e.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${_holdQtyUnit(e.kind)}`);
     return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:5px;padding:11px 13px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div style="min-width:0;flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:5px">
@@ -1994,7 +2017,7 @@ function renderTradeJournal(){
         </div>
         <div style="text-align:right;flex-shrink:0">
           <div style="font-size:13.5px;font-weight:800;color:${pnlColor}">${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%</div>
-          <div style="font-size:12px;color:${pnlColor};font-weight:700">${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}원</div>
+          <div style="font-size:12px;color:${pnlColor};font-weight:700">${fmtHoldMoney(pnl, e.currency)}</div>
         </div>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);line-height:1.45">${entryTxt} → ${exitTxt}</div>
@@ -2014,7 +2037,7 @@ function renderTradeJournal(){
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${filterBtns}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">
-      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:14.5px;font-weight:800;margin-top:2px;color:${tot >= 0 ? 'var(--red)' : 'var(--blue)'}">${tot >= 0 ? '+' : ''}${tot.toLocaleString()}원</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:14.5px;font-weight:800;margin-top:2px;color:${tot >= 0 ? 'var(--red)' : 'var(--blue)'}">${fmtHoldMoney(tot, dayCur)}</div></div>
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">승률 (${wins}승 ${losses}패)</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${winRate}</div></div>
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">건수</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${dayEntries.length}건</div></div>
     </div>
@@ -2231,15 +2254,80 @@ function fmtHoldRange(v, cur){
   if(v === null || v === undefined || isNaN(v)) return '-';
   return `${fmtHoldPrice(v * 0.985, cur)} ~ ${fmtHoldPrice(v * 1.015, cur)}`;
 }
+// 💰 투자 금액·수량 도우미 (금액은 종목 통화 기준: 원/달러)
+function _roundHoldQty(v){
+  if(!(v > 0)) return 0;
+  const p = v >= 1 ? 4 : 6;
+  return Math.round(v * Math.pow(10, p)) / Math.pow(10, p);
+}
+function _holdQtyUnit(kind){ return kind === 'coin' ? '개' : '주'; }
+function fmtMoneyPlain(v, cur){
+  if(v === null || v === undefined || isNaN(v)) return '-';
+  return cur === 'USD' ? '$' + Number(v).toLocaleString('en-US', {maximumFractionDigits: 2}) : Math.round(Number(v)).toLocaleString('ko-KR') + '원';
+}
+function fmtHoldMoney(v, cur){
+  const n = Number(v) || 0;
+  const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+  const a = Math.abs(n);
+  return cur === 'USD' ? sign + '$' + a.toLocaleString('en-US', {maximumFractionDigits: 2}) : sign + Math.round(a).toLocaleString('ko-KR') + '원';
+}
+function holdAmountInfo(item){
+  const avg = Number(item && item.avg) || 0;
+  let investAmt = Number(item && item.investAmt) || 0;
+  let qty = Number(item && item.qty) || 0;
+  if(investAmt > 0 && !(qty > 0) && avg > 0) qty = investAmt / avg;
+  if(qty > 0 && !(investAmt > 0) && avg > 0) investAmt = qty * avg;
+  return { investAmt, qty };
+}
+function holdCalcPnl(investAmt, avg, curP, feeR, cur){
+  if(!(investAmt > 0) || !(avg > 0)) return null;
+  const raw = investAmt * (((curP - avg) / avg) - feeR);
+  return cur === 'USD' ? Math.round(raw * 100) / 100 : Math.round(raw);
+}
+function _numInputVal(id){
+  const el = document.getElementById(id);
+  if(!el) return 0;
+  return parseFloat(String(el.value).replace(/,/g, '').trim()) || 0;
+}
+// 평단가 점검 박스: 금액 ↔ 수량 자동 계산
+function holdBoxSync(src){
+  if(!lastData) return;
+  const avg = _numInputVal('avg-input');
+  const amtEl = document.getElementById('hold-invest-input');
+  const qtyEl = document.getElementById('hold-qty-input');
+  if(!amtEl || !qtyEl || !(avg > 0)) return;
+  if(src === 'amt'){
+    const amt = _numInputVal('hold-invest-input');
+    if(amt > 0) qtyEl.value = _roundHoldQty(amt / avg) || '';
+  } else {
+    const qty = _numInputVal('hold-qty-input');
+    if(qty > 0){
+      const cur = lastData.currency || 'KRW';
+      const amt = qty * avg;
+      amtEl.value = cur === 'USD' ? Math.round(amt * 100) / 100 : Math.round(amt);
+    }
+  }
+}
 
 function initHoldingBox(){
   const inp = document.getElementById('avg-input');
   if(!inp || !lastData) return;
   try{
     const saved = localStorage.getItem('hold_avg_' + currentQuery);
-    if(saved){ inp.value = saved; renderHoldingResult(parseFloat(saved)); }
+    if(saved){
+      inp.value = saved;
+      const meta = getLockedMeta(currentQuery) || {};
+      const info = holdAmountInfo({ avg: parseFloat(saved), investAmt: meta.investAmt, qty: meta.qty });
+      const amtEl = document.getElementById('hold-invest-input');
+      const qtyEl = document.getElementById('hold-qty-input');
+      if(amtEl && info.investAmt > 0) amtEl.value = Math.round(info.investAmt * 100) / 100;
+      if(qtyEl && info.qty > 0) qtyEl.value = _roundHoldQty(info.qty);
+      renderHoldingResult(parseFloat(saved));
+    }
   }catch(_){}
   inp.addEventListener('keydown', e => { if(e.key==='Enter') calcHolding(); });
+  const qtyEl = document.getElementById('hold-qty-input');
+  if(qtyEl) qtyEl.addEventListener('keydown', e => { if(e.key==='Enter') calcHolding(); });
 }
 
 function calcHolding(){
@@ -2255,6 +2343,15 @@ function calcHolding(){
     renderPlanBox();
     return;
   }
+  const cur = lastData.currency || 'KRW';
+  let investAmt = _numInputVal('hold-invest-input');
+  let qty = _numInputVal('hold-qty-input');
+  if(investAmt > 0 && !(qty > 0)) qty = _roundHoldQty(investAmt / val);
+  if(qty > 0 && !(investAmt > 0)) investAmt = cur === 'USD' ? Math.round(qty * val * 100) / 100 : Math.round(qty * val);
+  const amtEl = document.getElementById('hold-invest-input');
+  const qtyEl = document.getElementById('hold-qty-input');
+  if(amtEl) amtEl.value = investAmt > 0 ? Math.round(investAmt * 100) / 100 : '';
+  if(qtyEl) qtyEl.value = qty > 0 ? _roundHoldQty(qty) : '';
   try{
     const prev = getLockedMeta(currentQuery) || {};
     localStorage.setItem('hold_avg_' + currentQuery, String(val));
@@ -2263,8 +2360,10 @@ function calcHolding(){
       query: currentQuery,
       name: lastData.name || currentQuery,
       avg: val,
-      currency: lastData.currency || 'KRW',
+      currency: cur,
       kind: lastData.kind || 'coin',
+      investAmt: investAmt > 0 ? investAmt : 0,
+      qty: qty > 0 ? _roundHoldQty(qty) : 0,
       stopMode: prev.stopMode || getDefaultStopModeFor(currentMode),
       tpMode: prev.tpMode || getDefaultTpModeFor(currentMode)
     }));
@@ -2325,20 +2424,27 @@ function openHoldSellForm(idx, q, ev){
   const d = cached && cached.data;
   const curP = d ? Number(d.price_display || 0) : Number(item.avg || 0);
   const cur = (d && d.currency) || item.currency || 'KRW';
-  const defAlloc = computeBuyAlloc();
+  const info = holdAmountInfo(item);
+  const defAlloc = info.investAmt > 0 ? Math.round(info.investAmt * 100) / 100 : (cur === 'USD' ? '' : computeBuyAlloc());
+  const qtyUnit = _holdQtyUnit(item.kind);
+  const holdLine = info.investAmt > 0
+    ? `💰 보유: ${fmtMoneyPlain(info.investAmt, cur)}${info.qty > 0 ? ` · 수량 ${_roundHoldQty(info.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${qtyUnit}` : ''}`
+    : '';
   holdSellCtx[idx] = { q };
   box.classList.remove('hidden');
   box.innerHTML = `
     <div style="padding:10px 11px;border-radius:10px;background:var(--fill)">
       <div style="font-size:12.5px;color:var(--quiet);margin-bottom:6px;line-height:1.45">매도가와 금액을 확인하고 남길 구분을 골라 주세요. 기록하면 보유 목록에서 빠지고 📒 매매일지(오늘 날짜)에 쌓여요.</div>
+      ${holdLine ? `<div style="font-size:12.5px;font-weight:800;margin-bottom:6px;line-height:1.45">${holdLine}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
         <label style="font-size:12px;font-weight:800;color:var(--quiet)">매도가 (${cur})
-          <input id="hjf-exit-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${curP > 0 ? curP : ''}" />
+          <input id="hjf-exit-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${curP > 0 ? curP : ''}" oninput="holdSellPreview(${idx})" />
         </label>
-        <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (원)
-          <input id="hjf-alloc-${idx}" class="j-input" type="number" inputmode="numeric" step="1000" value="${defAlloc || ''}" />
+        <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (${cur === 'USD' ? '달러' : '원'})
+          <input id="hjf-alloc-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${defAlloc || ''}" oninput="holdSellPreview(${idx})" />
         </label>
       </div>
+      <div id="hjf-pnl-${idx}" style="font-size:12px;font-weight:800;margin-top:6px;line-height:1.45;color:var(--quiet)"></div>
       <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet);margin-top:8px">청산 사유
         <input id="hjf-reason-${idx}" class="j-input" placeholder="예: 목표가 도달 · 손절선 이탈 · 직접 매도" />
       </label>
@@ -2351,6 +2457,24 @@ function openHoldSellForm(idx, q, ev){
       </div>
       <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">⚡ 반자동 = 자동 손절/익절 기준을 따라 청산 · ✍️ 수동 = 내가 직접 판 것</div>
     </div>`;
+  holdSellPreview(idx);
+}
+function holdSellPreview(idx){
+  const ctx = holdSellCtx[idx];
+  if(!ctx) return;
+  const item = getAllHoldings().find(x => x.query === ctx.q);
+  const el = document.getElementById('hjf-pnl-' + idx);
+  if(!item || !el) return;
+  const exitP = Number(document.getElementById('hjf-exit-' + idx)?.value) || 0;
+  const alloc = Number(document.getElementById('hjf-alloc-' + idx)?.value) || 0;
+  const avg = Number(item.avg || 0);
+  const cur = item.currency || 'KRW';
+  const feeR = getFeeRate(item.kind || (cur === 'KRW' ? 'kr_stock' : 'us_stock'), cur);
+  if(!(exitP > 0) || !(alloc > 0) || !(avg > 0)){ el.textContent = ''; return; }
+  const pnl = cur === 'USD' ? Math.round(alloc * ((exitP - avg) / avg - feeR) * 100) / 100 : Math.round(alloc * ((exitP - avg) / avg - feeR));
+  const qty = _roundHoldQty(alloc / avg);
+  el.textContent = `예상 실현손익 ${fmtHoldMoney(pnl, cur)} · 수량 ${qty.toLocaleString(undefined, {maximumFractionDigits: 6})}${_holdQtyUnit(item.kind)} (일지 총 손익에 합산돼요)`;
+  el.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
 }
 // 카드 바깥 ✅ 매도/익절 버튼 → 자세히를 펼쳐 매도 완료 폼으로 이동
 function openHoldSellFromCard(idx, q, ev){
@@ -2378,13 +2502,16 @@ function submitHoldSell(idx, tag, ev){
   const cur = item.currency || 'KRW';
   const feeR = getFeeRate(item.kind || (cur === 'KRW' ? 'kr_stock' : 'us_stock'), cur);
   const retPct = avg > 0 ? Math.round((((exitP - avg) / avg) - feeR) * 10000) / 100 : 0;
+  const sellQty = (alloc > 0 && avg > 0) ? _roundHoldQty(alloc / avg) : (Number(item.qty) || null);
+  const pnlRaw = alloc * ((exitP - avg) / Math.max(1e-9, avg) - feeR);
+  const pnlVal = cur === 'USD' ? Math.round(pnlRaw * 100) / 100 : Math.round(pnlRaw);
   addTradeJournalEntry({
     date: _paperDateKey(), ts: Date.now(), tag: tag === 'semi' ? 'semi' : 'manual',
     name: item.name || q, query: q, kind: item.kind || '',
     mode: item.mode || '', modeLabel: item.modeLabel || '',
     entry: avg, exit: exitP, currency: cur, retPct,
-    pnl: Math.round(alloc * ((exitP - avg) / Math.max(1e-9, avg) - feeR)),
-    alloc, memo, entryTime: item.lockedAt || '', exitTime: _paperTime(),
+    pnl: pnlVal,
+    alloc, qty: sellQty || null, memo, entryTime: item.lockedAt || '', exitTime: _paperTime(),
     entryReason: item.locked ? '내 보유 등록 (진입 시점 고정 타점)' : '내 보유 평단 등록',
     exitReason: reason, source: 'holding',
     srcKey: 'hold_' + q + '_' + Date.now(),
@@ -2392,7 +2519,7 @@ function submitHoldSell(idx, tag, ev){
   try{ localStorage.removeItem('hold_avg_' + q); localStorage.removeItem('hold_meta_' + q); }catch(_){}
   delete holdSellCtx[idx];
   journalDate = _paperDateKey();
-  if(typeof notifyAlert === 'function') notifyAlert('📒 매매일지에 남겼어요', `${item.name || q} · ${retPct >= 0 ? '+' : ''}${retPct}% · ${tag === 'semi' ? '[⚡ 반자동]' : '[✍️ 수동]'}`);
+  if(typeof notifyAlert === 'function') notifyAlert('📒 매매일지에 남겼어요', `${item.name || q} · ${retPct >= 0 ? '+' : ''}${retPct}% · ${fmtHoldMoney(pnlVal, cur)} · ${tag === 'semi' ? '[⚡ 반자동]' : '[✍️ 수동]'}`);
   renderHoldingsView();
   renderTradeJournal();
 }
@@ -2430,10 +2557,54 @@ function toggleHoldDetail(idx){
   const el = document.getElementById('hold-det-' + idx);
   if(el) el.classList.toggle('hidden');
 }
+// 보유 카드 안 금액·수량 편집용 ctx
+const holdCardCtx = {};
+function holdCardSync(idx, src){
+  const c = holdCardCtx[idx];
+  if(!c) return;
+  const amtEl = document.getElementById('hold-card-amt-' + idx);
+  const qtyEl = document.getElementById('hold-card-qty-' + idx);
+  if(!amtEl || !qtyEl || !(c.avg > 0)) return;
+  if(src === 'amt'){
+    const amt = parseFloat(String(amtEl.value).replace(/,/g, '').trim()) || 0;
+    if(amt > 0) qtyEl.value = _roundHoldQty(amt / c.avg) || '';
+  } else {
+    const qty = parseFloat(String(qtyEl.value).replace(/,/g, '').trim()) || 0;
+    if(qty > 0){
+      const amt = qty * c.avg;
+      amtEl.value = c.cur === 'USD' ? Math.round(amt * 100) / 100 : Math.round(amt);
+    }
+  }
+}
+function saveHoldAmtQty(q, idx, ev){
+  if(ev) ev.stopPropagation();
+  const c = holdCardCtx[idx] || {};
+  const avg = Number(c.avg) || 0;
+  const cur = c.cur || 'KRW';
+  const amtEl = document.getElementById('hold-card-amt-' + idx);
+  const qtyEl = document.getElementById('hold-card-qty-' + idx);
+  let amt = parseFloat(String(amtEl && amtEl.value).replace(/,/g, '').trim()) || 0;
+  let qty = parseFloat(String(qtyEl && qtyEl.value).replace(/,/g, '').trim()) || 0;
+  if(amt > 0 && !(qty > 0) && avg > 0) qty = _roundHoldQty(amt / avg);
+  if(qty > 0 && !(amt > 0) && avg > 0) amt = cur === 'USD' ? Math.round(qty * avg * 100) / 100 : Math.round(qty * avg);
+  const prev = getLockedMeta(q) || {};
+  try{ localStorage.setItem('hold_meta_' + q, JSON.stringify({ ...prev, query: q, investAmt: amt > 0 ? amt : 0, qty: qty > 0 ? _roundHoldQty(qty) : 0 })); }catch(_){}
+  if(q === currentQuery && lastData){
+    const ai = document.getElementById('hold-invest-input');
+    const qi = document.getElementById('hold-qty-input');
+    if(ai) ai.value = amt > 0 ? Math.round(amt * 100) / 100 : '';
+    if(qi) qi.value = qty > 0 ? _roundHoldQty(qty) : '';
+    const avgInp = document.getElementById('avg-input');
+    if(avgInp && avgInp.value) renderHoldingResult(parseFloat(avgInp.value));
+  }
+  if(typeof notifyAlert === 'function') notifyAlert('💰 금액·수량 저장', `${c.name || q} · ${amt > 0 ? fmtMoneyPlain(amt, cur) : '-'}${qty > 0 ? ' · ' + _roundHoldQty(qty).toLocaleString(undefined, {maximumFractionDigits: 6}) + _holdQtyUnit(c.kind) : ''}`);
+  renderHoldingsView();
+}
 
 async function renderHoldingsView(){
   renderFeeCfgBox();
   renderHoldSettingsBox();
+  Object.keys(holdCardCtx).forEach(k => delete holdCardCtx[k]);
   const body = document.getElementById('holds-body');
   if(!body) return;
   const list = getAllHoldings();
@@ -2470,6 +2641,10 @@ async function renderHoldingsView(){
     const feeR = getFeeRate(d.kind, cur);
     const pct = (((curP - item.avg) / item.avg) - feeR) * 100;
     const isGain = pct >= 0;
+    const amtInfo = holdAmountInfo(item);
+    const evalPnl = holdCalcPnl(amtInfo.investAmt, item.avg, curP, feeR, cur);
+    const qtyUnit = _holdQtyUnit(item.kind);
+    holdCardCtx[idx] = { q: item.query, name: d.name || item.name || item.query, avg: Number(item.avg || 0), cur, kind: item.kind || d.kind || '' };
     const sw = (d.modes && (d.modes[item.mode] || d.modes.long || d.modes.swing_long)?.zones) || {};
     const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
     const liveTp1 = sw.tp1 || sw.sc1 || null;
@@ -2599,17 +2774,36 @@ async function renderHoldingsView(){
       }
     }
 
+    const amtQtyHtml = `
+      <div style="margin-top:10px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div style="font-size:13px;font-weight:800">💰 투자 금액 · 수량</div>
+          <div style="font-size:12.5px;font-weight:800;color:${evalPnl === null ? 'var(--quiet)' : (evalPnl >= 0 ? 'var(--green)' : 'var(--red)')}">${evalPnl === null ? '금액을 넣으면 평가손익이 계산돼요' : `평가손익 ${fmtHoldMoney(evalPnl, cur)}`}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+          <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (${cur === 'USD' ? '달러' : '원'})
+            <input id="hold-card-amt-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${amtInfo.investAmt > 0 ? Math.round(amtInfo.investAmt * 100) / 100 : ''}" oninput="holdCardSync(${idx}, 'amt')" />
+          </label>
+          <label style="font-size:12px;font-weight:800;color:var(--quiet)">수량 (${qtyUnit})
+            <input id="hold-card-qty-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${amtInfo.qty > 0 ? _roundHoldQty(amtInfo.qty) : ''}" oninput="holdCardSync(${idx}, 'qty')" />
+          </label>
+        </div>
+        <button class="chip" style="margin-top:8px;width:100%;font-weight:800;font-size:12.5px;padding:8px 10px" onclick="saveHoldAmtQty('${item.query}', ${idx}, event)">💾 금액·수량 저장</button>
+      </div>`;
+
     return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:8px" onclick="toggleHoldDetail(${idx})">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
           <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${d.name}</span>${lockedTag}<span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
-          <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)} <small>(수수료 ${(feeR*100).toFixed(2)}% 반영)</small></div>
+          <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)} <small>(수수료 ${(feeR*100).toFixed(2)}% 반영)</small>${amtInfo.qty > 0 ? ` · ${_roundHoldQty(amtInfo.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${qtyUnit}` : ''}</div>
+          ${amtInfo.investAmt > 0 ? `<div style="font-size:12.5px;color:var(--quiet);margin-top:2px">투자금 ${fmtMoneyPlain(amtInfo.investAmt, cur)}</div>` : ''}
           <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
           ${protectHtml}
           ${breachHtml}
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
           <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}%</span>
+          ${evalPnl !== null ? `<span style="font-size:12px;font-weight:800;color:${evalPnl >= 0 ? 'var(--green)' : 'var(--red)'};white-space:nowrap">${fmtHoldMoney(evalPnl, cur)}</span>` : ''}
           <button class="chip" data-hold-sell="1" style="${isTpReached ? 'padding:5px 10px;font-size:12.5px;font-weight:900;background:var(--green);color:var(--card);box-shadow:0 0 0 2px rgba(16,185,129,.28)' : 'padding:4px 8px;font-size:12px;font-weight:800'}" onclick="openHoldSellFromCard(${idx}, '${item.query}', event)">${isTpReached ? '✅ 익절' : '✅ 매도'}</button>
           <button class="chip" style="padding:4px 8px;font-size:12px" onclick="removeHolding('${item.query}', event)">삭제</button>
         </div>
@@ -2619,6 +2813,7 @@ async function renderHoldingsView(){
         ${hitBanner}
         ${stopTpHtml}
         ${detailHtml}
+        ${amtQtyHtml}
         ${sellJournalHtml}
         <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
       </div>
@@ -3432,6 +3627,11 @@ function renderHoldingResult(avg){
   const pct = (((curP - avg) / avg) - feeR) * 100;
   const isGain = pct >= 0;
   const lm = getLockedMeta(currentQuery);
+  const amtInfo = holdAmountInfo({ avg, investAmt: lm && lm.investAmt, qty: lm && lm.qty });
+  const evalPnl = holdCalcPnl(amtInfo.investAmt, avg, curP, feeR, cur);
+  const amtLine = amtInfo.investAmt > 0
+    ? `<div style="font-size:12.5px;color:var(--quiet);margin:-2px 0 8px;line-height:1.45">💰 투자 ${fmtMoneyPlain(amtInfo.investAmt, cur)} · ${_roundHoldQty(amtInfo.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${_holdQtyUnit(lastData.kind)} · <strong style="color:${evalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">평가손익 ${fmtHoldMoney(evalPnl, cur)}</strong></div>`
+    : '';
   const sw = (lastData.modes && lastData.modes.swing_long && lastData.modes.swing_long.zones) || {};
   const dy = (lastData.modes && lastData.modes.day && lastData.modes.day.zones) || {};
   const tp1 = (lm && lm.locked && lm.lockedTp1) ? lm.lockedTp1 : (sw.tp1 || sw.sc1 || dy.tp || curP * 1.12);
@@ -3462,6 +3662,7 @@ function renderHoldingResult(avg){
           <span style="font-size:14px;font-weight:800">📌 ${lm.modeLabel} 고정 타점 (${lm.lockedAt || ''})</span>
           <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
         </div>
+        ${amtLine}
         <div class="row-list">
           <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(lm.lockedEntryText || fmtHoldPrice(avg, cur))}</span></div>
           <div class="row-item"><span class="row-l">손절가(기본)</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(lm.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
@@ -3523,6 +3724,7 @@ function renderHoldingResult(avg){
         <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
         <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
       </div>
+      ${amtLine}
       ${lockedBar}
       ${stopTpSummaryHtml}
       <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px;font-weight:700">${getWaveOutlook(lastData, isGain)}</div>

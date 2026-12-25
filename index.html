@@ -1056,12 +1056,14 @@ function toggleModePosition(mode, isChecked){
   const tp1 = z.tp || z.tp1 || z.sc1 || null;
   const tp2 = z.tp2 || z.sc2 || null;
   const buyAmt = computeBuyAlloc();
-  const buyQty = buyAmt > 0 && entryVal > 0 ? _roundHoldQty(buyAmt / entryVal) : 0;
+  const curKind = lastData.currency || 'KRW';
+  const canAutoBuy = buyAmt > 0 && entryVal > 0 && curKind === 'KRW';
+  const buyQty = canAutoBuy ? _roundHoldQty(buyAmt / entryVal) : 0;
   const meta = {
     query: currentQuery,
     name: lastData.name || currentQuery,
     avg: entryVal,
-    investAmt: buyAmt > 0 ? buyAmt : 0,
+    investAmt: canAutoBuy ? buyAmt : 0,
     qty: buyQty,
     currency: lastData.currency || 'KRW',
     kind: lastData.kind || 'coin',
@@ -1090,7 +1092,7 @@ function toggleModePosition(mode, isChecked){
   const inp = document.getElementById('avg-input');
   if(inp) inp.value = entryVal;
   const ai = document.getElementById('hold-invest-input');
-  if(ai) ai.value = buyAmt > 0 ? buyAmt : '';
+  if(ai) ai.value = canAutoBuy ? buyAmt : '';
   const qi = document.getElementById('hold-qty-input');
   if(qi) qi.value = buyQty > 0 ? buyQty : '';
   renderHoldingResult(entryVal);

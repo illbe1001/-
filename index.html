@@ -209,7 +209,9 @@ body{
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
       <button class="cat-btn" id="c-auto" onclick="switchCat('auto')">🤖 자동매매</button>
     </div>
-    <div class="cat-row-2">
+    <div class="cat-row-4">
+      <button class="cat-btn" id="c-paper" onclick="switchCat('paper')">🎮 모의매매</button>
+      <button class="cat-btn" id="c-journal" onclick="switchCat('journal')">📒 매매일지</button>
       <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
       <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽</button>
     </div>
@@ -276,7 +278,7 @@ body{
 
   <div id="view-auto" class="hidden">
     <div class="card" style="padding:14px 16px">
-      <details id="auto-settings-details" style="margin:0">
+      <details id="auto-settings-details" open style="margin:0">
         <summary style="font-size:16px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span>⚙️ 자동매매 · 전략 설정</span>
           <span id="auto-settings-summary" style="font-size:12px;font-weight:700;color:var(--quiet)">불러오는 중...</span>
@@ -285,22 +287,51 @@ body{
       </details>
     </div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <h3 class="sec-title" style="margin:0">🎮 모의매매 · 자동/반자동 현황</h3>
+      <h3 class="sec-title" style="margin:0 0 8px">🤖 자동 · ⚡ 반자동 이렇게 나뉘어요</h3>
+      <div class="row-list">
+        <div class="row-item" style="display:block">
+          <div style="font-size:13.5px;font-weight:800">🤖 자동매매</div>
+          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">위에서 켠 모드와 진입 기준대로 <strong>paper_trade.py</strong>가 자동으로 매수·청산하고, 결과는 <strong>📒 매매일지</strong>에 [🤖 자동]으로 쌓여요.</div>
+        </div>
+        <div class="row-item" style="display:block">
+          <div style="font-size:13.5px;font-weight:800">⚡ 반자동</div>
+          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">종목은 직접 고르고 손절·익절 기준만 맡겨요. <strong>💼 내 보유</strong>에서 <strong>매도 완료 · 일지에 남기기</strong>를 누르면 [⚡ 반자동]으로 기록돼요.</div>
+        </div>
+        <div class="row-item" style="display:block">
+          <div style="font-size:13.5px;font-weight:800">✍️ 수동</div>
+          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">직접 산·판 매매는 <strong>📒 매매일지</strong> 탭의 <strong>✍️ 수동 기록 추가</strong>로 남겨요.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+        <button class="chip" style="font-weight:800" onclick="switchCat('paper')">🎮 모의매매 연습장</button>
+        <button class="chip" style="font-weight:800" onclick="switchCat('journal')">📒 매매일지</button>
+        <button class="chip" style="font-weight:800" onclick="switchCat('holds')">💼 내 보유</button>
+      </div>
+      <div id="auto-conn-status" style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.45"></div>
+    </div>
+  </div>
+
+  <div id="view-paper" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 class="sec-title" style="margin:0">🎮 모의매매 연습장</h3>
         <div style="display:flex;gap:6px">
           <button class="chip" onclick="renderPaperPractice(true)">🔄 시세체크</button>
           <button class="chip" onclick="resetPaperPractice()">초기화</button>
         </div>
       </div>
-      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산되면 아래 <strong>📒 하루 매매일지</strong>에 자동으로 쌓여요.</div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산되면 <strong>📒 매매일지</strong> 탭의 <strong>하루 매매일지</strong>에 자동으로 쌓여요.</div>
       <div id="paper-practice-box"></div>
     </div>
+  </div>
+
+  <div id="view-journal" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">📒 하루 매매일지</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="chip" onclick="toggleJournalForm()">✍️ 수동 기록 추가</button>
-          <button class="chip" onclick="renderTradeJournal(true)">🔄 새로고침</button>
+          <button class="chip" onclick="renderJournalTab()">🔄 새로고침</button>
         </div>
       </div>
       <div id="journal-form-box" class="hidden" style="margin-bottom:10px"></div>
@@ -520,18 +551,22 @@ function switchCat(cat){
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', alerts:'c-alerts', race:'c-race'};
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', paper:'c-paper', journal:'c-journal', alerts:'c-alerts', race:'c-race'};
   document.getElementById(idMap[cat]).classList.add('active');
 
   const isPick = (cat === 'scalp' || cat === 'swing');
   const isHold = (cat === 'holds');
   const isAuto = (cat === 'auto');
+  const isPaper = (cat === 'paper');
+  const isJournal = (cat === 'journal');
   const isAlert = (cat === 'alerts');
   const isRace = (cat === 'race');
-  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAuto || isAlert || isRace);
+  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAuto || isPaper || isJournal || isAlert || isRace);
   document.getElementById('view-picks').classList.toggle('hidden', !isPick);
   document.getElementById('view-holds').classList.toggle('hidden', !isHold);
   document.getElementById('view-auto').classList.toggle('hidden', !isAuto);
+  document.getElementById('view-paper').classList.toggle('hidden', !isPaper);
+  document.getElementById('view-journal').classList.toggle('hidden', !isJournal);
   document.getElementById('view-alerts').classList.toggle('hidden', !isAlert);
   document.getElementById('view-race').classList.toggle('hidden', !isRace);
 
@@ -545,6 +580,10 @@ function switchCat(cat){
     renderHoldingsView();
   } else if(isAuto){
     renderAutoTab();
+  } else if(isPaper){
+    renderPaperTab();
+  } else if(isJournal){
+    renderJournalTab();
   } else if(isAlert){
     renderAlertsView();
   } else {
@@ -967,7 +1006,7 @@ function renderPlanBox(){
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="reservePaperPractice()">${_buyBtnLabel('reserve')}</button>
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="buyPaperPracticeNow()">${_buyBtnLabel('now')}</button>
     </div>
-    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('auto')">🤖 자동매매 · 모의매매 보러가기</button>
+    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('paper')">🎮 모의매매 연습장 보러가기</button>
     <div id="paper-action-msg" style="font-size:12.5px;color:var(--green);margin-top:6px;font-weight:700"></div>`;
 }
 
@@ -1461,10 +1500,10 @@ const AUTO_SETTINGS_DEFAULTS = {
   },
 };
 const AUTO_MODE_INFO = [
-  { id: 'scalp', icon: '⚡', name: '초단타 (5분)', desc: '5분봉 자동매매. 수수료가 많이 나가 백테스트상 손실(-10.9%)이라 꺼 두는 걸 추천해요.', offBadge: true },
-  { id: 'day', icon: '🔥', name: '코인 단타 (15분)', desc: '코인만 자동매매. 상승장 6개월 백테스트 +12.0%.', offBadge: false },
-  { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '코인·주식 1~4주 스윙. 백테스트 승률 80~85%.', offBadge: false },
-  { id: 'long', icon: '🏔️', name: '장기 (월·주봉)', desc: '3~6개월 이상 장기 보유.', offBadge: false },
+  { id: 'scalp', icon: '⚡', name: '초단타 (5분)', desc: '5분봉 잦은 매매로 수수료 부담 큼', rec: 'OFF 추천', recTone: 'off' },
+  { id: 'day', icon: '🔥', name: '코인 단타 (15분)', desc: '상승장 +12% · 1차 전량 익절 추천', rec: 'ON 추천', recTone: 'on' },
+  { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '승률 80~85% · 분할익절/파동손절 추천', rec: 'ON 추천', recTone: 'on' },
+  { id: 'long', icon: '🏔️', name: '장기 (월·주봉)', desc: '직접 고른 뒤 분할·손절만 맡기기 추천', rec: '반자동 추천', recTone: 'semi' },
 ];
 const AUTO_TP_CHOICES = [
   { id: 'tp1_all', icon: '🎯', short: '1차에 전량 익절' },
@@ -1577,8 +1616,8 @@ async function syncAutoSettingsFromServer(){
   renderAutoSettingsBox();
 }
 function refreshAfterAutoSettingsChange(){
-  const autoEl = document.getElementById('view-auto');
-  if(autoEl && !autoEl.classList.contains('hidden') && document.getElementById('paper-practice-box')) renderPaperPractice(false);
+  const paperEl = document.getElementById('view-paper');
+  if(paperEl && !paperEl.classList.contains('hidden') && document.getElementById('paper-practice-box')) renderPaperPractice(false);
   const holdsEl = document.getElementById('view-holds');
   if(holdsEl && !holdsEl.classList.contains('hidden')) renderHoldingsView();
   if(lastData && currentQuery && typeof renderPlanBox === 'function') renderPlanBox();
@@ -1631,10 +1670,13 @@ function renderAutoSettingsBox(){
   if(!sumEl || !box) return;
   const cfg = loadAutoSettings();
   sumEl.textContent = autoSettingsSummary(cfg);
+  const connEl = document.getElementById('auto-conn-status');
+  if(connEl) connEl.innerHTML = `🔌 설정 연결 상태: ${autoSettingsSync === 'synced' ? '이 폰 + 서버(auto_trade_config.json)에 저장됨' : '이 폰에만 저장됨 (서버 동기화 대기)'} · 자동매매 실행은 <strong>paper_trade.py</strong>가 돌 때만 일어나요.`;
 
   const modeRows = AUTO_MODE_INFO.map(mi => {
     const m = cfg.modes[mi.id];
-    const badge = mi.offBadge ? `<span class="badge ${m.enabled ? 'b-warn' : 'b-neu'}" style="font-size:11px;padding:3px 7px">OFF 권장</span>` : '';
+    const recCls = mi.recTone === 'on' ? (m.enabled ? 'b-bull' : 'b-warn') : (mi.recTone === 'semi' ? 'b-warn' : (m.enabled ? 'b-warn' : 'b-neu'));
+    const badge = `<span class="badge ${recCls}" style="font-size:11px;padding:3px 7px;white-space:nowrap;margin-left:3px">${mi.rec}</span>`;
     return `<div class="row-item" style="align-items:center;gap:10px;padding:11px 13px">
       <div style="min-width:0;flex:1">
         <div style="font-size:14.5px;font-weight:800">${mi.icon} ${mi.name} ${badge}</div>
@@ -1971,9 +2013,14 @@ function renderTradeJournal(){
 
 function renderAutoTab(){
   renderAutoSettingsBox();
-  renderTradeJournal();
+  syncAutoSettingsFromServer();
+}
+function renderPaperTab(){
   renderPaperPractice(true);
   syncAutoSettingsFromServer();
+}
+function renderJournalTab(){
+  renderTradeJournal();
   syncTradeJournalFromServer();
 }
 function getUserSeedMan(){
@@ -2336,6 +2383,8 @@ function openFromHold(q, kind){
   document.getElementById('view-main').classList.remove('hidden');
   document.getElementById('view-holds').classList.add('hidden');
   document.getElementById('view-auto').classList.add('hidden');
+  document.getElementById('view-paper').classList.add('hidden');
+  document.getElementById('view-journal').classList.add('hidden');
   runAnalyze(q);
 }
 
@@ -3533,6 +3582,8 @@ function openFromPick(q, kind){
   document.getElementById('view-race').classList.add('hidden');
   document.getElementById('view-holds').classList.add('hidden');
   document.getElementById('view-auto').classList.add('hidden');
+  document.getElementById('view-paper').classList.add('hidden');
+  document.getElementById('view-journal').classList.add('hidden');
   document.getElementById('view-alerts').classList.add('hidden');
   runAnalyze(q);
 }
@@ -4119,13 +4170,17 @@ function toggleTheme(){
   setInterval(() => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
     const isAutoVisible = !document.getElementById('view-auto').classList.contains('hidden');
+    const isPaperVisible = !document.getElementById('view-paper').classList.contains('hidden');
+    const isJournalVisible = !document.getElementById('view-journal').classList.contains('hidden');
     if(!document.hidden){
       bgTick++;
       renderTopAlertBanner(window.initialData?.upcoming_alert);
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
       if(!document.getElementById('view-race').classList.contains('hidden') && bgTick % 2 === 0) loadRacehorse(true);
-      if(isAutoVisible){ renderPaperPractice(true); renderTradeJournal(); }
+      if(isPaperVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
+      if(isJournalVisible) renderTradeJournal();
+      else if(isAutoVisible) renderAutoSettingsBox();
       if(bgTick % 2 === 0){
         checkStrongPickSignals();
         checkHoldingAlertsBg();

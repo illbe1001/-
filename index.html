@@ -1067,6 +1067,78 @@ function switchTf(groupId, idx){
   }
 }
 
+// ── 🕳️ 안 메워진 갭 · 비트코인 CME 갭 카드 ─────────────────────────────
+function fmtEokShort(won){
+  const abs = Math.abs(Number(won || 0));
+  if(abs >= 1e8){
+    const eok = Math.floor(abs / 1e8);
+    const man = Math.round((abs % 1e8) / 1e4);
+    if(man >= 10000) return (eok + 1).toLocaleString() + '억';
+    return man > 0 ? eok.toLocaleString() + '억 ' + man.toLocaleString() + '만' : eok.toLocaleString() + '억';
+  }
+  return Math.round(abs / 1e4).toLocaleString() + '만';
+}
+function renderGapsCard(d){
+  const g = d.gaps;
+  if(!g) return '';
+  const isCme = g.type === 'cme';
+  const above = g.above || [];
+  const below = g.below || [];
+  const title = isCme ? '🕳️ 비트코인 CME 갭 (선물 주말 빈 자리)' : '🕳️ 안 메워진 갭 (가격이 메우러 가는 자리)';
+  const lead = isCme
+    ? '주말에 선물(CME) 시장이 쉬면서 생긴 가격 빈칸이에요. 비트코인은 이 빈칸을 메우러 가는 경우가 많아요.'
+    : ('최근 ' + (g.checked || 120) + '거래일 일봉에서 아직 다 메우지 못한 가격 빈칸이에요. 가격은 빈칸을 메우러 가는 습성이 있어요.');
+  const fmtUsd0 = (v) => '$' + Math.round(Number(v || 0)).toLocaleString('en-US');
+  const fmtRange = (x) => {
+    if(isCme){
+      return fmtUsd0(x.lo_usd) + ' ~ ' + fmtUsd0(x.hi_usd)
+        + ' <span style="color:var(--quiet);font-weight:700">(약 ' + fmtEokShort(x.lo_krw) + ' ~ ' + fmtEokShort(x.hi_krw) + ' 원)</span>';
+    }
+    return fmtStock(x.lo, g.currency) + ' ~ ' + fmtStock(x.hi, g.currency);
+  };
+  const rowHtml = (x, side) => {
+    const dist = Number(x.dist_pct || 0);
+    const distTxt = (dist >= 0 ? '+' : '') + dist.toFixed(1) + '% ' + (dist >= 0 ? '위' : '아래');
+    const filled = Number(x.filled_pct || 0);
+    let fillTxt = '아직 그대로';
+    if(filled > 0){
+      let orig = '';
+      if(isCme && x.orig_lo_usd !== undefined){
+        orig = ' · 원래 갭 ' + fmtUsd0(x.orig_lo_usd) + ' ~ ' + fmtUsd0(x.orig_hi_usd) + ' 중 남은 구간';
+      } else if(!isCme && x.orig_lo !== undefined){
+        orig = ' · 원래 갭 ' + fmtStock(x.orig_lo, g.currency) + ' ~ ' + fmtStock(x.orig_hi, g.currency) + ' 중 남은 구간';
+      }
+      fillTxt = filled + '% 메워짐' + orig;
+    }
+    const whenTxt = x.date + ' 생김 · 갭 폭 ' + x.gap_pct + '%' + (isCme ? ' · 주말 갭' : '') + ' · ' + fillTxt;
+    return '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:5px;padding:11px 13px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+      + '<span style="font-size:14px;font-weight:800;line-height:1.35">' + fmtRange(x) + '</span>'
+      + '<span class="badge ' + (side === 'above' ? 'b-warn' : 'b-bull') + '" style="font-size:11.5px;flex-shrink:0">' + distTxt + '</span>'
+      + '</div>'
+      + '<div style="font-size:12.5px;color:var(--quiet);line-height:1.45">' + whenTxt + '</div>'
+      + '</div>';
+  };
+  const aboveHtml = above.length
+    ? '<div style="font-size:13px;font-weight:800;margin:12px 0 6px;line-height:1.4">⬆️ 위쪽 갭 · 올라갈 때 메우러 가기 쉬운 자리 <span style="color:var(--quiet);font-weight:700">(목표·저항)</span></div>'
+      + '<div class="row-list">' + above.map(x => rowHtml(x, 'above')).join('') + '</div>'
+    : '';
+  const belowHtml = below.length
+    ? '<div style="font-size:13px;font-weight:800;margin:12px 0 6px;line-height:1.4">⬇️ 아래쪽 갭 · 내려올 때 메우러 오기 쉬운 자리 <span style="color:var(--quiet);font-weight:700">(조정 주의·지지)</span></div>'
+      + '<div class="row-list">' + below.map(x => rowHtml(x, 'below')).join('') + '</div>'
+    : '';
+  const quietTxt = isCme ? '최근 주말 갭 중 아직 안 메워진 큰 갭 없음' : ('최근 ' + (g.checked || 120) + '거래일 사이 안 메워진 큰 갭 없음');
+  const footTxt = isCme
+    ? ('※ CME 선물 기준 · 지금 CME ' + fmtUsd0(g.cme_price_usd) + ' (약 ' + fmtEokShort(g.cme_price_krw) + ' 원) · 원화는 업비트 원화/달러 비율(₩' + Math.round(Number(g.fx_krw || 0)).toLocaleString('ko-KR') + ')로 환산')
+    : ('※ 최근 ' + (g.checked || 120) + '거래일 일봉에서 갭 폭 ' + (g.min_gap_pct || 0.5) + '% 이상만 봤어요.');
+  return '<div class="card">'
+    + '<h3 class="sec-title">' + title + '</h3>'
+    + '<div style="font-size:13px;color:var(--quiet);line-height:1.5;margin-bottom:2px">' + lead + '</div>'
+    + ((above.length || below.length) ? (aboveHtml + belowHtml) : ('<div style="font-size:13.5px;font-weight:700;color:var(--quiet);padding:8px 0 2px">' + quietTxt + '</div>'))
+    + '<div style="font-size:12px;color:var(--quiet);margin-top:10px;line-height:1.45">' + footTxt + '</div>'
+    + '</div>';
+}
+
 function renderResult(d){
   const body = document.getElementById('body');
   const up = d.chg_pct >= 0;
@@ -1215,6 +1287,8 @@ function renderResult(d){
         </div>
       </details>
     </div>
+
+    ${renderGapsCard(d)}
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>

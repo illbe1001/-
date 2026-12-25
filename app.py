@@ -1241,6 +1241,221 @@ def fetch_yahoo_candles(symbol: str, tf: str) -> List[Dict[str, Any]]:
     return out[-200:]
 
 
+def _gap_round(v: float, currency: str = "USD") -> float:
+    """갭 가격 표시용 반올림 (원화는 정수, 달러는 소수 2자리)."""
+    return round(float(v)) if currency == "KRW" else round(float(v), 2)
+
+
+def detect_stock_unfilled_gaps(
+    d_cs: List[Dict[str, Any]],
+    cur_price: Optional[float] = None,
+    lookback: int = 120,
+    min_gap_pct: float = 0.5,
+    min_remain_pct: float = 0.2,
+    max_each_side: int = 2,
+    currency: str = "USD",
+) -> Dict[str, Any]:
+    """주식 일봉에서 아직 완전히 메우지 못한 갭(미메움 갭)을 찾는다.
+
+    - 위쪽 갭(저항·메우러 갈 목표 자리): 이전 봉 저가 > 다음 봉 고가로 뚫린 하락 갭.
+      이후 어느 봉의 고가도 이전 봉 저가에 닿지 못했으면 미메움. 부분만 메워졌으면 남은 구간으로 축소.
+    - 아래쪽 갭(지지·내려와 메울 자리): 이전 봉 고가 < 다음 봉 저가로 띄운 상승 갭.
+      이후 어느 봉의 저가도 이전 봉 고가에 닿지 못했으면 미메움.
+    현재가에서 가까운 위/아래 갭을 최대 max_each_side개씩 가격·퍼센트·발생일과 함께 돌려준다.
+    """
+    cs = list(d_cs or [])[-max(1, int(lookback)):]
+    empty = {"type": "stock", "currency": currency, "above": [], "below": [],
+             "checked": len(cs), "min_gap_pct": min_gap_pct}
+    if len(cs) < 10:
+        return empty
+    try:
+        cur = float(cur_price) if cur_price else float(cs[-1]["c"])
+    except Exception:
+        return empty
+    if not cur or cur <= 0:
+        return empty
+
+    raw: List[Dict[str, Any]] = []
+    for i in range(len(cs) - 1):
+        p, n = cs[i], cs[i + 1]
+        try:
+            ph, pl, pc = float(p["h"]), float(p["l"]), float(p["c"])
+            nh, nl = float(n["h"]), float(n["l"])
+        except Exception:
+            continue
+        if pl > nh:
+            gap_lo, gap_hi, is_down_gap = nh, pl, True   # 하락 갭 → 위쪽 빈칸(저항)
+        elif ph < nl:
+            gap_lo, gap_hi, is_down_gap = ph, nl, False  # 상승 갭 → 아래쪽 빈칸(지지)
+        else:
+            continue
+        width = gap_hi - gap_lo
+        if width <= 0 or pc <= 0:
+            continue
+        gap_pct = width / pc * 100.0
+        if gap_pct < min_gap_pct:
+            continue
+        after = cs[i + 2:]
+        if is_down_gap:
+            highmax = max([float(x["h"]) for x in after], default=nh)
+            if highmax >= gap_hi:
+                continue  # 이미 전부 메워짐
+            rem_lo, rem_hi = max(gap_lo, highmax), gap_hi
+        else:
+            lowmin = min([float(x["l"]) for x in after], default=nl)
+            if lowmin <= gap_lo:
+                continue  # 이미 전부 메워짐
+            rem_lo, rem_hi = gap_lo, min(gap_hi, lowmin)
+        rem_w = rem_hi - rem_lo
+        if rem_w <= 0:
+            continue
+        rem_pct = rem_w / cur * 100.0
+        # 거의 다 메워져 남은 조각이 너무 작으면 뺀다
+        if rem_pct < min_remain_pct or rem_w < 0.25 * width:
+            continue
+        mid = (rem_lo + rem_hi) / 2.0
+        side = "above" if mid >= cur else "below"
+        dist_pct = (rem_lo - cur) / cur * 100.0 if side == "above" else (rem_hi - cur) / cur * 100.0
+        raw.append({
+            "side": side, "date": n.get("t"),
+            "lo": _gap_round(rem_lo, currency), "hi": _gap_round(rem_hi, currency),
+            "orig_lo": _gap_round(gap_lo, currency), "orig_hi": _gap_round(gap_hi, currency),
+            "gap_pct": round(gap_pct, 2), "remain_pct": round(rem_pct, 2),
+            "dist_pct": round(dist_pct, 2),
+            "filled_pct": round(max(0.0, min(100.0, (1.0 - rem_w / width) * 100.0))),
+        })
+
+    above = sorted([g for g in raw if g["side"] == "above"], key=lambda g: g["lo"])[:max_each_side]
+    below = sorted([g for g in raw if g["side"] == "below"], key=lambda g: g["hi"], reverse=True)[:max_each_side]
+    return {"type": "stock", "currency": currency, "above": above, "below": below,
+            "checked": len(cs), "min_gap_pct": min_gap_pct}
+
+
+_BTC_CME_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _fetch_btc_cme_daily(force: bool = False) -> Optional[Dict[str, Any]]:
+    """CME 비트코인 선물(BTC=F) 일봉을 5분 캐시로 가져온다. 실패 시 직전 캐시(또는 None)."""
+    now = time.time()
+    hit = _BTC_CME_CACHE.get("data")
+    if hit and not force and (now - float(_BTC_CME_CACHE.get("ts") or 0.0)) < 300.0:
+        return hit
+    try:
+        r = requests.get(
+            "https://query1.finance.yahoo.com/v8/finance/chart/BTC=F",
+            params={"interval": "1d", "range": "6mo"}, headers=HEADERS, timeout=4.5,
+        )
+        if r.status_code != 200:
+            raise ValueError(f"status {r.status_code}")
+        res = (r.json().get("chart", {}).get("result") or [None])[0]
+        if not res:
+            raise ValueError("empty result")
+        meta = res.get("meta") or {}
+        ts = res.get("timestamp") or []
+        q = (res.get("indicators", {}).get("quote") or [{}])[0]
+        os_, hs, ls, cs = q.get("open") or [], q.get("high") or [], q.get("low") or [], q.get("close") or []
+        rows: List[Dict[str, Any]] = []
+        for i in range(len(ts)):
+            if i >= len(cs) or os_[i] is None or hs[i] is None or ls[i] is None or cs[i] is None:
+                continue
+            dt = datetime.datetime.fromtimestamp(ts[i], datetime.timezone(datetime.timedelta(hours=9)))
+            rows.append({"d": dt.date(), "t": dt.strftime("%Y-%m-%d"),
+                         "o": float(os_[i]), "h": float(hs[i]), "l": float(ls[i]), "c": float(cs[i])})
+        if len(rows) < 5:
+            raise ValueError("too few rows")
+        price = meta.get("regularMarketPrice")
+        price = float(price) if price else rows[-1]["c"]
+        data = {"rows": rows, "price": price, "asof": rows[-1]["t"]}
+        _BTC_CME_CACHE["data"] = data
+        _BTC_CME_CACHE["ts"] = now
+        return data
+    except Exception:
+        return hit
+
+
+def fetch_btc_cme_gaps(
+    krw_mult: Optional[float] = None,
+    cur_krw: Optional[float] = None,
+    lookback_days: int = 180,
+    min_gap_pct: float = 0.3,
+    min_remain_pct: float = 0.2,
+    max_each_side: int = 2,
+) -> Optional[Dict[str, Any]]:
+    """비트코인 CME 선물(BTC=F)의 주말 갭(금요일 마감 → 다음 거래일 시가) 중 아직 안 메워진 갭.
+
+    가격은 달러(CME)와 원화(업비트 원화/달러 비율 krw_mult) 환산을 함께 돌려준다.
+    BTC=F 조회가 실패하면 None을 돌려주고 메인 분석은 그대로 진행된다.
+    """
+    try:
+        data = _fetch_btc_cme_daily()
+        if not data:
+            return None
+        rows = data["rows"]
+        price = float(data["price"])
+        mult = float(krw_mult) if (krw_mult and krw_mult > 0) else 1360.0
+        cur_k = float(cur_krw) if (cur_krw and cur_krw > 0) else price * mult
+
+        raw: List[Dict[str, Any]] = []
+        for i in range(1, len(rows)):
+            try:
+                day_gap = (rows[i]["d"] - rows[i - 1]["d"]).days
+            except Exception:
+                continue
+            if day_gap < 2:
+                continue  # 평일 세션 사이(하루 간격) 갭은 CME 주말 갭이 아니다
+            p, n = rows[i - 1], rows[i]
+            signed = n["o"] - p["c"]
+            if abs(signed) < 1e-9 or p["c"] <= 0:
+                continue
+            width = abs(signed)
+            gap_pct = width / p["c"] * 100.0
+            if gap_pct < min_gap_pct:
+                continue
+            after = rows[i + 1:]
+            if signed > 0:   # 상승 갭 → 아래쪽 빈칸(지지)
+                zone_lo, zone_hi = p["c"], n["o"]
+                lowmin = min([x["l"] for x in after] + [price])
+                if lowmin <= zone_lo:
+                    continue
+                rem_lo, rem_hi = zone_lo, min(zone_hi, lowmin)
+            else:            # 하락 갭 → 위쪽 빈칸(저항)
+                zone_lo, zone_hi = n["o"], p["c"]
+                highmax = max([x["h"] for x in after] + [price])
+                if highmax >= zone_hi:
+                    continue
+                rem_lo, rem_hi = max(zone_lo, highmax), zone_hi
+            rem_w = rem_hi - rem_lo
+            if rem_w <= 0:
+                continue
+            rem_pct = rem_w / price * 100.0 if price > 0 else 0.0
+            if rem_pct < min_remain_pct or rem_w < 0.25 * width:
+                continue
+            lo_k, hi_k = rem_lo * mult, rem_hi * mult
+            side = "above" if (lo_k + hi_k) / 2.0 >= cur_k else "below"
+            dist_pct = (lo_k - cur_k) / cur_k * 100.0 if side == "above" else (hi_k - cur_k) / cur_k * 100.0
+            raw.append({
+                "side": side, "date": n["t"],
+                "lo_usd": round(rem_lo, 1), "hi_usd": round(rem_hi, 1),
+                "lo_krw": round(lo_k), "hi_krw": round(hi_k),
+                "orig_lo_usd": round(zone_lo, 1), "orig_hi_usd": round(zone_hi, 1),
+                "gap_pct": round(gap_pct, 2), "remain_pct": round(rem_pct, 2),
+                "dist_pct": round(dist_pct, 2),
+                "filled_pct": round(max(0.0, min(100.0, (1.0 - rem_w / width) * 100.0))),
+            })
+
+        above = sorted([g for g in raw if g["side"] == "above"], key=lambda g: g["lo_krw"])[:max_each_side]
+        below = sorted([g for g in raw if g["side"] == "below"], key=lambda g: g["hi_krw"], reverse=True)[:max_each_side]
+        return {
+            "type": "cme", "above": above, "below": below,
+            "checked": len(rows), "min_gap_pct": min_gap_pct,
+            "cme_price_usd": round(price, 1), "cme_price_krw": round(price * mult),
+            "fx_krw": round(mult, 2), "cur_price_krw": round(cur_k),
+            "asof": data.get("asof"),
+        }
+    except Exception:
+        return None
+
+
 def sma(arr: np.ndarray, period: int) -> np.ndarray:
     out = np.full(len(arr), np.nan, dtype=float)
     if len(arr) < period:
@@ -2843,6 +3058,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             mult = 1.0
             display_krw = upbit_krw or ref_last
 
+        # 비트코인은 CME 선물 주말 갭도 계산 (달러 + 업비트 원화 환산, 실패해도 메인 분석은 그대로)
+        cme_gaps = None
+        if coin == "BTC":
+            try:
+                fx_k = mult if (is_usd_src and mult and mult > 0) else (usdkrw or 1360.0)
+                cme_gaps = fetch_btc_cme_gaps(krw_mult=fx_k, cur_krw=display_krw)
+            except Exception:
+                cme_gaps = None
+
         # CoinBoss 청산 자석(USD 기준)을 코인 원화 표시 기준으로 환산해 선물 심리에 붙임
         fx_krw = mult if (is_usd_src and mult > 0) else (usdkrw or 1360.0)
         liq_heatmap = _with_liq_krw(liq_raw, fx_krw)
@@ -2996,6 +3220,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             },
             "chart": chart_krw,
             "trailing_stop_levels": trailing_stop_levels,
+            "gaps": cme_gaps,
         }
 
     # STOCK
@@ -3033,6 +3258,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     small_cap_warn = None
     if not is_bluechip and ((cur == "KRW" and avg_val < 15_000_000_000) or (cur == "USD" and avg_val < 30_000_000)):
         small_cap_warn = "시가총액이나 거래대금이 작은 소형주예요. 위아래 변동폭이 매우 클 수 있으니 소액 분할로만 접근하세요."
+
+    # 주식 안 메워진 일봉 갭 (실패해도 메인 분석은 그대로)
+    gap_info = None
+    try:
+        gap_info = detect_stock_unfilled_gaps(d_cs, cur_price=price, lookback=120, min_gap_pct=0.5,
+                                              max_each_side=2, currency=cur)
+    except Exception:
+        gap_info = None
 
     c5m = tf_data.get("5m") or d_cs
     c1m = tf_data.get("1m") or c5m
@@ -3139,6 +3372,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         },
         "chart": d_cs[-60:],
         "trailing_stop_levels": trailing_stop_levels,
+        "gaps": gap_info,
     }
 
 

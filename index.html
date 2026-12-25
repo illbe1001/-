@@ -798,6 +798,9 @@ function setMode(m){
     drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
     const tls = document.getElementById('trendline-summary');
     if(tls) tls.innerHTML = trendlineSummaryHtml(lastData, currentMode);
+    const tlf = document.getElementById('trendline-tf');
+    const tn = _tlNode(lastData, currentMode);
+    if(tlf && tn) tlf.textContent = `📈 추세선 (${tn.tf || ''})`;
   }
 }
 
@@ -1247,7 +1250,7 @@ function renderTrendlinesDetails(d){
   const rows = [lineRow(node.up), lineRow(node.down)].filter(Boolean).join('');
   return `<details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
     <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <span>📈 추세선 (${node.tf || ''})</span>
+      <span id="trendline-tf">📈 추세선 (${node.tf || ''})</span>
       <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0">
         <span id="trendline-summary" style="text-align:right;line-height:1.35">${trendlineSummaryHtml(d, currentMode)}</span>
         <span style="color:var(--quiet);font-weight:600">· 눌러서 접기/펼치기</span>

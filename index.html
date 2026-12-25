@@ -796,16 +796,12 @@ function setMode(m){
   if(lastData){
     renderPlanBox();
     drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
-    const tls = document.getElementById('trendline-summary');
-    if(tls) tls.innerHTML = trendlineSummaryHtml(lastData, currentMode);
-    const tlf = document.getElementById('trendline-tf');
-    const tn = _tlNode(lastData, currentMode);
-    if(tlf && tn) tlf.textContent = `📈 추세선 (${tn.tf || ''})`;
-    const fbs = document.getElementById('fib-summary');
-    if(fbs) fbs.innerHTML = fibSummaryHtml(lastData, currentMode);
-    const fbf = document.getElementById('fib-tf');
-    const fn = _fibNode(lastData, currentMode);
-    if(fbf && fn) fbf.textContent = `📐 피보나치 (${fn.tf || ''})`;
+    const wkl = document.getElementById('wave-key-line');
+    if(wkl){
+      const h = waveKeyLineHtml(lastData, currentMode);
+      wkl.innerHTML = h;
+      wkl.style.display = h ? '' : 'none';
+    }
   }
 }
 
@@ -982,35 +978,66 @@ function renderPlanBox(){
         : '';
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
-  const basisHtml = `<div style="font-size:13px;color:var(--quiet);margin-bottom:8px">기준: ${m.basis}</div>`;
+  const z = m.zones || {};
+  const curP = Number(lastData.price_display || 0);
+  const curD = lastData.currency || 'KRW';
+  const dnObj = _tlDownObj(lastData, currentMode);
+  const dnPrice = (dnObj && curP > 0 && Number(dnObj.price) > curP) ? Number(dnObj.price) : 0;
+  const dnPxTxt = dnPrice > 0 ? fmtHoldPrice(dnPrice, curD) : '';
+  const basisHtml = buildPlanBasisHtml(m);
 
   if(!m.split){
+    const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
+    const entryTl = _tlUpInZone(lastData, currentMode, eMin, eMax);
+    const entryLbl = (m.entry_lbl || '') + (entryTl ? ' · 📈 지지선 겹침' : '');
+    const tgtBlock = (dnPrice > 0 && Number(z.tp || 0) > dnPrice)
+      ? `<br><span style="font-size:12px;color:var(--red);font-weight:700;white-space:normal">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</span>` : '';
     box.innerHTML = `
       ${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">진입가 (1번에 매수)<br><small>(${m.entry_lbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
+        <div class="row-item"><span class="row-l">진입가 (1번에 매수)<br><small>(${entryLbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>
-        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
+        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}${tgtBlock}</span></div>
       </div>`;
   } else {
-    const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${m.buy3_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
+    const tlTag = (lbl, zoneVal) => {
+      const v = Number(zoneVal || 0);
+      const hit = v > 0 ? _tlUpInZone(lastData, currentMode, v, v) : null;
+      return hit ? _appendInParen(lbl || '', ' · 📈 지지선 겹침') : (lbl || '');
+    };
+    const buy1Lbl = tlTag(m.buy1_lbl, z.buy1);
+    const buy2Lbl = tlTag(m.buy2_lbl, z.buy2);
+    const buy3Lbl = tlTag(m.buy3_lbl, z.buy3);
+    const tpEntries = m.two_way
+      ? [['sc1', z.sc1 || z.tp1], ['sc2', z.sc2 || z.tp2], ['sc3', z.sc3], ['sc4', z.sc4]]
+      : [['target1', z.tp1], ['target2', z.tp2], ['target3', z.tp3], ['target4', z.tp4]];
+    let blockKey = '';
+    let blockVal = Infinity;
+    if(dnPrice > 0){
+      tpEntries.forEach(pair => {
+        const n = Number(pair[1] || 0);
+        if(n > dnPrice && n < blockVal){ blockVal = n; blockKey = pair[0]; }
+      });
+    }
+    const tlNoteDiv = (key) => (key && key === blockKey) ? `<div style="font-size:12px;color:var(--red);font-weight:700;margin-top:4px;line-height:1.4">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</div>` : '';
+    const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${buy3Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
     const isSwingMode = (currentMode === 'swing');
     const t1Period = isSwingMode ? '1~2주' : (isBtc ? '수개월' : '보통 2주~2개월');
     const t2Period = isSwingMode ? '2~4주' : (isBtc ? '6개월~1년+' : '보통 3~6개월+');
     const scHtml = m.two_way ? `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}</div>
-      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
-      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}</div>
-      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
-      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}${tlNoteDiv('sc1')}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}${tlNoteDiv('sc2')}</div>
+      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}${tlNoteDiv('sc3')}</div>` : ''}
+      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}${tlNoteDiv('sc4')}</div>` : ''}` : `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}${tlNoteDiv('target1')}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}${tlNoteDiv('target2')}</div>
+      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}${tlNoteDiv('target3')}</div>` : ''}
+      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}${tlNoteDiv('target4')}</div>` : ''}`;
     box.innerHTML = `
       ${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">${m.buy1_lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
-        <div class="row-item"><span class="row-l">${m.buy2_lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
+        <div class="row-item"><span class="row-l">${buy1Lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
+        <div class="row-item"><span class="row-l">${buy2Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
         ${buy3Html}
         <div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>
       </div>
@@ -1201,117 +1228,137 @@ function fmtEokShort(won){
   }
   return Math.round(abs / 1e4).toLocaleString() + '만';
 }
-// ── 📈 추세선 (상승 추세선 지지 · 하락 추세선 저항) ─────────────────────
+// ── 📈 추세선 · 📐 피보나치 · 📐 차트 모양: 파동 카드 안 쉬운 말 요약 ────────
 function _tlModeKey(m){ return (m === 'swing_long' || m === 'long') ? 'long' : (m === 'swing' ? 'swing' : (m === 'scalp' ? 'scalp' : 'day')); }
 function _tlNode(d, mode){
   const tl = d && d.trendlines;
   if(!tl) return null;
   return tl[_tlModeKey(mode)] || tl.day || null;
 }
-function _tlLineText(x, cur){
-  if(!x || !x.valid) return '';
-  const px = fmtHoldPrice(x.price, cur);
-  if(x.kind === 'up'){
-    return x.status === 'broken'
-      ? `📈 상승 추세선 지지 ${px} · ${x.just_broken ? '이탈 직후 주의' : '이탈 주의'}`
-      : `📈 상승 추세선 지지 ${px} · 위에서 버티는 중`;
-  }
-  return x.status === 'broken'
-    ? `📉 하락 추세선 저항 ${px} · 돌파!`
-    : `📉 하락 추세선 저항 ${px} · 아직 못 뚫음 (뚫으면 상승 전환)`;
-}
-function trendlineSummaryHtml(d, mode){
-  const node = _tlNode(d, mode);
-  if(!node) return '추세선 정보 없음';
-  const cur = (d && d.currency) || 'KRW';
-  const items = [node.up, node.down].filter(x => x && x.valid).map(x => {
-    const good = (x.kind === 'up' && x.status === 'holding') || (x.kind === 'down' && x.status === 'broken');
-    return `<span style="color:${good ? 'var(--green)' : 'var(--red)'};font-weight:800">${_tlLineText(x, cur)}</span>`;
-  });
-  if(!items.length) return `<span style="color:var(--quiet)">${node.tf || ''} 뚜렷한 추세선 없음</span>`;
-  return items.join(' · ');
-}
-function renderTrendlinesDetails(d){
-  const tl = d && d.trendlines;
-  if(!tl) return '';
-  const cur = d.currency || 'KRW';
-  const mode = _tlModeKey(typeof currentMode === 'string' ? currentMode : 'day');
-  const node = tl[mode] || tl.day;
-  if(!node) return '';
-  const lineRow = (x) => {
-    if(!x || !x.valid) return '';
-    const good = (x.kind === 'up' && x.status === 'holding') || (x.kind === 'down' && x.status === 'broken');
-    const badgeTxt = x.kind === 'up'
-      ? (x.status === 'broken' ? (x.just_broken ? '이탈 직후' : '이탈 주의') : '위에서 버티는 중')
-      : (x.status === 'broken' ? '돌파' : '아래 저항');
-    return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:4px;padding:10px 13px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13.5px;font-weight:800">${x.kind === 'up' ? '📈 상승 추세선 (지지)' : '📉 하락 추세선 (저항)'} · ${node.tf || ''} ${fmtHoldPrice(x.price, cur)}</span>
-        <span class="badge ${good ? 'b-bull' : 'b-bear'}" style="font-size:11.5px">${badgeTxt}</span>
-      </div>
-      <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">${x.desc || ''}</div>
-    </div>`;
-  };
-  const rows = [lineRow(node.up), lineRow(node.down)].filter(Boolean).join('');
-  return `<details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
-    <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <span id="trendline-tf">📈 추세선 (${node.tf || ''})</span>
-      <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0">
-        <span id="trendline-summary" style="text-align:right;line-height:1.35">${trendlineSummaryHtml(d, currentMode)}</span>
-        <span style="color:var(--quiet);font-weight:600">· 눌러서 접기/펼치기</span>
-      </span>
-    </summary>
-    <div style="margin-top:8px">
-      ${rows ? `<div class="row-list">${rows}</div>` : `<div style="font-size:12.5px;color:var(--quiet)">${node.tf || ''}에서 뚜렷하게 그을 수 있는 추세선이 없어요.</div>`}
-      <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">상승 추세선은 저점 2개 이상이 높아질 때 그은 지지선, 하락 추세선은 고점 2개 이상이 낮아질 때 그은 저항선이에요. 지금 보는 모드의 봉(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)으로 계산했어요.</div>
-    </div>
-  </details>`;
-}
-// ── 📐 피보나치 (일반 되돌림 2점 · 추세 기반 3점 확장) ─────────────────────
 function _fibNode(d, mode){
   const fl = d && d.fib_levels;
   if(!fl) return null;
   return fl[_tlModeKey(mode)] || fl.day || null;
 }
-function fibSummaryHtml(d, mode){
-  const node = _fibNode(d, mode);
-  if(!node) return '피보나치 정보 없음';
-  const tone = node.trend === 'up' || node.trend === 'up_leg' ? 'var(--green)' : (node.trend === 'down' || node.trend === 'down_leg' ? 'var(--red)' : 'var(--quiet)');
-  return `<span style="color:${tone};font-weight:800">${node.summary || node.trend_text || ''}</span>`;
+function _tlEasyBits(d, mode){
+  // 추세선을 어른들이 바로 알아듣는 말로: 지지선/저항선 + 버팀·이탈·돌파
+  const node = _tlNode(d, mode);
+  if(!node) return [];
+  const cur = (d && d.currency) || 'KRW';
+  const out = [];
+  const up = node.up, down = node.down;
+  if(up && up.valid && up.price != null){
+    const px = fmtHoldPrice(up.price, cur);
+    if(up.status === 'broken') out.push({tone:'var(--red)', text:`지지선 ${px} ${up.just_broken ? '이탈 직후 주의' : '이탈 주의'}`});
+    else out.push({tone:'var(--green)', text:`지지선 ${px} 위에서 버팀`});
+  }
+  if(down && down.valid && down.price != null){
+    const px = fmtHoldPrice(down.price, cur);
+    if(down.status === 'broken') out.push({tone:'var(--green)', text:`저항선 ${px} 돌파!`});
+    else out.push({tone:'var(--red)', text:`저항선 ${px} 아직 못 뚫음 (뚫으면 상승 전환)`});
+  }
+  return out;
 }
-function renderFibDetails(d){
-  const fl = d && d.fib_levels;
-  if(!fl) return '';
-  const cur = d.currency || 'KRW';
-  const mode = _tlModeKey(typeof currentMode === 'string' ? currentMode : 'day');
-  const node = fl[mode] || fl.day;
-  if(!node) return '';
+function _fibEasyBits(d, mode){
+  // 피보나치 비율(0.382·1.272 등) 대신 쉬운 말로: 추가 상승 목표 / 눌림 지지 / 반등 저항 / 아래 목표
+  const node = _fibNode(d, mode);
+  if(!node) return [];
+  const cur = (d && d.currency) || 'KRW';
   const ret = Array.isArray(node.retracement) ? node.retracement : [];
   const ext = Array.isArray(node.extension) ? node.extension : [];
-  const row = (x, isExt) => `<div class="row-item">
-      <span class="row-l">${isExt ? `${x.label}배` : x.label} <span style="color:var(--quiet);font-weight:600">${x.role_text || ''}</span></span>
-      <span class="row-r">${fmtHoldPrice(x.price, cur)}</span>
-    </div>`;
-  const retHead = ret.length ? `일반 되돌림 (2점) <span style="color:var(--quiet);font-weight:600">· ${ret[0].role_text || ''}</span>` : '';
-  const extHead = ext.length ? `3점 추세 확장 <span style="color:var(--quiet);font-weight:600">· ${node.trend === 'down' ? '아래 추가 하락 목표' : '위쪽 확장 목표'}</span>` : '';
-  const body = (ret.length || ext.length)
-    ? `${ret.length ? `<div style="font-size:13px;font-weight:800;margin:4px 0 5px">${retHead}</div><div class="row-list">${ret.map(x => row(x, false)).join('')}</div>` : ''}
-       ${ext.length ? `<div style="font-size:13px;font-weight:800;margin:10px 0 5px">${extHead}</div><div class="row-list">${ext.map(x => row(x, true)).join('')}</div>` : ''}`
-    : `<div style="font-size:12.5px;color:var(--quiet)">${node.tf || ''}에서 뚜렷하게 그을 수 있는 피보나치 스윙이 없어요.</div>`;
-  return `<details style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
-    <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <span id="fib-tf">📐 피보나치 (${node.tf || ''})</span>
-      <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0">
-        <span id="fib-summary" style="text-align:right;line-height:1.35">${fibSummaryHtml(d, currentMode)}</span>
-        <span style="color:var(--quiet);font-weight:600">· 눌러서 접기/펼치기</span>
-      </span>
-    </summary>
-    <div style="margin-top:8px">
-      ${body}
-      ${node.desc ? `<div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">${node.desc}</div>` : ''}
-      <div style="font-size:12px;color:var(--quiet);margin-top:5px;line-height:1.45">일반 되돌림은 두 점(저점→고점, 고점→저점) 사이를 0.382·0.5·0.618로 나눈 자리이고, 3점 확장은 저점→고점→눌림(또는 고점→저점→반등) 세 점으로 다음 목표가를 계산한 거예요.</div>
-    </div>
-  </details>`;
+  const toMap = (arr) => {
+    const o = {};
+    arr.forEach(x => { if(x && x.price != null && x.label != null) o[String(x.label)] = fmtHoldPrice(x.price, cur); });
+    return o;
+  };
+  const rm = toMap(ret), em = toMap(ext);
+  if(node.trend === 'up' && (em['1.0'] || em['1.272'])){
+    const b = [];
+    if(em['1.0']) b.push(`1차 ${em['1.0']}`);
+    if(em['1.272']) b.push(`2차 ${em['1.272']}`);
+    return [{tone:'var(--green)', text:`추가 상승 목표 ${b.join(' · ')}`}];
+  }
+  if(node.trend === 'down' && (rm['0.382'] || em['1.0'])){
+    const b = [];
+    if(rm['0.382']) b.push(`1차 반등 저항 ${rm['0.382']}`);
+    if(em['1.0']) b.push(`아래 목표 ${em['1.0']}`);
+    return b.length ? [{tone:'var(--red)', text:b.join(' · ')}] : [];
+  }
+  if(ret.length){
+    const isSup = ret[0].role === 'support';
+    const b = [];
+    if(rm['0.382']) b.push(`${isSup ? '얕은 눌림 지지' : '1차 반등 저항'} ${rm['0.382']}`);
+    if(rm['0.618']) b.push(`${isSup ? '깊은 눌림 지지' : '2차 반등 저항'} ${rm['0.618']}`);
+    return b.length ? [{tone: isSup ? 'var(--green)' : 'var(--red)', text:b.join(' · ')}] : [];
+  }
+  return [];
+}
+function _patternEasyLines(d){
+  const pats = (d && Array.isArray(d.patterns)) ? d.patterns : [];
+  if(!pats.length) return '';
+  const seen = {}, rows = [];
+  pats.forEach(p => {
+    const desc = String((p && p.desc) || (p && p.name) || '').trim();
+    if(!desc) return;
+    if(seen[desc]){ if(p && p.tf && seen[desc].tfs.indexOf(p.tf) < 0) seen[desc].tfs.push(p.tf); return; }
+    const item = { bias: (p && p.bias) || 'neu', desc, tfs: (p && p.tf) ? [p.tf] : [] };
+    seen[desc] = item; rows.push(item);
+  });
+  if(!rows.length) return '';
+  const toneOf = (b) => b === 'bull' ? 'var(--green)' : (b === 'bear' ? 'var(--red)' : (b === 'warn' ? 'var(--amber)' : 'var(--quiet)'));
+  const iconOf = (b) => b === 'bull' ? '🟢' : (b === 'bear' ? '🔴' : (b === 'warn' ? '🟡' : '⚪'));
+  const items = rows.map(r => `<div style="display:flex;align-items:flex-start;gap:5px;line-height:1.5"><span>${iconOf(r.bias)}</span><span style="color:${toneOf(r.bias)};font-weight:700">${r.desc}${r.tfs.length ? ` <span style="color:var(--faint);font-weight:600">(${r.tfs.join('·')})</span>` : ''}</span></div>`).join('');
+  return `<span style="font-weight:800;color:var(--text)">📐 차트 모양</span>${items}`;
+}
+function waveKeyLineHtml(d, mode){
+  const tlBits = _tlEasyBits(d, mode);
+  const fibBits = _fibEasyBits(d, mode);
+  const tlNode = _tlNode(d, mode);
+  const fbNode = _fibNode(d, mode);
+  const bitsHtml = (bits) => bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
+  const rows = [];
+  if(tlBits.length) rows.push(`<span style="font-weight:800;color:var(--text)">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ${bitsHtml(tlBits)}`);
+  if(fibBits.length) rows.push(`<span style="font-weight:800;color:var(--text)">📐 피보나치${fbNode && fbNode.tf ? `(${fbNode.tf})` : ''}</span> ${bitsHtml(fibBits)}`);
+  const patHtml = _patternEasyLines(d);
+  let html = rows.join('<br>');
+  if(patHtml) html += `${html ? '<div style="margin-top:6px">' : '<div>'}` + patHtml + '</div>';
+  return html;
+}
+function renderWaveKeyLine(d){
+  const inner = waveKeyLineHtml(d, currentMode);
+  return `<div id="wave-key-line" style="margin-top:11px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);font-size:12.5px;color:var(--text);line-height:1.6;${inner ? '' : 'display:none'}">${inner}</div>`;
+}
+// 매수존·목표가 카드: 기준 줄에 추세선 근거를 자연스럽게 녹이고, 매수/목표 라벨에도 표시
+function _appendInParen(lbl, extra){
+  const s = String(lbl || '');
+  const i = s.lastIndexOf(')');
+  return i >= 0 ? s.slice(0, i) + extra + s.slice(i) : s + extra;
+}
+function _tlUpInZone(d, mode, lo, hi, tol){
+  const node = _tlNode(d, mode);
+  const up = node && node.up;
+  if(!up || !up.valid || up.price == null) return null;
+  const v = Number(up.price);
+  if(!(v > 0) || !(lo > 0) || !(hi > 0)) return null;
+  const t = (tol === undefined) ? 0.015 : tol;
+  return (v >= lo * (1 - t) && v <= hi * (1 + t)) ? up : null;
+}
+function _tlDownObj(d, mode){
+  const node = _tlNode(d, mode);
+  const down = node && node.down;
+  if(!down || !down.valid || down.price == null) return null;
+  if(down.status === 'broken') return null;
+  return down;
+}
+function buildPlanBasisHtml(m){
+  const d = lastData || {};
+  const tlBits = _tlEasyBits(d, currentMode);
+  const tlNode = _tlNode(d, currentMode);
+  let tlTxt = '';
+  if(tlBits.length){
+    tlTxt = ` · <span style="font-weight:700">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ` + tlBits.map(b => `<span style="color:${b.tone};font-weight:700">${b.text}</span>`).join(' · ');
+  }
+  return `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:8px;line-height:1.55">기준: ${m.basis || ''}${tlTxt}</div>`;
 }
 function renderGapsCard(d){
   const g = d.gaps;
@@ -1523,24 +1570,7 @@ function renderResult(d){
         ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
         ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
       </div>
-      ${renderTrendlinesDetails(d)}
-      ${renderFibDetails(d)}
-      <details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
-        <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <span>📐 차트 도형 패턴 (17종)</span>
-          <span style="font-size:12px;font-weight:700;color:${(d.patterns && d.patterns.length) ? 'var(--accent)' : 'var(--quiet)'}">${(d.patterns && d.patterns.length) ? `${d.patterns.length}개 감지 · ${d.patterns.slice(0,2).map(p=>p.name).join(', ')}${d.patterns.length>2?' 외':''}` : '뚜렷한 패턴 없음'} · 눌러서 접기/펼치기</span>
-        </summary>
-        <div style="margin-top:8px">
-          ${(d.patterns && d.patterns.length) ? `<div class="row-list">${d.patterns.map(p => `
-            <div class="row-item" style="flex-direction:column;align-items:stretch;gap:4px;padding:10px 13px">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <span style="font-size:13.5px;font-weight:800">${p.tf} · ${p.name}</span>
-                <span class="badge ${bClass(p.bias)}" style="font-size:11.5px">${p.bias==='bull'?'상승 신호':(p.bias==='bear'?'주의 신호':'방향 대기')}</span>
-              </div>
-              <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">${p.desc}</div>
-            </div>`).join('')}</div>` : `<div style="font-size:12.5px;color:var(--quiet)">현재 뚜렷하게 잡힌 도형 패턴은 없어요 (기본 파동·지표 기준 진행 중).</div>`}
-        </div>
-      </details>
+      ${renderWaveKeyLine(d)}
       ${renderGapsCard(d)}
     </div>
 

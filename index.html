@@ -801,6 +801,11 @@ function setMode(m){
     const tlf = document.getElementById('trendline-tf');
     const tn = _tlNode(lastData, currentMode);
     if(tlf && tn) tlf.textContent = `📈 추세선 (${tn.tf || ''})`;
+    const fbs = document.getElementById('fib-summary');
+    if(fbs) fbs.innerHTML = fibSummaryHtml(lastData, currentMode);
+    const fbf = document.getElementById('fib-tf');
+    const fn = _fibNode(lastData, currentMode);
+    if(fbf && fn) fbf.textContent = `📐 피보나치 (${fn.tf || ''})`;
   }
 }
 
@@ -1262,6 +1267,52 @@ function renderTrendlinesDetails(d){
     </div>
   </details>`;
 }
+// ── 📐 피보나치 (일반 되돌림 2점 · 추세 기반 3점 확장) ─────────────────────
+function _fibNode(d, mode){
+  const fl = d && d.fib_levels;
+  if(!fl) return null;
+  return fl[_tlModeKey(mode)] || fl.day || null;
+}
+function fibSummaryHtml(d, mode){
+  const node = _fibNode(d, mode);
+  if(!node) return '피보나치 정보 없음';
+  const tone = node.trend === 'up' || node.trend === 'up_leg' ? 'var(--green)' : (node.trend === 'down' || node.trend === 'down_leg' ? 'var(--red)' : 'var(--quiet)');
+  return `<span style="color:${tone};font-weight:800">${node.summary || node.trend_text || ''}</span>`;
+}
+function renderFibDetails(d){
+  const fl = d && d.fib_levels;
+  if(!fl) return '';
+  const cur = d.currency || 'KRW';
+  const mode = _tlModeKey(typeof currentMode === 'string' ? currentMode : 'day');
+  const node = fl[mode] || fl.day;
+  if(!node) return '';
+  const ret = Array.isArray(node.retracement) ? node.retracement : [];
+  const ext = Array.isArray(node.extension) ? node.extension : [];
+  const row = (x, isExt) => `<div class="row-item">
+      <span class="row-l">${isExt ? `${x.label}배` : x.label} <span style="color:var(--quiet);font-weight:600">${x.role_text || ''}</span></span>
+      <span class="row-r">${fmtHoldPrice(x.price, cur)}</span>
+    </div>`;
+  const retHead = ret.length ? `일반 되돌림 (2점) <span style="color:var(--quiet);font-weight:600">· ${ret[0].role_text || ''}</span>` : '';
+  const extHead = ext.length ? `3점 추세 확장 <span style="color:var(--quiet);font-weight:600">· ${node.trend === 'down' ? '아래 추가 하락 목표' : '위쪽 확장 목표'}</span>` : '';
+  const body = (ret.length || ext.length)
+    ? `${ret.length ? `<div style="font-size:13px;font-weight:800;margin:4px 0 5px">${retHead}</div><div class="row-list">${ret.map(x => row(x, false)).join('')}</div>` : ''}
+       ${ext.length ? `<div style="font-size:13px;font-weight:800;margin:10px 0 5px">${extHead}</div><div class="row-list">${ext.map(x => row(x, true)).join('')}</div>` : ''}`
+    : `<div style="font-size:12.5px;color:var(--quiet)">${node.tf || ''}에서 뚜렷하게 그을 수 있는 피보나치 스윙이 없어요.</div>`;
+  return `<details style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
+    <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span id="fib-tf">📐 피보나치 (${node.tf || ''})</span>
+      <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0">
+        <span id="fib-summary" style="text-align:right;line-height:1.35">${fibSummaryHtml(d, currentMode)}</span>
+        <span style="color:var(--quiet);font-weight:600">· 눌러서 접기/펼치기</span>
+      </span>
+    </summary>
+    <div style="margin-top:8px">
+      ${body}
+      ${node.desc ? `<div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">${node.desc}</div>` : ''}
+      <div style="font-size:12px;color:var(--quiet);margin-top:5px;line-height:1.45">일반 되돌림은 두 점(저점→고점, 고점→저점) 사이를 0.382·0.5·0.618로 나눈 자리이고, 3점 확장은 저점→고점→눌림(또는 고점→저점→반등) 세 점으로 다음 목표가를 계산한 거예요.</div>
+    </div>
+  </details>`;
+}
 function renderGapsCard(d){
   const g = d.gaps;
   if(!g) return '';
@@ -1473,6 +1524,7 @@ function renderResult(d){
         ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
       </div>
       ${renderTrendlinesDetails(d)}
+      ${renderFibDetails(d)}
       <details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
         <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span>📐 차트 도형 패턴 (17종)</span>

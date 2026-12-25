@@ -2408,6 +2408,28 @@ def fmt_usd_str(v: float) -> str:
     return f"${v:,.4f}"
 
 
+def _fib_ref_maps(fib_ref: Any):
+    """fib_ref({trend, retracement[], extension[]})에서 비율 → 원 통화 가격(price_raw) 사전을 꺼낸다."""
+    if not isinstance(fib_ref, dict):
+        return "", {}, {}
+    fr = {round(float(x.get("ratio", 0)), 3): float(x.get("price_raw") or 0)
+          for x in (fib_ref.get("retracement") or []) if isinstance(x, dict)}
+    fe = {round(float(x.get("ratio", 0)), 3): float(x.get("price_raw") or 0)
+          for x in (fib_ref.get("extension") or []) if isinstance(x, dict)}
+    return str(fib_ref.get("trend") or ""), fr, fe
+
+
+def _fib_ref_txt(raw_u: float, mult: float, fmt_fn, is_coin: bool) -> str:
+    """원 통화 가격을 표시 통화 한 줄 문구로 바꾼다(코인은 원화만)."""
+    try:
+        v = float(raw_u) * (mult if mult and mult > 0 else 1.0)
+        if is_coin:
+            return fmt_krw_str(v)
+        return str(fmt_fn(v)).replace("\n", " ")
+    except Exception:
+        return ""
+
+
 def build_tight_short_plan(
     trend_cs: List[Dict[str, Any]],
     entry_cs: List[Dict[str, Any]],
@@ -2422,6 +2444,7 @@ def build_tight_short_plan(
     is_coin: bool = False,
     dxy_tone: str = "neu",
     max_entry_u: float = 0.0,
+    fib_ref: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     # 1) Moving average trend vs counter-trend filter
     # 초단타(5분봉)·단타(15분봉)는 반응이 빠른 EMA, 스윙·장기(일·주·월봉)는 SMA(sma) 사용
@@ -2497,6 +2520,33 @@ def build_tight_short_plan(
     actual_stop_pct = (stop_u - entry_u) / entry_u * 100.0
     actual_tp_pct = (tp_u - entry_u) / entry_u * 100.0
 
+    # 3점 추세 기반 확장 피보나치 참고
+    #  - 상승 추세: 1.272배 확장 목표가 현실적인 범위(손절폭×(rr+1.5), 현재가 +18% 이내)면 목표가를 거기까지 열어준다
+    #  - 하락 추세: 일반 되돌림 0.382/0.5 반등 저항이 바로 위에서 가로막으면 그 선을 목표가 상한으로 삼는다
+    fib_bits: List[str] = []
+    ftr_s, fr_s, fe_s = _fib_ref_maps(fib_ref)
+    if ftr_s == "up" and fe_s.get(1.272, 0) > 0:
+        e10_s, e1272_s = fe_s.get(1.0, 0), fe_s.get(1.272, 0)
+        cap_u = min(entry_u + sl_dist * (rr + 1.5), cur_price * 1.18)
+        if e1272_s > tp_u and cap_u > tp_u:
+            cand_u = min(e1272_s, cap_u)
+            if cand_u > tp_u * 1.03:
+                tp_u = cand_u
+                tp_lbl = "3점 확장목표 · 손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
+        for lbl_f, v_f in (("1.0", e10_s), ("1.272", e1272_s)):
+            if v_f > 0:
+                fib_bits.append(f"3점 확장 {lbl_f}배 {_fib_ref_txt(v_f, mult, fmt_fn, is_coin)}")
+    elif ftr_s == "down":
+        res_cands = sorted(v for r_s, v in fr_s.items() if r_s in (0.382, 0.5) and v > entry_u * 1.004)
+        if res_cands:
+            rn_s = res_cands[0]
+            if rn_s > entry_u + sl_dist * 1.1 and tp_u > rn_s:
+                tp_u = rn_s
+                tp_lbl = "피보 반등 저항 · 손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
+            fib_bits.append(f"피보 반등 저항 {_fib_ref_txt(rn_s, mult, fmt_fn, is_coin)}")
+        if fe_s.get(1.0, 0) > 0:
+            fib_bits.append(f"아래 확장 1.0배 {_fib_ref_txt(fe_s[1.0], mult, fmt_fn, is_coin)}")
+
     # 3) 5m / 15m / 1H / 4H RSI divergence & MACD cross summary
     tf_notes = []
     for lbl, cs in (("5m", entry_cs), ("15m", trend_cs), ("1H", c1h), ("4H", c4h)):
@@ -2525,6 +2575,8 @@ def build_tight_short_plan(
 
     sig_txt = " ".join(tf_notes[:3]) if tf_notes else "5m·15m·1H·4H 대기"
     basis_str = f"{ma_txt}{tone_txt} | {sig_txt}"
+    if fib_bits:
+        basis_str = basis_str + " | " + " · ".join(fib_bits)
 
     def _p(u: float) -> str:
         if is_coin and mult > 0:
@@ -2578,7 +2630,7 @@ def _fmt_range(lo_u: float, hi_u: float, mult: float, fmt_fn, is_coin: bool) -> 
     return f"{fmt_fn(lo_u * mult)} ~ {fmt_fn(hi_u * mult)}"
 
 
-def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True, dxy_tone: str = "neu") -> Dict[str, Any]:
+def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """1~4주 스윙 전용 타점 (일봉·4시간봉 파동 + 피보나치 기준)."""
     sub = d_cs[-90:] if len(d_cs) >= 30 else (c4h[-120:] if len(c4h) >= 30 else d_cs)
     hi = max(float(c["h"]) for c in sub)
@@ -2635,6 +2687,26 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     rebound_mid = _log_or_lin_fib(hi, b2_v, 0.382, False, use_log)
     tg1 = max(b1_v * 1.10, rebound_mid)
     tg2 = max(tg1 * 1.12, hi * 0.97)
+    # 3점 추세 기반 확장 피보나치 참고 — 상승 추세면 1.0/1.272배 확장 목표까지 1·2차 목표가를 열어준다(과도한 배율은 캡)
+    fib_note = ""
+    ftr_sw, fr_sw, fe_sw = _fib_ref_maps(fib_ref)
+    if ftr_sw == "up":
+        e10_sw, e1272_sw = fe_sw.get(1.0, 0), fe_sw.get(1.272, 0)
+        if e10_sw > tg1 and e10_sw < tg2 * 0.95 and e10_sw <= cur_price * 1.35:
+            tg1 = e10_sw
+        if e1272_sw > tg2:
+            tg2 = max(tg2, min(e1272_sw, cur_price * 1.85))
+        tg2 = max(tg2, tg1 * 1.12)
+        fib_note = "3점 확장 참고: " + " · ".join(
+            f"{lbl_f}배 {_fib_ref_txt(v_f, mult, fmt_fn, is_coin)}"
+            for lbl_f, v_f in (("1.0", e10_sw), ("1.272", e1272_sw)) if v_f > 0)
+    elif ftr_sw == "down":
+        r382_sw, r5_sw = fr_sw.get(0.382, 0), fr_sw.get(0.5, 0)
+        fib_note = "하락 추세 반등 저항 " + " / ".join(
+            f"{lbl_f} {_fib_ref_txt(v_f, mult, fmt_fn, is_coin)}"
+            for lbl_f, v_f in (("0.382", r382_sw), ("0.5", r5_sw)) if v_f > 0)
+        if fe_sw.get(1.0, 0) > 0:
+            fib_note += f" · 아래 바닥 대기 {_fib_ref_txt(fe_sw[1.0], mult, fmt_fn, is_coin)}"
     p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
     p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
     sw_warn = "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None
@@ -2643,7 +2715,7 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         sw_warn = (cw + (" " + sw_warn if sw_warn else "")).strip()
     return {
         "split": True,
-        "basis": "일봉·4시간봉 중기 파동 + 피보나치 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else ""),
+        "basis": "일봉·4시간봉 중기 파동 + 피보나치 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
         "buy1_lbl": f"1차 스윙 매수 ({b1_lbl})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
@@ -2664,7 +2736,20 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     }
 
 
-def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True, dxy_tone: str = "neu") -> Dict[str, Any]:
+def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    # 3점 추세 기반 확장 피보나치 참고 메모 (상승 추세 확장 목표 · 하락 추세 반등 저항/아래 바닥 대기)
+    fib_note = ""
+    ftr_lg, fr_lg, fe_lg = _fib_ref_maps(fib_ref)
+    if ftr_lg == "up":
+        fib_note = "3점 확장 참고: " + " · ".join(
+            f"{lbl_f}배 {_fib_ref_txt(fe_lg.get(k_f, 0), mult, fmt_fn, is_coin)}"
+            for lbl_f, k_f in (("1.0", 1.0), ("1.272", 1.272), ("1.618", 1.618)) if fe_lg.get(k_f, 0) > 0)
+    elif ftr_lg == "down":
+        fib_note = "하락 추세 반등 저항 " + " / ".join(
+            f"{lbl_f} {_fib_ref_txt(fr_lg.get(k_f, 0), mult, fmt_fn, is_coin)}"
+            for lbl_f, k_f in (("0.382", 0.382), ("0.5", 0.5)) if fr_lg.get(k_f, 0) > 0)
+        if fe_lg.get(1.0, 0) > 0:
+            fib_note += f" · 아래 바닥 대기 {_fib_ref_txt(fe_lg[1.0], mult, fmt_fn, is_coin)}"
     if is_btc:
         b1_u, b1_hi = 37338.0, 38500.0
         b2_u, b2_hi = 32000.0, 35000.0
@@ -2679,7 +2764,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         p2 = (sc2_u - b2_mid) / b2_mid * 100.0
         return {
             "split": True,
-            "basis": "비트스탬프 월봉 로그 피보나치 + 장기 이평선·매물대",
+            "basis": "비트스탬프 월봉 로그 피보나치 + 장기 이평선·매물대" + (" · " + fib_note if fib_note else ""),
             "buy1": _fmt_range(b1_u, b1_hi, mult, fmt_fn, True),
             "buy1_lbl": "1차 정찰 (월봉 이평선·매물대)",
             "buy2": _fmt_range(b2_u, b2_hi, mult, fmt_fn, True),
@@ -2856,7 +2941,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         long_warn = "달러가 강세라 장기 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 1차부터 천천히 나눠서 모으세요."
     return {
         "split": True,
-        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else ""),
+        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl})",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
@@ -3153,6 +3238,154 @@ def calc_trendlines(
     return result
 
 
+FIB_RET_RATIOS = (0.382, 0.5, 0.618)
+FIB_EXT_RATIOS = (0.618, 1.0, 1.272, 1.618)
+_FIB_RATIO_LABEL = {0.382: "0.382", 0.5: "0.5", 0.618: "0.618", 1.0: "1.0", 1.272: "1.272", 1.618: "1.618"}
+
+
+def calc_fib_extension(
+    c5m: List[Dict[str, Any]],
+    c15: List[Dict[str, Any]],
+    c1d: List[Dict[str, Any]],
+    c1w: List[Dict[str, Any]],
+    cur: float,
+    mult: float = 1.0,
+    disp_cur: str = "KRW",
+) -> Dict[str, Any]:
+    """모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉) 피보나치 레벨.
+    - 일반 피보나치 되돌림(2점): 최근 스윙 저점→고점(상승 레그)이면 눌림 지지, 고점→저점(하락 레그)이면 반등 저항
+      0.382 · 0.5 · 0.618
+    - 추세 기반 3점 확장(피벗 L→H→L / H→L→H): 0.618 · 1.0 · 1.272 · 1.618
+      · 상승 추세(L→H→L, c > a): 위쪽 확장 목표 = C + (B − A) × 배율
+      · 하락 추세(H→L→H, c < a): 아래쪽 추가 하락 목표 = C − (A − B) × 배율
+    가격은 표시 통화 기준(코인은 KRW 환산 mult 적용)이고 price_raw 는 캔들 원 통화 기준이다.
+    """
+    specs: List[tuple] = [
+        ("scalp", c5m, 0.012, "5분봉"),
+        ("day", c15, 0.015, "15분봉"),
+        ("swing", c1d, 0.04, "일봉"),
+        ("long", c1w, 0.07, "주봉"),
+    ]
+
+    def _disp(v: float) -> float:
+        x = float(v) * mult
+        if x >= 100:
+            return float(round(x))
+        if x >= 1:
+            return round(x, 2)
+        return round(x, 4)
+
+    def _price_text(v_disp: float) -> str:
+        if str(disp_cur).upper() == "USD":
+            return fmt_usd_str(v_disp)
+        return fmt_krw_str(v_disp)
+
+    def _lvl(ratio: float, raw: float, role: str, role_text: str) -> Dict[str, Any]:
+        disp = _disp(raw)
+        lbl = _FIB_RATIO_LABEL.get(round(ratio, 3), f"{ratio:g}")
+        return {"ratio": ratio, "label": lbl, "price": disp, "price_raw": round(float(raw), 8),
+                "price_text": _price_text(disp), "role": role, "role_text": role_text}
+
+    result: Dict[str, Any] = {}
+    for mode, cs, pct, tf_label in specs:
+        node: Dict[str, Any] = {
+            "tf": tf_label, "trend": "", "trend_text": "", "points": None,
+            "retracement": [], "extension": [], "summary": "", "desc": "",
+        }
+        if not cs or len(cs) < 12:
+            node["summary"] = "피보나치를 그릴 봉이 부족해요"
+            result[mode] = node
+            continue
+        sub = cs[-90:]
+        price = float(sub[-1]["c"])
+        pivs = zigzag_pivots(sub, pct)
+        trend, pts = "", None
+        if len(pivs) >= 3:
+            a, b, c = pivs[-3], pivs[-2], pivs[-1]
+            if (a["type"] == "L" and b["type"] == "H" and c["type"] == "L"
+                    and float(b["price"]) > float(a["price"]) and float(c["price"]) > float(a["price"])):
+                trend, pts = "up", (a, b, c)
+            elif (a["type"] == "H" and b["type"] == "L" and c["type"] == "H"
+                    and float(b["price"]) < float(a["price"]) and float(c["price"]) < float(a["price"])):
+                trend, pts = "down", (a, b, c)
+        ret: List[Dict[str, Any]] = []
+        ext: List[Dict[str, Any]] = []
+        if trend == "up":
+            a, b, c = pts
+            pa, pb, pc = float(a["price"]), float(b["price"]), float(c["price"])
+            span = pb - pa
+            node["trend_text"] = "상승 추세 (저점 → 고점 → 눌림)"
+            node["points"] = {"a": _disp(pa), "b": _disp(pb), "c": _disp(pc)}
+            for r in FIB_RET_RATIOS:
+                ret.append(_lvl(r, pb - span * r, "support", "눌림 지지"))
+            for r in FIB_EXT_RATIOS:
+                ext.append(_lvl(r, pc + span * r, "target_up", "3점 확장 목표"))
+        elif trend == "down":
+            a, b, c = pts
+            pa, pb, pc = float(a["price"]), float(b["price"]), float(c["price"])
+            span = pa - pb
+            node["trend_text"] = "하락 추세 (고점 → 저점 → 반등)"
+            node["points"] = {"a": _disp(pa), "b": _disp(pb), "c": _disp(pc)}
+            for r in FIB_RET_RATIOS:
+                ret.append(_lvl(r, pb + span * r, "resistance", "반등 저항"))
+            for r in FIB_EXT_RATIOS:
+                ext.append(_lvl(r, pc - span * r, "target_down", "아래 추가 하락 목표"))
+        else:
+            # 3점 추세가 안 잡히면 최근 스윙(2점)만으로 일반 되돌림을 계산한다
+            hi_i = int(np.argmax([c_["h"] for c_ in sub]))
+            lo_i = int(np.argmin([c_["l"] for c_ in sub]))
+            hi_v, lo_v = float(sub[hi_i]["h"]), float(sub[lo_i]["l"])
+            span = hi_v - lo_v
+            if span > 0:
+                if lo_i < hi_i:
+                    trend = "up_leg"
+                    node["trend_text"] = "상승 레그 되돌림"
+                    for r in FIB_RET_RATIOS:
+                        ret.append(_lvl(r, hi_v - span * r, "support", "눌림 지지"))
+                else:
+                    trend = "down_leg"
+                    node["trend_text"] = "하락 레그 반등"
+                    for r in FIB_RET_RATIOS:
+                        ret.append(_lvl(r, lo_v + span * r, "resistance", "반등 저항"))
+        node["trend"] = trend
+        node["retracement"] = ret
+        node["extension"] = ext
+        rets = {round(x["ratio"], 3): x for x in ret}
+        exts = {round(x["ratio"], 3): x for x in ext}
+        if trend == "up":
+            bits = [f"{_FIB_RATIO_LABEL[r]}배 {exts[r]['price_text']}" for r in (1.0, 1.272, 1.618) if r in exts]
+            sup_bits = [f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in FIB_RET_RATIOS if r in rets]
+            node["summary"] = "상승 추세 · 3점 확장 목표 " + " · ".join(bits) + (" · 눌림 지지 " + " / ".join(sup_bits) if sup_bits else "")
+            node["desc"] = (
+                f"저점 {_price_text(_disp(float(pts[0]['price'])))} → 고점 {_price_text(_disp(float(pts[1]['price'])))}"
+                f" → 눌림 {_price_text(_disp(float(pts[2]['price'])))} 기준이에요. "
+                f"3점 확장 목표: " + " · ".join(f"{_FIB_RATIO_LABEL[r]}배 {exts[r]['price_text']}" for r in FIB_EXT_RATIOS if r in exts)
+                + ". 일반 되돌림 지지: " + " · ".join(f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in FIB_RET_RATIOS if r in rets) + "."
+            )
+        elif trend == "down":
+            res_bits = [f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in (0.382, 0.5) if r in rets]
+            down_bits = [f"{_FIB_RATIO_LABEL[r]}배 {exts[r]['price_text']}" for r in (0.618, 1.0, 1.272, 1.618) if r in exts]
+            node["summary"] = ("하락 추세 · 반등 저항 " + " / ".join(res_bits) + " · 아래 바닥 목표 " + " · ".join(down_bits))
+            node["desc"] = (
+                f"고점 {_price_text(_disp(float(pts[0]['price'])))} → 저점 {_price_text(_disp(float(pts[1]['price'])))}"
+                f" → 반등 {_price_text(_disp(float(pts[2]['price'])))} 기준이에요. "
+                f"반등 저항(일반 되돌림): " + " · ".join(f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in FIB_RET_RATIOS if r in rets)
+                + ". 아래 추가 하락 목표(3점 확장): " + " · ".join(f"{_FIB_RATIO_LABEL[r]}배 {exts[r]['price_text']}" for r in FIB_EXT_RATIOS if r in exts) + "."
+            )
+        elif trend in ("up_leg", "down_leg"):
+            role_txt = "눌림 지지" if trend == "up_leg" else "반등 저항"
+            node["summary"] = (f"{node['trend_text']} · 일반 되돌림 {role_txt} "
+                               + " / ".join(f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in FIB_RET_RATIOS if r in rets))
+            node["desc"] = (f"최근 스윙 기준 일반 되돌림 {role_txt}: "
+                            + " · ".join(f"{_FIB_RATIO_LABEL[r]} {rets[r]['price_text']}" for r in FIB_RET_RATIOS if r in rets)
+                            + ". 3점 추세(고점·저점 3개)가 잡히면 확장 목표도 같이 보여드려요.")
+        else:
+            node["summary"] = "피보나치 레벨을 그릴 스윙이 부족해요"
+        node["current"] = _disp(price)
+        result[mode] = node
+    return result
+
+
 def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     info = resolve_input(raw_q)
     macro = fetch_macro_mood()
@@ -3275,10 +3508,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         macro_mood = fetch_macro_mood()
         usdt_tone = (macro_mood.get("usdt_d") or {}).get("tone", "neu")
-        scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True)
-        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, max_entry_u=scalp_plan["zones"]["entry_max"] / mult)
-        swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True)
-        long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True)
+        try:
+            fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, ref_last, mult, "KRW")
+        except Exception:
+            fib_levels = {}
+        scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("scalp"))
+        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, max_entry_u=scalp_plan["zones"]["entry_max"] / mult, fib_ref=fib_levels.get("day"))
+        swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True, fib_ref=fib_levels.get("swing"))
+        long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True, fib_ref=fib_levels.get("long"))
         modes = {
             "scalp": scalp_plan,
             "day": day_plan,
@@ -3381,6 +3618,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "chart": chart_krw,
             "trailing_stop_levels": trailing_stop_levels,
             "trendlines": trendlines,
+            "fib_levels": fib_levels,
             "gaps": cme_gaps,
         }
 
@@ -3449,10 +3687,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
     c4h = resample_candles(c1h, 4)
     dxy_tone = ((macro.get("dxy") or {}).get("tone")) or "neu"
-    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone)
-    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, max_entry_u=scalp_plan["zones"]["entry_max"])
-    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone)
-    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone)
+    try:
+        fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, price, 1.0, cur)
+    except Exception:
+        fib_levels = {}
+    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("scalp"))
+    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, max_entry_u=scalp_plan["zones"]["entry_max"], fib_ref=fib_levels.get("day"))
+    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("swing"))
+    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("long"))
     modes = {
         "scalp": scalp_plan,
         "day": day_plan,
@@ -3538,6 +3780,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "chart": d_cs[-60:],
         "trailing_stop_levels": trailing_stop_levels,
         "trendlines": trendlines,
+        "fib_levels": fib_levels,
         "gaps": gap_info,
     }
 

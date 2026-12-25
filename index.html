@@ -1117,6 +1117,15 @@ function renderResult(d){
       </div>
       <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(n.msg)}</div>`;
   }
+  if(!isCoin && macro.dxy){
+    const x = macro.dxy;
+    moodHtml += `
+      <div class="row-item">
+        <span class="row-l">달러 가치 (달러인덱스 · DXY)</span>
+        <span class="badge ${bClass(x.tone)}">${x.val !== null ? x.val + ' (' + (x.chg>=0?'+':'') + x.chg + '%)' : '-'}</span>
+      </div>
+      <div style="font-size:14px;color:var(--quiet);padding:0 4px;line-height:1.5">${mdFormat(x.msg)}</div>`;
+  }
   if(macro.vix){
     const v = macro.vix;
     moodHtml += `

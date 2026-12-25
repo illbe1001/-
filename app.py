@@ -516,7 +516,34 @@ def fetch_macro_mood() -> Dict[str, Any]:
     except Exception:
         pass
 
-    res = {"usdt_d": usdt_d, "btc_d": btc_d, "nas100": nas100, "vix": vix}
+    dxy = {"val": None, "chg": None, "msg": "달러인덱스 조회 중", "tone": "neu"}
+    try:
+        j = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?interval=1d&range=30d", headers=HEADERS, timeout=4).json()
+        cs = [float(x) for x in (j["chart"]["result"][0]["indicators"]["quote"][0]["close"] or []) if x is not None]
+        if len(cs) >= 20:
+            cur, prev = cs[-1], cs[-2]
+            chg = ((cur - prev) / prev * 100.0) if prev else 0.0
+            ma20 = sum(cs[-20:]) / 20.0
+            ma20_prev = (sum(cs[-25:-5]) / 20.0) if len(cs) >= 25 else ma20
+            above = cur >= ma20
+            ma_up = ma20 > ma20_prev * 1.0008
+            ma_down = ma20 < ma20_prev * 0.9992
+            if above and (ma_up or chg > 0):
+                # 강달러 상승 추세: 주식에 불리/부담
+                tone = "bear"
+                msg = "달러 가치(달러인덱스)가 20일선 위에서 올라가고 있어요. 달러가 강해지며 돈이 달러로 모이는 중이라 **한국·미국 주식에는 부담**이에요. 아래 매수존에서 천천히 보세요."
+            elif (not above) or (ma_down and chg < 0):
+                # 약달러 하락 추세: 주식에 유리
+                tone = "bull"
+                msg = "달러 가치(달러인덱스)가 20일선 아래에서 약해지고 있어요. 달러가 약해지며 돈이 주식 쪽으로 풀리는 흐름이라 **주식에 유리**해요."
+            else:
+                tone = "warn"
+                msg = "달러 가치(달러인덱스)가 20일선 부근에서 혼조세예요. 달러 방향을 지켜보며 **천천히 대응**하세요."
+            dxy = {"val": round(cur, 2), "chg": round(chg, 2), "ma20": round(ma20, 2), "above_ma20": bool(above), "msg": msg, "tone": tone}
+    except Exception:
+        pass
+
+    res = {"usdt_d": usdt_d, "btc_d": btc_d, "nas100": nas100, "vix": vix, "dxy": dxy}
     _MACRO_CACHE["ts"] = now
     _MACRO_CACHE["data"] = res
     return res
@@ -2175,6 +2202,7 @@ def build_tight_short_plan(
     is_scalp: bool,
     usdt_tone: str = "neu",
     is_coin: bool = False,
+    dxy_tone: str = "neu",
     max_entry_u: float = 0.0,
 ) -> Dict[str, Any]:
     # 1) Moving average trend vs counter-trend filter
@@ -2203,8 +2231,8 @@ def build_tight_short_plan(
     fib618 = hi_u - span * 0.618
     fib786 = hi_u - span * 0.786
 
-    # Pick Fib support based on trend + USDT.D filter
-    need_deep = is_counter_ma or (is_coin and usdt_tone == "bear")
+    # Pick Fib support based on trend + USDT.D(코인) / DXY 달러인덱스(주식) filter
+    need_deep = is_counter_ma or (is_coin and usdt_tone == "bear") or ((not is_coin) and dxy_tone == "bear")
     if not need_deep and cur_price >= fib382:
         entry_u = fib382
         fib_lbl = "피보 0.382 지지"
@@ -2271,12 +2299,14 @@ def build_tight_short_plan(
             tf_notes.append(f"{lbl}({'·'.join(pts)})")
 
     ma_txt = "빠른 이평선 정배열(추세)" if is_uptrend_ma else ("빠른 이평선 역배열(역추세 주의)" if is_counter_ma else "빠른 이평선 혼조")
-    usdt_txt = ""
+    tone_txt = ""
     if is_coin:
-        usdt_txt = " · 테더↓(유리)" if usdt_tone == "bull" else (" · 테더↑(보수적 0.618)" if usdt_tone == "bear" else " · 테더 중립")
+        tone_txt = " · 테더↓(유리)" if usdt_tone == "bull" else (" · 테더↑(보수적 0.618)" if usdt_tone == "bear" else " · 테더 중립")
+    else:
+        tone_txt = " · 달러↓(유리)" if dxy_tone == "bull" else (" · 달러↑(보수적 0.618)" if dxy_tone == "bear" else " · 달러 중립")
 
     sig_txt = " ".join(tf_notes[:3]) if tf_notes else "5m·15m·1H·4H 대기"
-    basis_str = f"{ma_txt}{usdt_txt} | {sig_txt}"
+    basis_str = f"{ma_txt}{tone_txt} | {sig_txt}"
 
     def _p(u: float) -> str:
         if is_coin and mult > 0:
@@ -2330,7 +2360,7 @@ def _fmt_range(lo_u: float, hi_u: float, mult: float, fmt_fn, is_coin: bool) -> 
     return f"{fmt_fn(lo_u * mult)} ~ {fmt_fn(hi_u * mult)}"
 
 
-def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True) -> Dict[str, Any]:
+def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True, dxy_tone: str = "neu") -> Dict[str, Any]:
     """1~4주 스윙 전용 타점 (일봉·4시간봉 파동 + 피보나치 기준)."""
     sub = d_cs[-90:] if len(d_cs) >= 30 else (c4h[-120:] if len(c4h) >= 30 else d_cs)
     hi = max(float(c["h"]) for c in sub)
@@ -2363,6 +2393,23 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         v2 = picked[0][1] * 0.93
         picked.append((f"2차 스윙 지지 (-7%){_ma_tag(v2)}", v2))
 
+    # 강달러(DXY bear): 주식 스윙 매수존을 한 단계 깊은 지지로 내려 잡는다 (코인의 테더↑ 보수적 0.618과 같은 취지)
+    conservative = (not is_coin and dxy_tone == "bear")
+    if conservative:
+        if len(picked) >= 2:
+            picked = picked[1:]
+        while len(picked) < 2:
+            vn = picked[-1][1] * 0.93
+            picked.append((f"추가 스윙 지지 (-7%){_ma_tag(vn)}", vn))
+        tidy = []
+        for i, (l, v) in enumerate(picked):
+            if i == 0:
+                l = l.replace("1차 스윙 눌림", "스윙 눌림").replace("2차 스윙 지지", "깊은 스윙 지지")
+            else:
+                l = l.replace("2차 스윙 지지", "추가 스윙 지지")
+            tidy.append((l, v))
+        picked = tidy
+
     b1_lbl, b1_v = picked[0]
     b2_lbl, b2_v = picked[1]
     st_v = b2_v * 0.94
@@ -2372,9 +2419,13 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     tg2 = max(tg1 * 1.12, hi * 0.97)
     p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
     p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
+    sw_warn = "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None
+    if conservative:
+        cw = "달러가 강세라 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 서두르지 말고 나눠서 접근하세요."
+        sw_warn = (cw + (" " + sw_warn if sw_warn else "")).strip()
     return {
         "split": True,
-        "basis": "일봉·4시간봉 중기 파동 + 피보나치 (보통 1~4주 보유)",
+        "basis": "일봉·4시간봉 중기 파동 + 피보나치 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
         "buy1_lbl": f"1차 스윙 매수 ({b1_lbl})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
@@ -2386,7 +2437,7 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "two_way": True,
         "sc1": f"{fmt_fn(tg1 * mult)} · 약 +{p1:.0f}%\n1~2주 단기 반등 목표 · 저항 맞으면 절반 먼저 챙기세요.",
         "sc2": f"{fmt_fn(tg2 * mult)} · 약 +{p2:.0f}%\n추세 이어질 때 2~4주 스윙 최종 목표예요.",
-        "warn": "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None,
+        "warn": sw_warn,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult, "buy3": None,
             "stop": st_v * mult, "sc1": tg1 * mult, "sc2": tg2 * mult,
@@ -2395,7 +2446,7 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     }
 
 
-def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True) -> Dict[str, Any]:
+def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True, dxy_tone: str = "neu") -> Dict[str, Any]:
     if is_btc:
         b1_u, b1_hi = 37338.0, 38500.0
         b2_u, b2_hi = 32000.0, 35000.0
@@ -2492,6 +2543,15 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             v2 = picked[0][1] * 0.88
             picked.append((f"2차 눌림 (-12%){_ma_tag(v2)}", v2))
 
+    # 강달러(DXY bear): 주식 장기 매수존도 한 단계 깊은 지지로 내려 잡는다
+    conservative_long = (not is_coin and dxy_tone == "bear")
+    if conservative_long:
+        if len(picked) >= 2:
+            picked = picked[1:]
+        while len(picked) < 2:
+            vn = picked[-1][1] * 0.88
+            picked.append((f"추가 깊은 눌림 (-12%){_ma_tag(vn)}", vn))
+
     b1_lbl, b1_v = picked[0]
     b2_lbl, b2_v = picked[1]
     b3_lbl, b3_v = picked[2] if len(picked) >= 3 else (None, None)
@@ -2573,9 +2633,12 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     t3_str = _fmt_tg(tg3, tg3_note) if tg3 is not None else None
     t4_str = _fmt_tg(tg4, tg4_note) if tg4 is not None else None
 
+    long_warn = None
+    if conservative_long:
+        long_warn = "달러가 강세라 장기 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 1차부터 천천히 나눠서 모으세요."
     return {
         "split": True,
-        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 매물대 · 이평선",
+        "basis": f"월봉·주봉 대파동 + {'로그 ' if use_log else ''}피보나치 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl})",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
@@ -2585,7 +2648,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         "two_way": two_way,
         "sc1": t1_str if two_way else None, "sc2": t2_str if two_way else None,
         "sc3": t3_str if two_way else None, "sc4": t4_str if two_way else None,
-        "warn": None,
+        "warn": long_warn,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult,
             "buy3": b3_v * mult if b3_v is not None else None,
@@ -2991,10 +3054,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     is_down = macro_down or wave_d["bias"] == "bear"
 
     c4h = resample_candles(c1h, 4)
-    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False)
-    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, max_entry_u=scalp_plan["zones"]["entry_max"])
-    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False)
-    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False)
+    dxy_tone = ((macro.get("dxy") or {}).get("tone")) or "neu"
+    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone)
+    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, max_entry_u=scalp_plan["zones"]["entry_max"])
+    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone)
+    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone)
     modes = {
         "scalp": scalp_plan,
         "day": day_plan,
@@ -3054,7 +3118,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "chg_pct": round(chg_pct, 2), "currency": cur,
         "mcap_info": mcap_info,
         "small_cap_warn": small_cap_warn,
-        "macro": {"nas100": macro["nas100"], "vix": macro["vix"]},
+        "macro": {"nas100": macro["nas100"], "vix": macro["vix"], "dxy": macro.get("dxy") or {"val": None, "chg": None, "msg": "달러인덱스 조회 중", "tone": "neu"}},
         "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
         "rule_note": "큰 파동 기준, 1·2·3차로 나눠서 천천히 모아가는 자리예요.",
         "modes": modes, "is_down": is_down,
@@ -3610,6 +3674,11 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 ("SOUN", "SOUN (사운드하운드)", "USD"), ("ARM", "ARM", "USD"),
             ])
 
+    try:
+        dxy_tone = ((fetch_macro_mood().get("dxy") or {}).get("tone")) or "neu"
+    except Exception:
+        dxy_tone = "neu"
+
     def _st(it):
         sym, nm, cur = it
         try:
@@ -3625,7 +3694,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             ei = {"status_code": "", "status_txt": "", "score_adj": 0}
             try:
                 src = c15 if len(c15) >= 30 else c1d
-                plan = build_tight_short_plan(src, src, src, c1d, 1.0, last, fmt_fn, False, False, "neu", is_coin=False)
+                plan = build_tight_short_plan(src, src, src, c1d, 1.0, last, fmt_fn, False, False, "neu", is_coin=False, dxy_tone=dxy_tone)
                 z = plan.get("zones") or {}
                 e_min, e_max = float(z.get("entry_min") or 0), float(z.get("entry_max") or 0)
                 if e_min > 0 and e_max > 0 and last > 0:
@@ -3645,7 +3714,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             wi = {"status_code": "", "status_txt": "", "score_adj": 0}
             try:
                 wave_d = calc_easy_trend(np.array([c["c"] for c in c1d], dtype=float))
-                w_plan = build_fib_swing_long(c1d, c1d, 1.0, last, fmt_fn, wave_d, is_btc=False, is_coin=False)
+                w_plan = build_fib_swing_long(c1d, c1d, 1.0, last, fmt_fn, wave_d, is_btc=False, is_coin=False, dxy_tone=dxy_tone)
                 b1 = float((w_plan.get("zones") or {}).get("buy1") or 0)
                 if b1 > 0 and last > 0:
                     b1_lo, b1_hi = b1 * 0.985, b1 * 1.015

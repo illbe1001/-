@@ -1,6 +1,9 @@
 import concurrent.futures
+import copy
 import datetime
+import json
 import math
+import os
 import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -4696,6 +4699,329 @@ def api_price():
         return jsonify(ok=False), 404
     except Exception:
         return jsonify(ok=False), 400
+
+
+# ---------------------------------------------------------------------------
+# ⚙️ 자동매매 · 전략 설정 (auto_trade_config.json) · 📒 하루 매매일지 (trade_journal.json)
+#  - 웹(Render): 앱 폴더(Render)의 파일에 저장 → paper_trade.py 가 GET /api/auto-settings 로 읽어간다.
+#  - 피클 미니앱: DATA_DIR(백엔드 데이터 폴더) → 없으면 모듈 폴더 → 없으면 메모리 + 페이지 localStorage(STATE_FILE) fallback
+# ---------------------------------------------------------------------------
+KST_TZ = datetime.timezone(datetime.timedelta(hours=9))
+AUTO_TRADE_MODES = ("scalp", "day", "swing", "long")
+AUTO_TP_RULES = ("split", "tp1_all", "hold_trail")
+AUTO_SL_RULES = ("wave", "pct", "breakeven", "fixed")
+DEFAULT_AUTO_SETTINGS = {
+    "version": 1,
+    "modes": {
+        "scalp": {"enabled": False, "tp": "tp1_all", "sl": "fixed"},
+        "day": {"enabled": True, "tp": "tp1_all", "sl": "fixed"},
+        "swing": {"enabled": True, "tp": "split", "sl": "wave"},
+        "long": {"enabled": False, "tp": "split", "sl": "wave"},
+    },
+    "entry": {"min_prob": 68, "dxy_strong_prob": 72, "min_signal_count": 3, "min_rr": 1.2, "no_chase": True},
+    "filters": {
+        "short_term_trend_for_day_only": True,
+        "block_countertrend_wave": True,
+        "check_wave_price": True,
+        "block_bear_pattern": True,
+        "check_orderbook": True,
+        "check_stock_liquidity_vix_gap": True,
+    },
+}
+_MEM_AUTO_SETTINGS: Optional[Dict[str, Any]] = None
+_MEM_TRADE_JOURNAL: Optional[Dict[str, Any]] = None
+_AUTO_STORE_LOCK = _th_lock.Lock()
+JOURNAL_MAX_ENTRIES = 1000
+
+
+def _auto_store_env_dirs() -> List[str]:
+    """환경변수로 지정된 저장 폴더(미니앱 DATA_DIR · 테스트용 AUTO_TRADE_CONFIG_DIR)."""
+    dirs: List[str] = []
+    for env in ("AUTO_TRADE_CONFIG_DIR", "DATA_DIR"):
+        v = os.environ.get(env)
+        if v and v not in dirs:
+            dirs.append(v)
+    return dirs
+
+
+def _auto_store_dirs() -> List[str]:
+    """설정·일지 파일을 둔 디렉터리 후보(먼저 쓰기가 되는 곳에 저장)."""
+    dirs = _auto_store_env_dirs()
+    for d in (os.path.dirname(os.path.abspath(__file__)), os.getcwd()):
+        if d and d not in dirs:
+            dirs.append(d)
+    return dirs
+
+
+def _read_json_file(path: str) -> Any:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _read_state_file() -> Dict[str, Any]:
+    """피클 미니앱: 페이지의 localStorage 저장값(STATE_FILE)을 읽는다(있으면)."""
+    p = os.environ.get("STATE_FILE")
+    if not p or not os.path.exists(p):
+        return {}
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            js = json.load(f)
+        return js if isinstance(js, dict) else {}
+    except Exception:
+        return {}
+
+
+def _parse_json_maybe(v: Any) -> Any:
+    if isinstance(v, str):
+        try:
+            return json.loads(v)
+        except Exception:
+            return None
+    return v
+
+
+def _write_store_file(filename: str, data: Dict[str, Any]) -> Optional[str]:
+    """쓰기 가능한 첫 디렉터리에 원자적으로 저장. 성공 시 경로, 실패 시 None."""
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    for d in _auto_store_dirs():
+        try:
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, filename)
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(payload)
+            os.replace(tmp, path)
+            return path
+        except Exception:
+            continue
+    return None
+
+
+def _auto_int(v: Any, lo: int, hi: int, default: int) -> int:
+    try:
+        x = int(round(float(v)))
+        return max(lo, min(hi, x))
+    except Exception:
+        return default
+
+
+def _auto_float(v: Any, lo: float, hi: float, default: float) -> float:
+    try:
+        x = float(v)
+        if not math.isfinite(x):
+            return default
+        return round(max(lo, min(hi, x)), 2)
+    except Exception:
+        return default
+
+
+def _clean_auto_settings(raw: Any) -> Dict[str, Any]:
+    """auto_trade_config.json / 요청 본문을 기본값과 합쳐 안전한 형태로 만든다."""
+    base = copy.deepcopy(DEFAULT_AUTO_SETTINGS)
+    if not isinstance(raw, dict):
+        return base
+    modes = raw.get("modes") if isinstance(raw.get("modes"), dict) else {}
+    for m in AUTO_TRADE_MODES:
+        src = modes.get(m) if isinstance(modes.get(m), dict) else {}
+        dst = base["modes"][m]
+        if "enabled" in src:
+            dst["enabled"] = bool(src["enabled"])
+        if src.get("tp") in AUTO_TP_RULES:
+            dst["tp"] = src["tp"]
+        if src.get("sl") in AUTO_SL_RULES:
+            dst["sl"] = src["sl"]
+    ent = raw.get("entry") if isinstance(raw.get("entry"), dict) else {}
+    base["entry"]["min_prob"] = _auto_int(ent.get("min_prob", base["entry"]["min_prob"]), 30, 99, 68)
+    base["entry"]["dxy_strong_prob"] = _auto_int(ent.get("dxy_strong_prob", base["entry"]["dxy_strong_prob"]), 30, 99, 72)
+    base["entry"]["min_signal_count"] = _auto_int(ent.get("min_signal_count", base["entry"]["min_signal_count"]), 1, 12, 3)
+    base["entry"]["min_rr"] = _auto_float(ent.get("min_rr", base["entry"]["min_rr"]), 0.5, 5.0, 1.2)
+    if "no_chase" in ent:
+        base["entry"]["no_chase"] = bool(ent["no_chase"])
+    flt = raw.get("filters") if isinstance(raw.get("filters"), dict) else {}
+    for k in list(base["filters"].keys()):
+        if k in flt:
+            base["filters"][k] = bool(flt[k])
+    if isinstance(raw.get("updated_at"), str):
+        base["updated_at"] = raw["updated_at"][:40]
+    return base
+
+
+def _load_auto_settings():
+    """반환: (data, source) — source: file | state | memory | default
+    읽기 순서: DATA_DIR(저장된 파일) → 페이지 localStorage(STATE_FILE) → 메모리 → 앱에 들어 있는 기본 파일 → 기본값"""
+    for d in _auto_store_env_dirs():
+        p = os.path.join(d, "auto_trade_config.json")
+        if os.path.exists(p):
+            raw = _read_json_file(p)
+            if isinstance(raw, dict):
+                return _clean_auto_settings(raw), "file"
+    st = _read_state_file()
+    raw = _parse_json_maybe(st.get("hyodo_auto_settings_v1"))
+    if isinstance(raw, dict):
+        return _clean_auto_settings(raw), "state"
+    if isinstance(_MEM_AUTO_SETTINGS, dict):
+        return _clean_auto_settings(_MEM_AUTO_SETTINGS), "memory"
+    for d in _auto_store_dirs():
+        p = os.path.join(d, "auto_trade_config.json")
+        if os.path.exists(p):
+            raw = _read_json_file(p)
+            if isinstance(raw, dict):
+                return _clean_auto_settings(raw), "file"
+    return copy.deepcopy(DEFAULT_AUTO_SETTINGS), "default"
+
+
+@app.get("/api/auto-settings")
+def api_auto_settings_get():
+    data, source = _load_auto_settings()
+    return jsonify(ok=True, data=data, source=source)
+
+
+@app.post("/api/auto-settings")
+def api_auto_settings_post():
+    global _MEM_AUTO_SETTINGS
+    raw = request.get_json(silent=True)
+    if isinstance(raw, dict) and isinstance(raw.get("data"), dict):
+        raw = raw["data"]
+    data = _clean_auto_settings(raw)
+    data["updated_at"] = datetime.datetime.now(KST_TZ).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+    with _AUTO_STORE_LOCK:
+        saved_path = _write_store_file("auto_trade_config.json", data)
+        _MEM_AUTO_SETTINGS = data
+    return jsonify(ok=True, data=data, source="file" if saved_path else "memory", saved=saved_path)
+
+
+def _clean_journal_entry(raw: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(raw, dict):
+        return None
+    name = str(raw.get("name") or "").strip()[:80]
+    if not name:
+        name = str(raw.get("query") or "").strip()[:80]
+    if not name:
+        return None
+
+    def _f(v: Any, default: float = 0.0) -> float:
+        try:
+            x = float(v)
+            return x if math.isfinite(x) else default
+        except Exception:
+            return default
+
+    tag = str(raw.get("tag") or "manual").strip().lower()
+    if tag not in ("auto", "semi", "manual"):
+        tag = "manual"
+    date = str(raw.get("date") or "").strip()[:10]
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        date = datetime.datetime.now(KST_TZ).strftime("%Y-%m-%d")
+    ts = int(_f(raw.get("ts"), 0)) or int(time.time() * 1000)
+    qty = _f(raw.get("qty"), 0.0)
+    return {
+        "id": str(raw.get("id") or f"j_{ts}")[:80],
+        "date": date, "ts": ts, "tag": tag,
+        "name": name[:80], "query": str(raw.get("query") or "")[:30],
+        "kind": str(raw.get("kind") or "")[:20],
+        "mode": str(raw.get("mode") or "")[:20],
+        "modeLabel": str(raw.get("modeLabel") or "")[:30],
+        "entry": _f(raw.get("entry")), "exit": _f(raw.get("exit")),
+        "currency": str(raw.get("currency") or "KRW")[:8],
+        "retPct": round(_f(raw.get("retPct")), 2),
+        "pnl": int(round(_f(raw.get("pnl")))),
+        "alloc": int(round(_f(raw.get("alloc")))) ,
+        "qty": qty if qty > 0 else None,
+        "memo": str(raw.get("memo") or "")[:300],
+        "entryTime": str(raw.get("entryTime") or "")[:30],
+        "exitTime": str(raw.get("exitTime") or "")[:30],
+        "entryReason": str(raw.get("entryReason") or "")[:120],
+        "exitReason": str(raw.get("exitReason") or "")[:120],
+        "source": str(raw.get("source") or "")[:20],
+        "srcKey": str(raw.get("srcKey") or "")[:100],
+    }
+
+
+def _clean_journal(raw: Any) -> Dict[str, Any]:
+    out = {"version": 1, "entries": []}
+    src = raw if isinstance(raw, dict) else {}
+    entries = src.get("entries") if isinstance(src.get("entries"), list) else []
+    seen = set()
+    cleaned: List[Dict[str, Any]] = []
+    for e in entries:
+        c = _clean_journal_entry(e)
+        if not c:
+            continue
+        key = c.get("srcKey") or c.get("id")
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        cleaned.append(c)
+    cleaned.sort(key=lambda x: int(x.get("ts") or 0), reverse=True)
+    out["entries"] = cleaned[:JOURNAL_MAX_ENTRIES]
+    if isinstance(src.get("updated_at"), str):
+        out["updated_at"] = src["updated_at"][:40]
+    return out
+
+
+def _load_trade_journal():
+    for d in _auto_store_env_dirs():
+        p = os.path.join(d, "trade_journal.json")
+        if os.path.exists(p):
+            raw = _read_json_file(p)
+            if isinstance(raw, dict):
+                return _clean_journal(raw), "file"
+    st = _read_state_file()
+    raw = _parse_json_maybe(st.get("hyodo_trade_journal_v1"))
+    if isinstance(raw, dict):
+        return _clean_journal(raw), "state"
+    if isinstance(_MEM_TRADE_JOURNAL, dict):
+        return _clean_journal(_MEM_TRADE_JOURNAL), "memory"
+    for d in _auto_store_dirs():
+        p = os.path.join(d, "trade_journal.json")
+        if os.path.exists(p):
+            raw = _read_json_file(p)
+            if isinstance(raw, dict):
+                return _clean_journal(raw), "file"
+    return {"version": 1, "entries": []}, "default"
+
+
+@app.get("/api/trade-journal")
+def api_trade_journal_get():
+    data, source = _load_trade_journal()
+    return jsonify(ok=True, data=data, source=source, count=len(data.get("entries") or []))
+
+
+@app.post("/api/trade-journal")
+def api_trade_journal_post():
+    global _MEM_TRADE_JOURNAL
+    raw = request.get_json(silent=True)
+    if isinstance(raw, dict) and isinstance(raw.get("data"), dict):
+        raw = raw["data"]
+    if not isinstance(raw, dict):
+        return jsonify(ok=False, error="invalid body"), 400
+    with _AUTO_STORE_LOCK:
+        if raw.get("entries") is not None and isinstance(raw.get("entries"), list):
+            data = _clean_journal({"entries": raw["entries"]})
+        else:
+            cur, _ = _load_trade_journal()
+            entries = list(cur.get("entries") or [])
+            entry = raw.get("entry") if isinstance(raw.get("entry"), dict) else None
+            if entry is not None:
+                c = _clean_journal_entry(entry)
+                if not c:
+                    return jsonify(ok=False, error="invalid entry"), 400
+                key = c.get("srcKey") or c.get("id")
+                entries = [x for x in entries if (x.get("srcKey") or x.get("id")) != key]
+                entries.insert(0, c)
+            del_id = raw.get("delete_id")
+            if isinstance(del_id, str) and del_id:
+                entries = [x for x in entries if x.get("id") != del_id and x.get("srcKey") != del_id]
+            data = _clean_journal({"entries": entries})
+        data["updated_at"] = datetime.datetime.now(KST_TZ).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+        saved_path = _write_store_file("trade_journal.json", data)
+        _MEM_TRADE_JOURNAL = data
+    return jsonify(ok=True, data=data, source="file" if saved_path else "memory",
+                   saved=saved_path, count=len(data.get("entries") or []))
 
 
 if __name__ == "__main__":

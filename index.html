@@ -177,6 +177,17 @@ body{
 .hidden{display:none}
 .hsel{appearance:none;width:100%;min-height:44px;padding:10px 34px 10px 12px;border-radius:12px;border:1.5px solid rgba(128,128,128,.3);background-color:var(--card);color:var(--text);font:700 14px/1.25 Pretendard,sans-serif;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--quiet) 50%),linear-gradient(135deg,var(--quiet) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 .hsel option{background:var(--card);color:var(--text)}
+.jtag{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:800 11.5px/1.2 Pretendard,sans-serif;white-space:nowrap}
+.jtag-auto{background:var(--green-bg);color:var(--green)}
+.jtag-semi{background:var(--blue-bg);color:var(--blue)}
+.jtag-manual{background:var(--amber-bg);color:var(--amber)}
+.j-input{width:100%;min-height:44px;padding:9px 11px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);font:700 14px Pretendard,sans-serif}
+.autosw{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+.autosw input{opacity:0;width:0;height:0}
+.autosw span{position:absolute;inset:0;background:rgba(128,128,128,.35);border-radius:999px;transition:.15s;cursor:pointer}
+.autosw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.autosw input:checked + span{background:var(--green)}
+.autosw input:checked + span:before{transform:translateX(20px)}
 </style>
 </head>
 <body>
@@ -196,10 +207,11 @@ body{
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
-      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
+      <button class="cat-btn" id="c-auto" onclick="switchCat('auto')">🤖 자동매매</button>
     </div>
-    <div class="cat-row-1">
-      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽 (고위험 초단타 · 김치 알트)</button>
+    <div class="cat-row-2">
+      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
+      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽</button>
     </div>
   </div>
 
@@ -260,16 +272,39 @@ body{
       <div id="hold-settings-box"></div>
       <div id="holds-body"></div>
     </div>
+  </div>
+
+  <div id="view-auto" class="hidden">
+    <div class="card" style="padding:14px 16px">
+      <details id="auto-settings-details" style="margin:0">
+        <summary style="font-size:16px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span>⚙️ 자동매매 · 전략 설정</span>
+          <span id="auto-settings-summary" style="font-size:12px;font-weight:700;color:var(--quiet)">불러오는 중...</span>
+        </summary>
+        <div id="auto-settings-body" style="margin-top:10px;font-size:13.5px"></div>
+      </details>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <h3 class="sec-title" style="margin:0">🎮 모의매매 연습장 (가상 1,000만원)</h3>
+        <h3 class="sec-title" style="margin:0">🎮 모의매매 · 자동/반자동 현황</h3>
         <div style="display:flex;gap:6px">
           <button class="chip" onclick="renderPaperPractice(true)">🔄 시세체크</button>
           <button class="chip" onclick="resetPaperPractice()">초기화</button>
         </div>
       </div>
-      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요.</div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산되면 아래 <strong>📒 하루 매매일지</strong>에 자동으로 쌓여요.</div>
       <div id="paper-practice-box"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h3 class="sec-title" style="margin:0">📒 하루 매매일지</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="chip" onclick="toggleJournalForm()">✍️ 수동 기록 추가</button>
+          <button class="chip" onclick="renderTradeJournal(true)">🔄 새로고침</button>
+        </div>
+      </div>
+      <div id="journal-form-box" class="hidden" style="margin-bottom:10px"></div>
+      <div id="journal-body"></div>
     </div>
   </div>
 
@@ -485,16 +520,18 @@ function switchCat(cat){
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', alerts:'c-alerts', race:'c-race'};
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', alerts:'c-alerts', race:'c-race'};
   document.getElementById(idMap[cat]).classList.add('active');
 
   const isPick = (cat === 'scalp' || cat === 'swing');
   const isHold = (cat === 'holds');
+  const isAuto = (cat === 'auto');
   const isAlert = (cat === 'alerts');
   const isRace = (cat === 'race');
-  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAlert || isRace);
+  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAuto || isAlert || isRace);
   document.getElementById('view-picks').classList.toggle('hidden', !isPick);
   document.getElementById('view-holds').classList.toggle('hidden', !isHold);
+  document.getElementById('view-auto').classList.toggle('hidden', !isAuto);
   document.getElementById('view-alerts').classList.toggle('hidden', !isAlert);
   document.getElementById('view-race').classList.toggle('hidden', !isRace);
 
@@ -506,6 +543,8 @@ function switchCat(cat){
     loadRacehorse(false);
   } else if(isHold){
     renderHoldingsView();
+  } else if(isAuto){
+    renderAutoTab();
   } else if(isAlert){
     renderAlertsView();
   } else {
@@ -928,7 +967,7 @@ function renderPlanBox(){
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="reservePaperPractice()">${_buyBtnLabel('reserve')}</button>
       <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="buyPaperPracticeNow()">${_buyBtnLabel('now')}</button>
     </div>
-    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('holds')">🎮 내 매매 연습장 보러가기</button>
+    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('auto')">🤖 자동매매 · 모의매매 보러가기</button>
     <div id="paper-action-msg" style="font-size:12.5px;color:var(--green);margin-top:6px;font-weight:700"></div>`;
 }
 
@@ -1395,35 +1434,542 @@ const holdDataCache = {};
 
 function stopModeInfo(id){ return STOP_MODES.find(m => m.id === id) || STOP_MODES[0]; }
 function tpModeInfo(id){ return TP_MODES.find(m => m.id === id) || TP_MODES[0]; }
-function getDefaultStopMode(){ try{ const v = localStorage.getItem(HOLD_DEF_STOP_KEY); return STOP_MODES.some(m=>m.id===v) ? v : 'wave'; }catch(_){ return 'wave'; } }
-function setDefaultStopMode(v){
-  if(!STOP_MODES.some(m=>m.id===v)) return;
-  try{ localStorage.setItem(HOLD_DEF_STOP_KEY, v); }catch(_){}
-  renderHoldingsView();
-  if(lastData && currentQuery) renderPlanBox();
+
+// ---------------------------------------------------------------------------
+// ⚙️ 자동매매 · 전략 설정 — auto_trade_config.json 과 같은 스키마
+//   localStorage(hyodo_auto_settings_v1) 저장 + /api/auto-settings 동기화
+//   2026-12-25 백테스트 결론: 초단타 OFF · 코인 단타 ON · 스윙 ON · 장기 OFF
+//   단타/초단타 = 1차 전량 익절 + 고정 손절 / 스윙/장기 = 분할 익절 + 파동 따라 올리기
+// ---------------------------------------------------------------------------
+const AUTO_SETTINGS_KEY = 'hyodo_auto_settings_v1';
+const AUTO_SETTINGS_DEFAULTS = {
+  version: 1,
+  modes: {
+    scalp: { enabled: false, tp: 'tp1_all', sl: 'fixed' },
+    day:   { enabled: true,  tp: 'tp1_all', sl: 'fixed' },
+    swing: { enabled: true,  tp: 'split',   sl: 'wave' },
+    long:  { enabled: false, tp: 'split',   sl: 'wave' },
+  },
+  entry: { min_prob: 68, dxy_strong_prob: 72, min_signal_count: 3, min_rr: 1.2, no_chase: true },
+  filters: {
+    short_term_trend_for_day_only: true,
+    block_countertrend_wave: true,
+    check_wave_price: true,
+    block_bear_pattern: true,
+    check_orderbook: true,
+    check_stock_liquidity_vix_gap: true,
+  },
+};
+const AUTO_MODE_INFO = [
+  { id: 'scalp', icon: '⚡', name: '초단타 (5분)', desc: '5분봉 자동매매. 수수료가 많이 나가 백테스트상 손실(-10.9%)이라 꺼 두는 걸 추천해요.', offBadge: true },
+  { id: 'day', icon: '🔥', name: '코인 단타 (15분)', desc: '코인만 자동매매. 상승장 6개월 백테스트 +12.0%.', offBadge: false },
+  { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '코인·주식 1~4주 스윙. 백테스트 승률 80~85%.', offBadge: false },
+  { id: 'long', icon: '🏔️', name: '장기 (월·주봉)', desc: '3~6개월 이상 장기 보유.', offBadge: false },
+];
+const AUTO_TP_CHOICES = [
+  { id: 'tp1_all', icon: '🎯', short: '1차에 전량 익절' },
+  { id: 'split', icon: '✂️', short: '분할 익절' },
+  { id: 'hold_trail', icon: '🚀', short: '추세 끝까지 홀딩' },
+];
+const AUTO_SL_CHOICES = [
+  { id: 'fixed', icon: '📌', short: '처음 손절가 그대로' },
+  { id: 'wave', icon: '🌊', short: '파동 따라 올리기' },
+  { id: 'pct', icon: '📈', short: '고점 대비 %' },
+  { id: 'breakeven', icon: '🔒', short: '본절만 잠그기' },
+];
+const AUTO_FILTER_INFO = [
+  { key: 'short_term_trend_for_day_only', label: 'BTC·지수 15분·60분 추세 필터 — 단타만 적용', hint: '켜면 단타만 BTC/지수 15분·60분 추세를 보고 스윙은 빼요. 끄면 스윙·장기도 같이 봐요.' },
+  { key: 'block_countertrend_wave', label: '역추세(하락 파동) 진입 금지', hint: '상승 파동(정배열)일 때만 들어가요.' },
+  { key: 'check_wave_price', label: '파동 지지·저항 가격 대조', hint: '파동 깨짐선·위 저항 가격까지 보고 진입해요.' },
+  { key: 'block_bear_pattern', label: '하락 차트 도형 패턴 차단', hint: '삼중천정·헤드앤숄더 같은 하락 패턴이 보이면 쉬어요.' },
+  { key: 'check_orderbook', label: '호가창 체크 (코인 스프레드·잔량·매도벽)', hint: '스프레드가 넓거나 잔량이 얇거나 매도벽이 두꺼우면 건너뛰어요.' },
+  { key: 'check_stock_liquidity_vix_gap', label: '주식 거래대금·VIX·급등 갭 체크', hint: '거래대금이 얇거나 VIX 28 이상, +8% 급등 갭은 건너뛰어요.' },
+];
+let autoSettingsSync = 'local';
+
+function _autoInt(v, lo, hi, dft){ const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dft; }
+function _autoFloat(v, lo, hi, dft){ const n = Number(v); return Number.isFinite(n) ? Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100 : dft; }
+function cleanAutoSettings(raw){
+  const base = JSON.parse(JSON.stringify(AUTO_SETTINGS_DEFAULTS));
+  if(!raw || typeof raw !== 'object') return base;
+  const modes = (raw.modes && typeof raw.modes === 'object') ? raw.modes : {};
+  Object.keys(base.modes).forEach(m => {
+    const src = (modes[m] && typeof modes[m] === 'object') ? modes[m] : {};
+    if('enabled' in src) base.modes[m].enabled = Boolean(src.enabled);
+    if(AUTO_TP_CHOICES.some(x => x.id === src.tp)) base.modes[m].tp = src.tp;
+    if(AUTO_SL_CHOICES.some(x => x.id === src.sl)) base.modes[m].sl = src.sl;
+  });
+  const e = (raw.entry && typeof raw.entry === 'object') ? raw.entry : {};
+  base.entry.min_prob = _autoInt(e.min_prob ?? base.entry.min_prob, 30, 99, 68);
+  base.entry.dxy_strong_prob = _autoInt(e.dxy_strong_prob ?? base.entry.dxy_strong_prob, 30, 99, 72);
+  base.entry.min_signal_count = _autoInt(e.min_signal_count ?? base.entry.min_signal_count, 1, 12, 3);
+  base.entry.min_rr = _autoFloat(e.min_rr ?? base.entry.min_rr, 0.5, 5, 1.2);
+  if('no_chase' in e) base.entry.no_chase = Boolean(e.no_chase);
+  const f = (raw.filters && typeof raw.filters === 'object') ? raw.filters : {};
+  Object.keys(base.filters).forEach(k => { if(k in f) base.filters[k] = Boolean(f[k]); });
+  if(typeof raw.updated_at === 'string') base.updated_at = raw.updated_at;
+  return base;
 }
-function getDefaultTpMode(){ try{ const v = localStorage.getItem(HOLD_DEF_TP_KEY); return TP_MODES.some(m=>m.id===v) ? v : 'split'; }catch(_){ return 'split'; } }
-// 모드별 기본값: ⚡초단타·🔥단타는 🎯 1차에 전량 익절 + 📌 처음 손절가 그대로, 🌊스윙·🏦장기는 분할 익절 + 파동 따라 올리기
-// (사용자가 기본 설정을 직접 바꿨거나 종목별 칩으로 고른 경우 그 선택을 존중해요)
+function _hasLocalAutoSettings(){ try{ return !!localStorage.getItem(AUTO_SETTINGS_KEY); }catch(_){ return false; } }
+function loadAutoSettings(){
+  try{
+    const raw = localStorage.getItem(AUTO_SETTINGS_KEY);
+    if(raw) return cleanAutoSettings(JSON.parse(raw));
+  }catch(_){}
+  return JSON.parse(JSON.stringify(AUTO_SETTINGS_DEFAULTS));
+}
+function saveAutoSettingsLocal(cfg){
+  try{ localStorage.setItem(AUTO_SETTINGS_KEY, JSON.stringify(cfg)); }catch(_){}
+}
+function autoModeName(id){ return ({ scalp: '초단타', day: '단타', swing: '스윙', long: '장기' })[id] || id; }
+function autoTpShort(id){ return ({ tp1_all: '1차전량', split: '분할익절', hold_trail: '추세홀딩' })[id] || id; }
+function autoSlShort(id){ return ({ fixed: '고정손절', wave: '파동손절', pct: '고점%손절', breakeven: '본절손절' })[id] || id; }
+function autoSettingsSummary(cfg){
+  const order = ['day', 'swing', 'scalp', 'long'];
+  const on = order.filter(m => cfg.modes[m].enabled).map(autoModeName);
+  const off = order.filter(m => !cfg.modes[m].enabled).map(autoModeName);
+  const parts = [];
+  if(on.length) parts.push(`${on.join('·')} ON`);
+  if(off.length) parts.push(`${off.join('·')} OFF`);
+  parts.push(`스윙 ${autoTpShort(cfg.modes.swing.tp)}/${autoSlShort(cfg.modes.swing.sl)}`);
+  return parts.join(' · ');
+}
+async function postAutoSettings(cfg){
+  try{
+    const js = await fetch('api/auto-settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg || loadAutoSettings()) }).then(r => r.json());
+    if(js && js.ok){
+      autoSettingsSync = 'synced';
+      if(js.data) saveAutoSettingsLocal(cleanAutoSettings(js.data));
+      renderAutoSettingsBox();
+      return true;
+    }
+  }catch(_){}
+  autoSettingsSync = 'local';
+  renderAutoSettingsBox();
+  return false;
+}
+async function syncAutoSettingsFromServer(){
+  try{
+    const js = await fetch('api/auto-settings').then(r => r.json());
+    if(!js || !js.ok || !js.data) return;
+    if(js.source === 'file' || js.source === 'memory' || js.source === 'state'){
+      const srv = cleanAutoSettings(js.data);
+      const cur = loadAutoSettings();
+      const curTs = Date.parse(cur.updated_at || '') || 0;
+      const srvTs = Date.parse(srv.updated_at || '') || 0;
+      if(curTs > srvTs && _hasLocalAutoSettings()){
+        // 이 폰에 더 최신 설정이 있으면 서버로 올림 (저장 실패했을 때 로컬 설정을 덮어쓰지 않게)
+        autoSettingsSync = 'local';
+        postAutoSettings(cur);
+      } else {
+        autoSettingsSync = 'synced';
+        if(JSON.stringify(srv) !== JSON.stringify(cur)){
+          saveAutoSettingsLocal(srv);
+          renderAutoSettingsBox();
+          refreshAfterAutoSettingsChange();
+        }
+      }
+    } else if(js.source === 'default'){
+      autoSettingsSync = 'local';
+      if(_hasLocalAutoSettings()) postAutoSettings(loadAutoSettings());
+    }
+  }catch(_){ autoSettingsSync = 'local'; }
+  renderAutoSettingsBox();
+}
+function refreshAfterAutoSettingsChange(){
+  const autoEl = document.getElementById('view-auto');
+  if(autoEl && !autoEl.classList.contains('hidden') && document.getElementById('paper-practice-box')) renderPaperPractice(false);
+  const holdsEl = document.getElementById('view-holds');
+  if(holdsEl && !holdsEl.classList.contains('hidden')) renderHoldingsView();
+  if(lastData && currentQuery && typeof renderPlanBox === 'function') renderPlanBox();
+}
+function updateAutoSettings(mutator){
+  const cfg = loadAutoSettings();
+  mutator(cfg);
+  cfg.updated_at = new Date().toISOString();
+  saveAutoSettingsLocal(cfg);
+  renderAutoSettingsBox();
+  postAutoSettings(cfg);
+  refreshAfterAutoSettingsChange();
+}
+function toggleAutoMode(mode){ updateAutoSettings(cfg => { if(cfg.modes[mode]) cfg.modes[mode].enabled = !cfg.modes[mode].enabled; }); }
+function setAutoTp(group, tp){
+  if(!AUTO_TP_CHOICES.some(x => x.id === tp)) return;
+  updateAutoSettings(cfg => { (group === 'day' ? ['scalp', 'day'] : ['swing', 'long']).forEach(m => { cfg.modes[m].tp = tp; }); });
+}
+function setAutoSl(group, sl){
+  if(!AUTO_SL_CHOICES.some(x => x.id === sl)) return;
+  updateAutoSettings(cfg => { (group === 'day' ? ['scalp', 'day'] : ['swing', 'long']).forEach(m => { cfg.modes[m].sl = sl; }); });
+}
+function setAutoEntryNum(key, val){
+  updateAutoSettings(cfg => {
+    if(key === 'min_prob') cfg.entry.min_prob = _autoInt(val, 30, 99, 68);
+    if(key === 'dxy_strong_prob') cfg.entry.dxy_strong_prob = _autoInt(val, 30, 99, 72);
+    if(key === 'min_signal_count') cfg.entry.min_signal_count = _autoInt(val, 1, 12, 3);
+    if(key === 'min_rr') cfg.entry.min_rr = _autoFloat(val, 0.5, 5, 1.2);
+  });
+}
+function toggleAutoFilter(key){ updateAutoSettings(cfg => { cfg.filters[key] = !cfg.filters[key]; }); }
+function toggleAutoNoChase(){ updateAutoSettings(cfg => { cfg.entry.no_chase = !cfg.entry.no_chase; }); }
+function resetAutoSettings(){
+  const cfg = JSON.parse(JSON.stringify(AUTO_SETTINGS_DEFAULTS));
+  cfg.updated_at = new Date().toISOString();
+  saveAutoSettingsLocal(cfg);
+  renderAutoSettingsBox();
+  postAutoSettings(cfg);
+  refreshAfterAutoSettingsChange();
+  if(typeof notifyAlert === 'function') notifyAlert('↩️ 자동매매 설정을 기본값으로 되돌렸어요', '초단타 OFF · 단타·스윙 ON · 스윙 분할익절/파동손절');
+}
+function focusAutoSettings(){
+  const det = document.getElementById('auto-settings-details');
+  if(det){ det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  renderAutoSettingsBox();
+}
+function renderAutoSettingsBox(){
+  const sumEl = document.getElementById('auto-settings-summary');
+  const box = document.getElementById('auto-settings-body');
+  if(!sumEl || !box) return;
+  const cfg = loadAutoSettings();
+  sumEl.textContent = autoSettingsSummary(cfg);
+
+  const modeRows = AUTO_MODE_INFO.map(mi => {
+    const m = cfg.modes[mi.id];
+    const badge = mi.offBadge ? `<span class="badge ${m.enabled ? 'b-warn' : 'b-neu'}" style="font-size:11px;padding:3px 7px">OFF 권장</span>` : '';
+    return `<div class="row-item" style="align-items:center;gap:10px;padding:11px 13px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:14.5px;font-weight:800">${mi.icon} ${mi.name} ${badge}</div>
+        <div style="font-size:12px;color:var(--quiet);margin-top:2px;line-height:1.4">${mi.desc}</div>
+      </div>
+      <label class="autosw" aria-label="${mi.name} 자동매매">
+        <input type="checkbox" ${m.enabled ? 'checked' : ''} onchange="toggleAutoMode('${mi.id}')" />
+        <span></span>
+      </label>
+    </div>`;
+  }).join('');
+
+  const tpChips = (group, cur) => AUTO_TP_CHOICES.map(x => `<button type="button" class="chip ${x.id === cur ? 'active' : ''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setAutoTp('${group}','${x.id}')">${x.icon} ${x.short}</button>`).join('');
+  const slChips = (group, cur) => AUTO_SL_CHOICES.map(x => `<button type="button" class="chip ${x.id === cur ? 'active' : ''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setAutoSl('${group}','${x.id}')">${x.icon} ${x.short}</button>`).join('');
+  const tpSlBlock = (group, title, curTp, curSl) => `
+    <div style="padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22);margin-top:8px">
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:2px">${title}</div>
+      <div style="font-size:12px;font-weight:800;color:var(--quiet);margin:7px 0 5px">✂️ 익절 방식</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${tpChips(group, curTp)}</div>
+      <div style="font-size:12px;font-weight:800;color:var(--quiet);margin:9px 0 5px">🛡️ 손절 방식</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${slChips(group, curSl)}</div>
+    </div>`;
+
+  const filterRows = AUTO_FILTER_INFO.map(fi => `
+    <label class="row-item" style="cursor:pointer;align-items:center;padding:10px 13px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${fi.label}</div>
+        <div style="font-size:12px;color:var(--quiet);margin-top:2px;line-height:1.4">${fi.hint}</div>
+      </div>
+      <input type="checkbox" ${cfg.filters[fi.key] ? 'checked' : ''} onchange="toggleAutoFilter('${fi.key}')" style="width:20px;height:20px;flex-shrink:0" />
+    </label>`).join('');
+
+  const en = cfg.entry;
+  const numBox = (label, key, val, unit, step, min, max) => `
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:800;color:var(--quiet)">
+      ${label}
+      <span style="display:flex;align-items:center;gap:4px">
+        <input type="number" inputmode="decimal" value="${val}" step="${step}" min="${min}" max="${max}" onchange="setAutoEntryNum('${key}', this.value)" class="j-input" style="text-align:right;min-height:40px;padding:6px 9px" />
+        <span style="white-space:nowrap;color:var(--quiet)">${unit}</span>
+      </span>
+    </label>`;
+
+  box.innerHTML = `
+    <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin-bottom:6px">여기서 바꾸면 <strong>자동매매(paper_trade.py)</strong>와 <strong>모의매매 연습장 기본 손절·익절 방식</strong>에 바로 반영돼요. 바뀐 값은 이 폰과 서버에 함께 저장돼요.</div>
+    <div style="font-size:13.5px;font-weight:900;margin:10px 0 6px">1) 어떤 모드를 자동매매할까요?</div>
+    <div class="row-list">${modeRows}</div>
+    <div style="font-size:13.5px;font-weight:900;margin:14px 0 4px">2) 기본 익절 · 손절 방식</div>
+    ${tpSlBlock('day', '🔥 단타 (⚡ 초단타 포함)', cfg.modes.day.tp, cfg.modes.day.sl)}
+    ${tpSlBlock('swing', '🌊 스윙 (🏔️ 장기 포함)', cfg.modes.swing.tp, cfg.modes.swing.sl)}
+    <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가나 보호선(손절선)에서 정리해요.<br>🌊 <strong>파동 따라 올리기</strong>: 1차 목표가·+3% 무렵부터 본절가와 차트 지지선까지 손절선을 끌어올려요.</div>
+    <div style="font-size:13.5px;font-weight:900;margin:14px 0 6px">3) 진입 기준 수치</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      ${numBox('상승확률', 'min_prob', en.min_prob, '% 이상', 1, 30, 99)}
+      ${numBox('강달러 때 주식', 'dxy_strong_prob', en.dxy_strong_prob, '% 이상', 1, 30, 99)}
+      ${numBox('겹친 지표', 'min_signal_count', en.min_signal_count, '개 이상', 1, 1, 12)}
+      ${numBox('손익비', 'min_rr', en.min_rr, '이상', 0.1, 0.5, 5)}
+    </div>
+    <label class="row-item" style="cursor:pointer;align-items:center;margin-top:8px;padding:10px 13px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:13.5px;font-weight:800;color:var(--text)">🚫 추격 매수 금지</div>
+        <div style="font-size:12px;color:var(--quiet);margin-top:2px;line-height:1.4">매수존·진입 범위를 넘어선 가격은 따라 사지 않아요.</div>
+      </div>
+      <input type="checkbox" ${en.no_chase ? 'checked' : ''} onchange="toggleAutoNoChase()" style="width:20px;height:20px;flex-shrink:0" />
+    </label>
+    <div style="font-size:13.5px;font-weight:900;margin:14px 0 6px">4) 안전 필터 켜기 / 끄기</div>
+    <div class="row-list">${filterRows}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="chip" style="font-weight:800" onclick="resetAutoSettings()">↩️ 기본값으로 되돌리기</button>
+      <span id="auto-settings-sync" style="font-size:12px;color:var(--quiet)">${autoSettingsSync === 'synced' ? '💾 이 폰 + 서버 저장됨' : '💾 이 폰에 저장됨'}</span>
+    </div>
+    <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">저장 위치: 이 폰(localStorage) + 효도타점 서버(auto_trade_config.json). paper_trade.py 가 실행될 때 이 설정을 읽어요.</div>`;
+}
+
+// 모드별 기본값은 ⚙️ 자동매매 · 전략 설정을 따른다 (모의매매 연습장·내 보유 기본 손절/익절 모드에 연동)
+function autoCfgKeyForMode(mode){
+  if(mode === 'scalp' || mode === 'day' || mode === 'swing' || mode === 'long') return mode;
+  return (mode === 'swing_long') ? 'long' : 'swing';
+}
 function getDefaultStopModeFor(mode){
-  if(buyModeClass(mode) === 'short'){
-    try{ const v = localStorage.getItem(HOLD_DEF_STOP_KEY); if(STOP_MODES.some(m=>m.id===v)) return v; }catch(_){}
-    return 'fixed';
-  }
-  return getDefaultStopMode();
+  const key = autoCfgKeyForMode(mode);
+  const cfg = loadAutoSettings();
+  const v = cfg.modes[key] && cfg.modes[key].sl;
+  if(STOP_MODES.some(m => m.id === v)) return v;
+  return (key === 'scalp' || key === 'day') ? 'fixed' : 'wave';
 }
 function getDefaultTpModeFor(mode){
-  if(buyModeClass(mode) === 'short'){
-    try{ const v = localStorage.getItem(HOLD_DEF_TP_KEY); if(TP_MODES.some(m=>m.id===v)) return v; }catch(_){}
-    return 'tp1_all';
-  }
-  return getDefaultTpMode();
+  const key = autoCfgKeyForMode(mode);
+  const cfg = loadAutoSettings();
+  const v = cfg.modes[key] && cfg.modes[key].tp;
+  if(TP_MODES.some(m => m.id === v)) return v;
+  return (key === 'scalp' || key === 'day') ? 'tp1_all' : 'split';
+}
+function getDefaultStopMode(){ return getDefaultStopModeFor('swing'); }
+function getDefaultTpMode(){ return getDefaultTpModeFor('swing'); }
+function setDefaultStopMode(v){
+  if(!STOP_MODES.some(m => m.id === v)) return;
+  updateAutoSettings(cfg => { cfg.modes.swing.sl = v; cfg.modes.long.sl = v; });
 }
 function setDefaultTpMode(v){
-  if(!TP_MODES.some(m=>m.id===v)) return;
-  try{ localStorage.setItem(HOLD_DEF_TP_KEY, v); }catch(_){}
-  renderHoldingsView();
-  if(lastData && currentQuery) renderPlanBox();
+  if(!TP_MODES.some(m => m.id === v)) return;
+  updateAutoSettings(cfg => { cfg.modes.swing.tp = v; cfg.modes.long.tp = v; });
+}
+
+// ---------------------------------------------------------------------------
+// 📒 하루 매매일지 — [🤖 자동] · [⚡ 반자동] · [✍️ 수동] 통합 기록
+//   localStorage(hyodo_trade_journal_v1) + /api/trade-journal 동기화
+// ---------------------------------------------------------------------------
+const JOURNAL_KEY = 'hyodo_trade_journal_v1';
+const JOURNAL_TAG_INFO = {
+  auto:   { label: '[🤖 자동]',   cls: 'jtag-auto' },
+  semi:   { label: '[⚡ 반자동]', cls: 'jtag-semi' },
+  manual: { label: '[✍️ 수동]',   cls: 'jtag-manual' },
+};
+let journalFilter = 'all';
+let journalDate = _paperDateKey();
+let journalSynced = false;
+
+function _escHtml(s){ return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function loadTradeJournal(){
+  try{
+    const raw = localStorage.getItem(JOURNAL_KEY);
+    if(raw){
+      const p = JSON.parse(raw);
+      return { version: 1, entries: Array.isArray(p.entries) ? p.entries : [] };
+    }
+  }catch(_){}
+  return { version: 1, entries: [] };
+}
+function saveTradeJournal(j){
+  try{ localStorage.setItem(JOURNAL_KEY, JSON.stringify(j)); }catch(_){}
+}
+async function postTradeJournalEntry(entry){
+  try{
+    const js = await fetch('api/trade-journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry }) }).then(r => r.json());
+    if(js && js.ok){ journalSynced = true; }
+  }catch(_){}
+}
+async function postTradeJournalEntries(entries){
+  try{
+    await fetch('api/trade-journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entries }) });
+  }catch(_){}
+}
+async function syncTradeJournalFromServer(){
+  try{
+    const js = await fetch('api/trade-journal').then(r => r.json());
+    if(!js || !js.ok || !js.data) return;
+    if(js.source === 'file' || js.source === 'memory' || js.source === 'state'){
+      const srv = js.data.entries || [];
+      const loc = loadTradeJournal().entries || [];
+      if(srv.length || !loc.length){
+        journalSynced = true;
+        if(JSON.stringify(srv) !== JSON.stringify(loc)){ saveTradeJournal({ version: 1, entries: srv }); renderTradeJournal(); }
+      } else if(loc.length && !srv.length){
+        postTradeJournalEntries(loc);
+      }
+    } else if(js.source === 'default'){
+      const loc = loadTradeJournal().entries || [];
+      if(loc.length) postTradeJournalEntries(loc);
+    }
+  }catch(_){}
+}
+async function deleteTradeJournalEntry(id){
+  const j = loadTradeJournal();
+  j.entries = j.entries.filter(e => e.id !== id && e.srcKey !== id);
+  saveTradeJournal(j);
+  renderTradeJournal();
+  try{
+    await fetch('api/trade-journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete_id: id }) });
+  }catch(_){}
+}
+function addTradeJournalEntry(entry){
+  if(!entry) return null;
+  const j = loadTradeJournal();
+  const key = entry.srcKey || entry.id;
+  if(key && j.entries.some(e => (e.srcKey || e.id) === key)) return null;
+  const e = {
+    id: entry.id || ('j_' + Date.now() + '_' + Math.floor(Math.random() * 1000)),
+    date: entry.date || _paperDateKey(), ts: entry.ts || Date.now(),
+    tag: JOURNAL_TAG_INFO[entry.tag] ? entry.tag : 'manual',
+    name: entry.name || entry.query || '', query: entry.query || '', kind: entry.kind || '',
+    mode: entry.mode || '', modeLabel: entry.modeLabel || '',
+    entry: Number(entry.entry) || 0, exit: Number(entry.exit) || 0, currency: entry.currency || 'KRW',
+    retPct: Math.round((Number(entry.retPct) || 0) * 100) / 100, pnl: Math.round(Number(entry.pnl) || 0),
+    alloc: Math.round(Number(entry.alloc) || 0), qty: entry.qty || null,
+    memo: entry.memo || '',
+    entryTime: entry.entryTime || '', exitTime: entry.exitTime || '',
+    entryReason: entry.entryReason || '', exitReason: entry.exitReason || '',
+    source: entry.source || '', srcKey: entry.srcKey || '',
+  };
+  j.entries.unshift(e);
+  j.entries.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  if(j.entries.length > 1000) j.entries = j.entries.slice(0, 1000);
+  saveTradeJournal(j);
+  postTradeJournalEntry(e);
+  return e;
+}
+function setJournalFilter(f){ journalFilter = f; renderTradeJournal(); }
+function setJournalDate(v){ if(v){ journalDate = v; renderTradeJournal(); } }
+function toggleJournalForm(force){
+  const box = document.getElementById('journal-form-box');
+  if(!box) return;
+  const show = (typeof force === 'boolean') ? force : box.classList.contains('hidden');
+  if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  const today = _paperDateKey();
+  box.innerHTML = `<div style="padding:12px 13px;border-radius:14px;background:var(--fill)">
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">✍️ 실제 계좌 수동 매매 기록 추가</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">종목명<input id="jf-name" class="j-input" placeholder="예: 삼성전자" /></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">날짜<input id="jf-date" class="j-input" type="date" value="${journalDate || today}" /></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">매수가<input id="jf-entry" class="j-input" type="number" inputmode="decimal" step="any" placeholder="0" /></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">청산가 (매도가)<input id="jf-exit" class="j-input" type="number" inputmode="decimal" step="any" placeholder="0" /></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (원)<input id="jf-alloc" class="j-input" type="number" inputmode="numeric" step="1000" placeholder="1000000" /></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">모드<select id="jf-mode" class="hsel" style="min-height:44px"><option value="day">🔥 단타</option><option value="swing">🌊 스윙</option><option value="long">🏔️ 장기</option><option value="scalp">⚡ 초단타</option></select></label>
+    </div>
+    <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet);margin-top:8px">메모 (선택)<input id="jf-memo" class="j-input" placeholder="예: 뉴스 보고 들어감" /></label>
+    <div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.45">금액을 넣으면 손익(원)은 자동으로 계산돼요. (금액 × 수익률, 수수료 미반영)</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="chip" style="flex:1;font-weight:800;padding:10px" onclick="submitJournalForm()">📒 일지에 추가</button>
+      <button class="chip" style="font-weight:800" onclick="toggleJournalForm(false)">닫기</button>
+    </div>
+  </div>`;
+}
+function submitJournalForm(){
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const name = v('jf-name');
+  const entryP = Number(v('jf-entry')), exitP = Number(v('jf-exit')), alloc = Number(v('jf-alloc')) || 0;
+  if(!name){ if(typeof notifyAlert === 'function') notifyAlert('✍️ 수동 기록', '종목명을 입력해 주세요.'); return; }
+  if(!(entryP > 0) || !(exitP > 0)){ if(typeof notifyAlert === 'function') notifyAlert('✍️ 수동 기록', '매수가와 청산가를 숫자로 입력해 주세요.'); return; }
+  const modeId = v('jf-mode') || 'day';
+  const modeLabels = { scalp: '⚡ 초단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏔️ 장기' };
+  const retPct = Math.round(((exitP - entryP) / entryP) * 10000) / 100;
+  const pnl = Math.round(alloc * (exitP - entryP) / entryP);
+  const date = v('jf-date') || journalDate || _paperDateKey();
+  addTradeJournalEntry({
+    date, ts: Date.now(), tag: 'manual', name, mode: modeId, modeLabel: modeLabels[modeId] || '',
+    entry: entryP, exit: exitP, currency: 'KRW', retPct, pnl, alloc,
+    memo: v('jf-memo'), exitTime: _paperTime(), entryReason: '수동 기록', exitReason: '수동 기록', source: 'manual-form',
+  });
+  journalDate = date; journalFilter = 'all';
+  toggleJournalForm(false);
+  renderTradeJournal();
+  if(typeof notifyAlert === 'function') notifyAlert('📒 매매일지에 추가했어요', `${name} · ${retPct >= 0 ? '+' : ''}${retPct}% (${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}원)`);
+}
+function renderTradeJournal(){
+  const box = document.getElementById('journal-body');
+  if(!box) return;
+  const all = loadTradeJournal().entries || [];
+  const today = _paperDateKey();
+  if(!journalDate) journalDate = today;
+  const byDate = {};
+  all.forEach(e => { const dk = e.date || today; (byDate[dk] = byDate[dk] || []).push(e); });
+  const dayAll = byDate[journalDate] || [];
+  const dayEntries = journalFilter === 'all' ? dayAll : dayAll.filter(e => e.tag === journalFilter);
+  const sumPnl = arr => arr.reduce((s, e) => s + (Number(e.pnl) || 0), 0);
+  const tot = sumPnl(dayEntries);
+  const wins = dayEntries.filter(e => (Number(e.pnl) || 0) > 0).length;
+  const losses = dayEntries.filter(e => (Number(e.pnl) || 0) <= 0).length;
+  const winRate = dayEntries.length ? ((wins / dayEntries.length) * 100).toFixed(1) + '%' : '-';
+  const tagCount = { auto: dayAll.filter(e => e.tag === 'auto').length, semi: dayAll.filter(e => e.tag === 'semi').length, manual: dayAll.filter(e => e.tag === 'manual').length };
+  const filterBtns = [{ id: 'all', label: `전체 ${dayAll.length}` }].concat(
+    ['auto', 'semi', 'manual'].map(t => ({ id: t, label: `${JOURNAL_TAG_INFO[t].label} ${tagCount[t]}` }))
+  ).map(f => `<button class="chip ${journalFilter === f.id ? 'active' : ''}" style="font-size:12.5px;padding:8px 11px;min-height:38px;font-weight:800" onclick="setJournalFilter('${f.id}')">${f.label}</button>`).join('');
+  const otherDates = Object.keys(byDate).filter(d => d !== journalDate).sort().reverse();
+  const prevDatesHtml = otherDates.length ? `
+    <details style="margin-top:10px">
+      <summary style="font-size:13px;font-weight:800;cursor:pointer;color:var(--quiet);padding:6px 0">📅 이전 날짜 보기 (${otherDates.length}일)</summary>
+      <div class="row-list" style="margin-top:6px">
+        ${otherDates.slice(0, 30).map(dk => {
+          const arr = byDate[dk] || [];
+          const p = sumPnl(arr);
+          const w = arr.filter(e => (Number(e.pnl) || 0) > 0).length;
+          return `<button class="pick-btn" style="min-height:44px;padding:9px 12px" onclick="setJournalDate('${dk}')">
+            <span style="font-size:13.5px;font-weight:800">${dk}</span>
+            <span style="text-align:right;font-size:12.5px;font-weight:800;color:${p >= 0 ? 'var(--red)' : 'var(--blue)'}">${arr.length}건 · 승률 ${arr.length ? Math.round(w / arr.length * 100) : 0}% · ${p >= 0 ? '+' : ''}${p.toLocaleString()}원</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </details>` : '';
+
+  const rowsHtml = dayEntries.length ? `<div class="row-list" style="margin-top:8px">` + dayEntries.map(e => {
+    const ti = JOURNAL_TAG_INFO[e.tag] || JOURNAL_TAG_INFO.manual;
+    const pnl = Number(e.pnl) || 0;
+    const ret = Number(e.retPct) || 0;
+    const pnlColor = pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+    const entryTxt = e.entry > 0 ? fmtHoldPrice(e.entry, e.currency) : '-';
+    const exitTxt = e.exit > 0 ? fmtHoldPrice(e.exit, e.currency) : '-';
+    const reasonBits = [];
+    if(e.entryReason) reasonBits.push(`진입: ${_escHtml(e.entryReason)}${e.entryTime ? ' (' + _escHtml(e.entryTime) + ')' : ''}`);
+    if(e.exitReason) reasonBits.push(`청산: ${_escHtml(e.exitReason)}${e.exitTime ? ' (' + _escHtml(e.exitTime) + ')' : ''}`);
+    if(e.alloc > 0) reasonBits.push(`금액 ${Math.round(e.alloc).toLocaleString()}원`);
+    return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:5px;padding:11px 13px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div style="min-width:0;flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:5px">
+          <span class="jtag ${ti.cls}">${ti.label}</span>
+          ${e.modeLabel ? `<span class="badge b-neu" style="font-size:11.5px;padding:3px 7px">${_escHtml(e.modeLabel)}</span>` : ''}
+          <span style="font-size:14.5px;font-weight:800">${_escHtml(e.name)}</span>
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-size:13.5px;font-weight:800;color:${pnlColor}">${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%</div>
+          <div style="font-size:12px;color:${pnlColor};font-weight:700">${pnl >= 0 ? '+' : ''}${pnl.toLocaleString()}원</div>
+        </div>
+      </div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.45">${entryTxt} → ${exitTxt}</div>
+      ${reasonBits.length ? `<div style="font-size:12px;color:var(--quiet);line-height:1.45">${reasonBits.join(' · ')}</div>` : ''}
+      ${e.memo ? `<div style="font-size:12px;color:var(--text);line-height:1.45">📝 ${_escHtml(e.memo)}</div>` : ''}
+      <div style="text-align:right"><button class="chip" style="font-size:11.5px;padding:4px 9px;min-height:30px" onclick="deleteTradeJournalEntry('${_escHtml(e.id)}')">삭제</button></div>
+    </div>`;
+  }).join('') + `</div>` : `<div style="font-size:13px;color:var(--quiet);padding:10px 0;line-height:1.5">${dayAll.length ? '이 구분의 기록이 없어요.' : '이 날짜에는 기록이 없어요. 모의매매가 청산되면 자동으로 쌓이고, 실제 계좌 매매는 <strong>✍️ 수동 기록 추가</strong>로 남겨 보세요.'}</div>`;
+
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <input type="date" value="${journalDate}" onchange="setJournalDate(this.value)" style="font-size:12.5px;padding:7px 9px;border-radius:10px;border:1px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);min-height:38px" />
+        <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="setJournalDate('${today}')">오늘</button>
+      </div>
+      <span style="font-size:11.5px;color:var(--quiet)">${journalSynced ? '☁️ 서버와 동기화됨' : '💾 이 폰에 저장됨'}</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${filterBtns}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:14.5px;font-weight:800;margin-top:2px;color:${tot >= 0 ? 'var(--red)' : 'var(--blue)'}">${tot >= 0 ? '+' : ''}${tot.toLocaleString()}원</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">승률 (${wins}승 ${losses}패)</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${winRate}</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">건수</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${dayEntries.length}건</div></div>
+    </div>
+    <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">${journalDate} 합산 · [🤖 자동] 자동매매 청산 · [⚡ 반자동] 자동 매수 후 직접 청산·보유 손절/익절 · [✍️ 수동] 직접 매매·수동 기록</div>
+    ${rowsHtml}
+    ${prevDatesHtml}`;
+}
+
+function renderAutoTab(){
+  renderAutoSettingsBox();
+  renderTradeJournal();
+  renderPaperPractice(true);
+  syncAutoSettingsFromServer();
+  syncTradeJournalFromServer();
 }
 function getUserSeedMan(){
   try{ const v = parseFloat(localStorage.getItem(HOLD_USER_SEED_KEY)); if(v && v > 0) return v; }catch(_){}
@@ -1701,6 +2247,81 @@ function removeHolding(q, ev){
   renderHoldingsView();
 }
 
+// 📒 💼 내 보유 → 매도 완료 · 매매일지에 남기기 ([⚡ 반자동] / [✍️ 수동])
+const holdSellCtx = {};
+function openHoldSellForm(idx, q, ev){
+  if(ev) ev.stopPropagation();
+  const box = document.getElementById('hold-journal-form-' + idx);
+  if(!box) return;
+  if(!box.classList.contains('hidden')){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const item = getAllHoldings().find(x => x.query === q);
+  if(!item) return;
+  const cached = holdDataCache[q];
+  const d = cached && cached.data;
+  const curP = d ? Number(d.price_display || 0) : Number(item.avg || 0);
+  const cur = (d && d.currency) || item.currency || 'KRW';
+  const defAlloc = computeBuyAlloc();
+  holdSellCtx[idx] = { q };
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div style="padding:10px 11px;border-radius:10px;background:var(--fill)">
+      <div style="font-size:12.5px;color:var(--quiet);margin-bottom:6px;line-height:1.45">매도가와 금액을 확인하고 남길 구분을 골라 주세요. 기록하면 보유 목록에서 빠지고 📒 매매일지(오늘 날짜)에 쌓여요.</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <label style="font-size:12px;font-weight:800;color:var(--quiet)">매도가 (${cur})
+          <input id="hjf-exit-${idx}" class="j-input" type="number" inputmode="decimal" step="any" value="${curP > 0 ? curP : ''}" />
+        </label>
+        <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (원)
+          <input id="hjf-alloc-${idx}" class="j-input" type="number" inputmode="numeric" step="1000" value="${defAlloc || ''}" />
+        </label>
+      </div>
+      <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet);margin-top:8px">청산 사유
+        <input id="hjf-reason-${idx}" class="j-input" placeholder="예: 목표가 도달 · 손절선 이탈 · 직접 매도" />
+      </label>
+      <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet);margin-top:8px">메모 (선택)
+        <input id="hjf-memo-${idx}" class="j-input" placeholder="예: 뉴스 보고 정리" />
+      </label>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+        <button class="chip" style="flex:1;min-width:120px;font-weight:800;padding:10px" onclick="submitHoldSell(${idx}, 'semi', event)">⚡ 반자동으로 남기기</button>
+        <button class="chip" style="flex:1;min-width:120px;font-weight:800;padding:10px" onclick="submitHoldSell(${idx}, 'manual', event)">✍️ 수동으로 남기기</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">⚡ 반자동 = 자동 손절/익절 기준을 따라 청산 · ✍️ 수동 = 내가 직접 판 것</div>
+    </div>`;
+}
+function submitHoldSell(idx, tag, ev){
+  if(ev) ev.stopPropagation();
+  const ctx = holdSellCtx[idx];
+  if(!ctx) return;
+  const q = ctx.q;
+  const item = getAllHoldings().find(x => x.query === q);
+  if(!item) return;
+  const exitP = Number(document.getElementById('hjf-exit-' + idx)?.value);
+  const alloc = Number(document.getElementById('hjf-alloc-' + idx)?.value) || 0;
+  const reason = (document.getElementById('hjf-reason-' + idx)?.value || '').trim() || (tag === 'semi' ? '반자동 손절·익절 기준 청산' : '직접 매도');
+  const memo = (document.getElementById('hjf-memo-' + idx)?.value || '').trim();
+  if(!(exitP > 0)){ if(typeof notifyAlert === 'function') notifyAlert('📒 매도 완료', '매도가를 숫자로 입력해 주세요.'); return; }
+  const avg = Number(item.avg || 0);
+  const cur = item.currency || 'KRW';
+  const feeR = getFeeRate(item.kind || (cur === 'KRW' ? 'kr_stock' : 'us_stock'), cur);
+  const retPct = avg > 0 ? Math.round((((exitP - avg) / avg) - feeR) * 10000) / 100 : 0;
+  addTradeJournalEntry({
+    date: _paperDateKey(), ts: Date.now(), tag: tag === 'semi' ? 'semi' : 'manual',
+    name: item.name || q, query: q, kind: item.kind || '',
+    mode: item.mode || '', modeLabel: item.modeLabel || '',
+    entry: avg, exit: exitP, currency: cur, retPct,
+    pnl: Math.round(alloc * ((exitP - avg) / Math.max(1e-9, avg) - feeR)),
+    alloc, memo, entryTime: item.lockedAt || '', exitTime: _paperTime(),
+    entryReason: item.locked ? '내 보유 등록 (진입 시점 고정 타점)' : '내 보유 평단 등록',
+    exitReason: reason, source: 'holding',
+    srcKey: 'hold_' + q + '_' + Date.now(),
+  });
+  try{ localStorage.removeItem('hold_avg_' + q); localStorage.removeItem('hold_meta_' + q); }catch(_){}
+  delete holdSellCtx[idx];
+  journalDate = _paperDateKey();
+  if(typeof notifyAlert === 'function') notifyAlert('📒 매매일지에 남겼어요', `${item.name || q} · ${retPct >= 0 ? '+' : ''}${retPct}% · ${tag === 'semi' ? '[⚡ 반자동]' : '[✍️ 수동]'}`);
+  renderHoldingsView();
+  renderTradeJournal();
+}
+
 function openFromHold(q, kind){
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
   currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
@@ -1709,6 +2330,7 @@ function openFromHold(q, kind){
   document.getElementById(idMap[currentCat]).classList.add('active');
   document.getElementById('view-main').classList.remove('hidden');
   document.getElementById('view-holds').classList.add('hidden');
+  document.getElementById('view-auto').classList.add('hidden');
   runAnalyze(q);
 }
 
@@ -1740,7 +2362,6 @@ async function renderHoldingsView(){
   const list = getAllHoldings();
   if(!list.length){
     body.innerHTML = `<div style="font-size:14px;color:var(--quiet);padding:16px 0;line-height:1.5">아직 입력된 보유 종목이 없어요.<br>종목 화면의 <strong>💼 내 평단가 점검</strong>에 매수가를 입력하면 여기에 자동으로 모여요!</div>`;
-    renderPaperPractice(true);
     return;
   }
   body.innerHTML = `<div style="font-size:14px;color:var(--quiet);padding:12px 0">보유 종목 시세를 확인하는 중이에요...</div>`;
@@ -1786,6 +2407,18 @@ async function renderHoldingsView(){
     const breachHtml = ev.isBreached
       ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--red-bg);border:1px solid rgba(225,29,72,.45);font-size:13.5px;font-weight:900;color:var(--red)">⚠️ 보호선 이탈 · 수익 챙기고 정리 확인</div>`
       : '';
+    const hitTxt = ev.isBreached ? '보호선·손절선 이탈' : (ev.tp2 > 0 && curP >= ev.tp2 ? '2차 목표가 도달' : (ev.tp1 > 0 && curP >= ev.tp1 ? '1차 목표가 도달' : ''));
+    const hitBanner = hitTxt
+      ? `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:var(--amber-bg);font-size:13px;font-weight:800;line-height:1.45">🎯 ${hitTxt}! 지금 가격에서 <strong>⚡ 반자동 매도 완료</strong>로 📒 매매일지에 남길 수 있어요.<br><button class="chip" style="margin-top:6px;font-weight:800" onclick="openHoldSellForm(${idx}, '${item.query}', event)">✅ 매도 완료 · 일지에 남기기</button></div>`
+      : '';
+    const sellJournalHtml = `
+      <div style="margin-top:10px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="font-size:13px;font-weight:800">📒 매도 완료 · 일지에 남기기</div>
+          <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="openHoldSellForm(${idx}, '${item.query}', event)">✅ 매도 완료 처리</button>
+        </div>
+        <div id="hold-journal-form-${idx}" class="hidden" style="margin-top:8px"></div>
+      </div>`;
     const stopModeChips = STOP_MODES.map(m => `<button type="button" class="chip ${m.id===stopMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingStopMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}</button>`).join('');
     const tpModeChips = TP_MODES.map(m => `<button type="button" class="chip ${m.id===tpMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingTpMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}</button>`).join('');
     const tpModeLine = tpMode === 'split'
@@ -1898,15 +2531,14 @@ async function renderHoldingsView(){
       </div>
       <div id="hold-det-${idx}" class="hidden" style="padding-top:10px;border-top:1px solid rgba(128,128,128,.16);font-size:13.5px;line-height:1.55" onclick="event.stopPropagation()">
         ${isShortLocked ? '' : `<div style="margin-bottom:6px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div><div style="margin-bottom:8px;font-weight:700">${getWaveOutlook(d, isGain)}</div>`}
+        ${hitBanner}
         ${stopTpHtml}
         ${detailHtml}
+        ${sellJournalHtml}
         <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
       </div>
     </div>`;
   }).join('') + `</div>`;
-  const qMap = {};
-  results.forEach(r => { if(r.d) qMap[r.item.query] = r.d; });
-  renderPaperPractice(true, qMap);
 }
 
 function renderHoldSettingsBox(){
@@ -1918,7 +2550,6 @@ function renderHoldSettingsBox(){
   const paperSeed = Number(st.seed || 0);
   const paperSeedMan = paperSeed / 10000;
   const mismatch = Math.abs(paperSeed - seedWon) > 0.5;
-  const defStop = getDefaultStopMode(), defTp = getDefaultTpMode();
   box.innerHTML = `
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -1937,21 +2568,15 @@ function renderHoldSettingsBox(){
       </div>` : ''}
     </div>
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
-      <div style="font-size:14px;font-weight:800">🛡️ 새로 담는 종목 기본 설정</div>
-      <div style="font-size:12px;color:var(--quiet);margin:3px 0 8px;line-height:1.4">여기서 고른 방식이 앞으로 새로 담는 종목에 자동으로 들어가요. 종목마다 카드 안에서 따로 바꿀 수 있어요.</div>
-      <div style="display:grid;grid-template-columns:1fr;gap:8px">
-        <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:800;color:var(--quiet)">손절선 방식
-          <select class="hsel" onchange="setDefaultStopMode(this.value)" aria-label="기본 손절선 방식">
-            ${STOP_MODES.map(m => `<option value="${m.id}" ${m.id===defStop?'selected':''}>${m.icon} ${m.name}</option>`).join('')}
-          </select>
-        </label>
-        <label style="display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:800;color:var(--quiet)">익절 방식
-          <select class="hsel" onchange="setDefaultTpMode(this.value)" aria-label="기본 익절 방식">
-            ${TP_MODES.map(m => `<option value="${m.id}" ${m.id===defTp?'selected':''}>${m.icon} ${m.name}</option>`).join('')}
-          </select>
-        </label>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="font-size:14px;font-weight:800">🛡️ 새로 담는 종목 기본 손절·익절</div>
+        <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="switchCat('auto');setTimeout(focusAutoSettings, 80);">⚙️ 자동매매 · 전략 설정에서 바꾸기</button>
       </div>
-      <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">${stopModeInfo(defStop).desc}<br>따로 바꾸지 않으면 ⚡초단타·🔥단타는 📌 처음 손절가 그대로 + 🎯 1차에 전량 익절, 🌊스윙·🏦장기는 위에서 고른 방식이 기본이에요. 여기서 바꾸면 모든 모드에 적용되고, 종목마다 카드 안에서 따로 바꿀 수도 있어요.</div>
+      <div style="font-size:12.5px;color:var(--quiet);margin-top:6px;line-height:1.5">
+        ⚡초단타·🔥단타: <strong>${stopModeInfo(getDefaultStopModeFor('day')).icon} ${stopModeInfo(getDefaultStopModeFor('day')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('day')).icon} ${tpModeInfo(getDefaultTpModeFor('day')).short}</strong><br>
+        🌊스윙·🏔️장기: <strong>${stopModeInfo(getDefaultStopModeFor('swing')).icon} ${stopModeInfo(getDefaultStopModeFor('swing')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('swing')).icon} ${tpModeInfo(getDefaultTpModeFor('swing')).short}</strong><br>
+        새로 담는 종목에 위 방식이 자동으로 들어가요. 종목마다 카드 안에서 따로 바꿀 수 있어요.
+      </div>
     </div>`;
 }
 
@@ -2053,7 +2678,7 @@ function _getPaperTargets(mode){
   const tp = Number(z.tp || z.tp1 || entry * 1.02);
   return { entry, stop, tp, tp2: 0, label: mode === 'scalp' ? '⚡ 초단타' : '🔥 단타' };
 }
-function _paperMergeOpen(st, query, alloc, price, t, tpMode){
+function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind){
   const px = Number(price);
   const ex = st.open.find(x => x.query === query);
   if(ex){
@@ -2072,6 +2697,7 @@ function _paperMergeOpen(st, query, alloc, price, t, tpMode){
     query, name: lastData.name, kind: lastData.kind,
     currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: (t && t.label) || '',
     alloc, entry: px, stop: Number(t.stop), tp: Number(t.tp), tp2: Number(t.tp2 || 0) || 0, tpMode: tpMode || '',
+    entryKind: entryKind || 'auto',
     lastPrice: px, entryTime: _paperTime(), tiers: 1,
     signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
   };
@@ -2117,13 +2743,14 @@ function reservePaperPractice(allocOverride){
       if(cur > 0 && cur <= tr.price){
         const safeStop = (t.stop > 0 && t.stop < cur) ? t.stop : cur * 0.985;
         const safeTp = (t.tp > cur) ? t.tp : cur * 1.015;
-        _paperMergeOpen(st, currentQuery, alloc, cur, { ...t, stop: safeStop, tp: safeTp }, tpMode);
+        _paperMergeOpen(st, currentQuery, alloc, cur, { ...t, stop: safeStop, tp: safeTp }, tpMode, 'auto');
         filled++; filledAmt += alloc;
       } else {
         st.pending.push({
           id: now + i, query: currentQuery, name: lastData.name, kind: lastData.kind,
           currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: t.label,
           alloc, targetEntry: tr.price, stop: t.stop, tp: t.tp, tp2: t.tp2 || 0, tier: tr.tier, tpMode,
+          entryKind: 'auto',
           totalAlloc, createdAt: _paperTime(), createdTs: now
         });
         pendCnt++;
@@ -2137,13 +2764,14 @@ function reservePaperPractice(allocOverride){
     return;
   }
   if(cur > 0 && cur <= t.entry){
-    buyPaperPracticeNow(totalAlloc);
+    buyPaperPracticeNow(totalAlloc, 'auto');
     return;
   }
   st.pending.push({
     id: Date.now(), query: currentQuery, name: lastData.name, kind: lastData.kind,
     currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: t.label,
     alloc: totalAlloc, targetEntry: t.entry, stop: t.stop, tp: t.tp, tp2: t.tp2 || 0, tpMode,
+    entryKind: 'auto',
     totalAlloc, createdAt: _paperTime(), createdTs: Date.now()
   });
   savePaperState(st);
@@ -2162,8 +2790,9 @@ function _paperSnap(d){
     entryHour: _paperHour(),
   };
 }
-function buyPaperPracticeNow(allocOverride){
+function buyPaperPracticeNow(allocOverride, entryKind){
   if(!lastData || !currentQuery) return;
+  const ek = entryKind || 'manual';
   const cfg = loadBuyCfg();
   const totalAlloc = (allocOverride && allocOverride > 0) ? allocOverride : computeBuyAlloc();
   const st = loadPaperState();
@@ -2194,7 +2823,7 @@ function buyPaperPracticeNow(allocOverride){
     allocs[allocs.length - 1] = totalAlloc - allocs.slice(0, -1).reduce((s, v) => s + v, 0);
     const now = Date.now();
     let spent = allocs[0];
-    _paperMergeOpen(st, currentQuery, allocs[0], cur, { ...t, stop: safeStop, tp: safeTp }, tpMode);
+    _paperMergeOpen(st, currentQuery, allocs[0], cur, { ...t, stop: safeStop, tp: safeTp }, tpMode, ek);
     let pendCnt = 0;
     tiers.slice(1).forEach((tr, j) => {
       const alloc = allocs[j + 1];
@@ -2203,6 +2832,7 @@ function buyPaperPracticeNow(allocOverride){
           id: now + tr.tier, query: currentQuery, name: lastData.name, kind: lastData.kind,
           currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: t.label,
           alloc, targetEntry: tr.price, stop: safeStop, tp: safeTp, tp2: t.tp2 || 0, tier: tr.tier, tpMode,
+          entryKind: ek,
           totalAlloc, createdAt: _paperTime(), createdTs: now
         });
         spent += alloc; pendCnt++;
@@ -2217,7 +2847,7 @@ function buyPaperPracticeNow(allocOverride){
     return;
   }
   st.cash -= totalAlloc;
-  _paperMergeOpen(st, currentQuery, totalAlloc, cur, { ...t, stop: safeStop, tp: safeTp }, tpMode);
+  _paperMergeOpen(st, currentQuery, totalAlloc, cur, { ...t, stop: safeStop, tp: safeTp }, tpMode, ek);
   savePaperState(st);
   if(msgEl){ msgEl.style.color = 'var(--green)'; msgEl.textContent = `🎮 ${lastData.name} ${fmtHoldPrice(cur, lastData.currency)} 즉시 모의매수 완료! (${fmtMan(totalAlloc)})`; }
 }
@@ -2256,16 +2886,19 @@ function sellPaperManual(id){
   st.cash += (pos.alloc + pnl);
   st.open.splice(idx, 1);
   const fee = Math.round(pos.alloc * feeRate);
-  st.closed.unshift({
-    name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason: '수동 매도',
-    entry: pos.entry, exit: exitP, currency: pos.currency,
+  const closedRec = {
+    name: pos.name, query: pos.query, mode: pos.mode, modeLabel: pos.modeLabel, reason: '수동 매도',
+    entry: pos.entry, exit: exitP, currency: pos.currency, alloc: pos.alloc,
     retPct: Number((netRet * 100).toFixed(2)), pnl, fee,
     signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
     isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
     closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
-  });
+  };
+  st.closed.unshift(closedRec);
   savePaperState(st);
+  journalFromPaperClose(pos, closedRec, false);
   renderPaperPractice(false);
+  renderTradeJournal();
 }
 function resetPaperPractice(){
   if(!confirm('모의매매 연습장 시드와 기록을 모두 초기화할까요? (내 시드 ' + getUserSeedMan().toLocaleString() + '만원)')) return;
@@ -2334,6 +2967,7 @@ async function syncPaperPracticePrices(qMap){
           query: pd.query, name: pd.name, kind: pd.kind, currency: pd.currency,
           mode: pd.mode, modeLabel: pd.modeLabel, alloc: pd.alloc,
           entry: cur, stop: pd.stop, tp: pd.tp, tp2: pd.tp2 || 0, tpMode: pd.tpMode || '',
+          entryKind: pd.entryKind || 'auto',
           lastPrice: cur, entryTime: _paperTime(), tiers: 1,
           signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
         });
@@ -2387,14 +3021,17 @@ async function syncPaperPracticePrices(qMap){
       st.cash += (sellAlloc + pnl);
       const fee = Math.round(sellAlloc * feeRate);
       st.closed.unshift({
-        name: pos.name, query: pos.query, modeLabel: pos.modeLabel, reason,
-        entry: pos.entry, exit: cur, currency: pos.currency,
+        name: pos.name, query: pos.query, mode: pos.mode, modeLabel: pos.modeLabel, reason,
+        entry: pos.entry, exit: cur, currency: pos.currency, alloc: sellAlloc,
         retPct: Number((netRet * 100).toFixed(2)), pnl, fee,
+        partial: sellAlloc < pos.alloc ? true : undefined,
         signalTone: pos.signalTone || 'warn', trendTone: pos.trendTone || 'warn',
         isSmallCap: Boolean(pos.isSmallCap), entryHour: pos.entryHour ?? _paperHour(),
         closedAt: _paperTime(), closedDate: _paperDateKey(), closedTs: Date.now()
       });
+      const closedRec = st.closed[0];
       changed = true;
+      journalFromPaperClose(pos, closedRec, true);
       if(sellAlloc < pos.alloc){
         pos.alloc = pos.alloc - sellAlloc;
         pos.tp1Done = true;
@@ -2411,8 +3048,28 @@ async function syncPaperPracticePrices(qMap){
     }
   }
   st.open = stillOpen;
-  if(changed) savePaperState(st);
+  if(changed){ savePaperState(st); renderTradeJournal(); }
   return st;
+}
+function journalFromPaperClose(pos, closedRec, isAutoExit){
+  try{
+    const entryKind = pos.entryKind || 'auto';
+    const tag = (entryKind === 'manual') ? 'manual' : (isAutoExit ? 'auto' : 'semi');
+    const isPartial = Boolean(closedRec.partial);
+    const srcKey = 'paper_' + (pos.id || '') + '_' + (closedRec.closedTs || Date.now()) + (isPartial ? '_part' : '');
+    addTradeJournalEntry({
+      date: closedRec.closedDate || _paperDateKey(closedRec.closedTs || Date.now()),
+      ts: closedRec.closedTs || Date.now(), tag,
+      name: closedRec.name, query: closedRec.query, kind: pos.kind || '',
+      mode: pos.mode || '', modeLabel: pos.modeLabel || '',
+      entry: closedRec.entry, exit: closedRec.exit, currency: closedRec.currency,
+      retPct: closedRec.retPct, pnl: closedRec.pnl, alloc: closedRec.alloc || pos.alloc,
+      entryTime: pos.entryTime || '', exitTime: closedRec.closedAt || _paperTime(),
+      entryReason: entryKind === 'manual' ? '직접 모의매수' : '타점 자동 예약 매수',
+      exitReason: closedRec.reason || (isAutoExit ? '자동 청산' : '수동 매도'),
+      memo: '', source: 'practice', srcKey,
+    });
+  }catch(_){}
 }
 function posTp2Txt(p){
   const tpm = p.tpMode || (p.tp2 ? 'split' : 'tp1_all');
@@ -2870,6 +3527,7 @@ function openFromPick(q, kind){
   document.getElementById('view-picks').classList.add('hidden');
   document.getElementById('view-race').classList.add('hidden');
   document.getElementById('view-holds').classList.add('hidden');
+  document.getElementById('view-auto').classList.add('hidden');
   document.getElementById('view-alerts').classList.add('hidden');
   runAnalyze(q);
 }
@@ -3431,6 +4089,8 @@ function toggleTheme(){
       }
     }).catch(()=>{});
   }, 800);
+  // ⚙️ 자동매매 설정 · 📒 매매일지 서버 동기화 (열기 전에 미리 맞춰 둔다)
+  setTimeout(() => { syncAutoSettingsFromServer(); syncTradeJournalFromServer(); }, 400);
   setInterval(async () => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
     if(isMainVisible && currentQuery && lastData && !document.hidden){
@@ -3453,13 +4113,13 @@ function toggleTheme(){
   let bgTick = 0;
   setInterval(() => {
     const isMainVisible = !document.getElementById('view-main').classList.contains('hidden');
-    const isHoldsVisible = !document.getElementById('view-holds').classList.contains('hidden');
+    const isAutoVisible = !document.getElementById('view-auto').classList.contains('hidden');
     if(!document.hidden){
       bgTick++;
       renderTopAlertBanner(window.initialData?.upcoming_alert);
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
       if(!document.getElementById('view-race').classList.contains('hidden') && bgTick % 2 === 0) loadRacehorse(true);
-      if(isHoldsVisible) renderPaperPractice(true);
+      if(isAutoVisible){ renderPaperPractice(true); renderTradeJournal(); }
       else syncPaperPracticePrices();
       if(bgTick % 2 === 0){
         checkStrongPickSignals();

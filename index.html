@@ -1084,7 +1084,11 @@ function renderGapsCard(d){
   const isCme = g.type === 'cme';
   const above = g.above || [];
   const below = g.below || [];
-  const title = isCme ? '🕳️ 비트코인 CME 갭 (선물 주말 빈 자리)' : '🕳️ 안 메워진 갭 (가격이 메우러 가는 자리)';
+  const title = isCme ? '🕳️ 비트코인 CME 갭 (선물 빈 자리)' : '🕳️ 안 메워진 갭';
+  const gapCount = above.length + below.length;
+  const summaryTxt = gapCount
+    ? ('위 ' + above.length + '개 · 아래 ' + below.length + '개 · 눌러서 접기/펼치기')
+    : (isCme ? '뚜렷한 CME 갭 없음 · 눌러서 접기/펼치기' : '큰 갭 없음 · 눌러서 접기/펼치기');
   const lead = isCme
     ? '주말에 선물(CME) 시장이 쉬면서 생긴 가격 빈칸이에요. 비트코인은 이 빈칸을 메우러 가는 경우가 많아요.'
     : ('최근 ' + (g.checked || 120) + '거래일 일봉에서 아직 다 메우지 못한 가격 빈칸이에요. 가격은 빈칸을 메우러 가는 습성이 있어요.');
@@ -1131,12 +1135,17 @@ function renderGapsCard(d){
   const footTxt = isCme
     ? ('※ CME 선물 기준 · 지금 CME ' + fmtUsd0(g.cme_price_usd) + ' (약 ' + fmtEokShort(g.cme_price_krw) + ' 원) · 원화는 업비트 원화/달러 비율(₩' + Math.round(Number(g.fx_krw || 0)).toLocaleString('ko-KR') + ')로 환산')
     : ('※ 최근 ' + (g.checked || 120) + '거래일 일봉에서 갭 폭 ' + (g.min_gap_pct || 0.5) + '% 이상만 봤어요.');
-  return '<div class="card">'
-    + '<h3 class="sec-title">' + title + '</h3>'
+  return '<details style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">'
+    + '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    + '<span>' + title + '</span>'
+    + '<span style="font-size:12px;font-weight:700;color:' + (gapCount ? 'var(--accent)' : 'var(--quiet)') + '">' + summaryTxt + '</span>'
+    + '</summary>'
+    + '<div style="margin-top:8px">'
     + '<div style="font-size:13px;color:var(--quiet);line-height:1.5;margin-bottom:2px">' + lead + '</div>'
-    + ((above.length || below.length) ? (aboveHtml + belowHtml) : ('<div style="font-size:13.5px;font-weight:700;color:var(--quiet);padding:8px 0 2px">' + quietTxt + '</div>'))
+    + (gapCount ? (aboveHtml + belowHtml) : ('<div style="font-size:13.5px;font-weight:700;color:var(--quiet);padding:8px 0 2px">' + quietTxt + '</div>'))
     + '<div style="font-size:12px;color:var(--quiet);margin-top:10px;line-height:1.45">' + footTxt + '</div>'
-    + '</div>';
+    + '</div>'
+    + '</details>';
 }
 
 function renderResult(d){
@@ -1286,9 +1295,8 @@ function renderResult(d){
             </div>`).join('')}</div>` : `<div style="font-size:12.5px;color:var(--quiet)">현재 뚜렷하게 잡힌 도형 패턴은 없어요 (기본 파동·지표 기준 진행 중).</div>`}
         </div>
       </details>
+      ${renderGapsCard(d)}
     </div>
-
-    ${renderGapsCard(d)}
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>

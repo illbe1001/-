@@ -1926,7 +1926,8 @@ def collect_chart_patterns(tf_list: List[tuple]) -> List[Dict[str, Any]]:
     return found[:4]
 
 
-def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None) -> Dict[str, Any]:
+def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None, use_ema: bool = False) -> Dict[str, Any]:
+    # 단기(5분·15분봉) 파동 판정은 반응이 빠른 EMA, 일·주·월봉(스윙·장기)은 안정적인 SMA 기준
     if len(candles) < 12:
         return {"phase": "확인 중", "wave": "-", "bias": "neu"}
     ichi = calc_ichimoku_cloud(candles)
@@ -1934,8 +1935,8 @@ def estimate_wave(candles: List[Dict[str, Any]], pct: float, fmt_u_fn=None) -> D
     pivs = zigzag_pivots(sub, pct)
     price = sub[-1]["c"]
     cs = np.array([c["c"] for c in candles], dtype=float)
-    ma20 = sma(cs, 20)[-1] if len(cs) >= 20 else np.nan
-    ma60 = sma(cs, 60)[-1] if len(cs) >= 60 else np.nan
+    ma20 = (ema(cs, 20) if use_ema else sma(cs, 20))[-1] if len(cs) >= 20 else np.nan
+    ma60 = (ema(cs, 60) if use_ema else sma(cs, 60))[-1] if len(cs) >= 60 else np.nan
     hi_all, lo_all = max(c["h"] for c in sub), min(c["l"] for c in sub)
     pos = (price - lo_all) / max(1e-9, hi_all - lo_all)
     hs = [p["price"] for p in pivs if p["type"] == "H"]
@@ -2102,10 +2103,11 @@ def build_tight_short_plan(
     max_entry_u: float = 0.0,
 ) -> Dict[str, Any]:
     # 1) Moving average trend vs counter-trend filter
+    # 초단타(5분봉)·단타(15분봉)는 반응이 빠른 EMA, 스윙·장기(일·주·월봉)는 SMA(sma) 사용
     ref_cs = entry_cs if (is_scalp and len(entry_cs) >= 60) else (trend_cs if len(trend_cs) >= 60 else c1h)
-    closes_ref = [c["c"] for c in ref_cs]
-    ma20_arr = sma(closes_ref, 20)
-    ma60_arr = sma(closes_ref, 60)
+    closes_ref = np.array([c["c"] for c in ref_cs], dtype=float)
+    ma20_arr = ema(closes_ref, 20)
+    ma60_arr = ema(closes_ref, 60)
     ma20 = float(ma20_arr[-1]) if len(ma20_arr) > 0 and not np.isnan(ma20_arr[-1]) else None
     ma60 = float(ma60_arr[-1]) if len(ma60_arr) > 0 and not np.isnan(ma60_arr[-1]) else None
     is_uptrend_ma = (ma20 is not None and ma60 is not None and cur_price >= ma20 and ma20 >= ma60)
@@ -2193,7 +2195,7 @@ def build_tight_short_plan(
         if pts:
             tf_notes.append(f"{lbl}({'·'.join(pts)})")
 
-    ma_txt = "이평선 정배열(추세)" if is_uptrend_ma else ("이평선 역배열(역추세 주의)" if is_counter_ma else "이평선 혼조")
+    ma_txt = "빠른 이평선 정배열(추세)" if is_uptrend_ma else ("빠른 이평선 역배열(역추세 주의)" if is_counter_ma else "빠른 이평선 혼조")
     usdt_txt = ""
     if is_coin:
         usdt_txt = " · 테더↓(유리)" if usdt_tone == "bull" else (" · 테더↑(보수적 0.618)" if usdt_tone == "bear" else " · 테더 중립")
@@ -2548,11 +2550,13 @@ def _trail_swing_low(candles: List[Dict[str, Any]], lookback: int, wing: int, cu
     return None
 
 
-def _trail_ma(candles: List[Dict[str, Any]], period: int):
+def _trail_ma(candles: List[Dict[str, Any]], period: int, use_ema: bool = False):
     if not candles or len(candles) < period:
         return None
-    closes = [float(c["c"]) for c in candles[-period:]]
-    return sum(closes) / period
+    closes = np.array([float(c["c"]) for c in candles], dtype=float)
+    arr = ema(closes, period) if use_ema else sma(closes, period)
+    v = arr[-1]
+    return float(v) if not np.isnan(v) else None
 
 
 def _build_trailing_levels(cands: List[tuple], cur: float, buffer_pct: float = 0.004) -> List[Dict[str, Any]]:
@@ -2595,11 +2599,11 @@ def calc_trailing_stop_levels(
     specs: List[tuple] = [
         ("scalp", [
             (_trail_swing_low(c5m, 60, 2, cur, buffer_pct), "5분봉 눌림 지지선"),
-            (_trail_ma(c5m, 20), "5분봉 20선 지지선"),
+            (_trail_ma(c5m, 20, use_ema=True), "5분봉 20선 지지선"),
         ]),
         ("day", [
             (_trail_swing_low(c15, 60, 2, cur, buffer_pct), "15분봉 눌림 지지선"),
-            (_trail_ma(c15, 20), "15분봉 20선 지지선"),
+            (_trail_ma(c15, 20, use_ema=True), "15분봉 20선 지지선"),
         ]),
         ("swing", [
             (_trail_swing_low(c1d, 90, 3, cur, buffer_pct), "일봉 눌림 지지선"),
@@ -2740,7 +2744,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         wave_M = _attach_breakdown_targets(estimate_wave(c1M, 0.12, fmt_u_fn=fmt_u_coin), c1M, fmt_u_fn=fmt_u_coin)
         wave_w = _attach_breakdown_targets(estimate_wave(c1w, 0.08, fmt_u_fn=fmt_u_coin), c1w, fmt_u_fn=fmt_u_coin)
         wave_d = estimate_wave(d_cs, 0.05, fmt_u_fn=fmt_u_coin)
-        wave_15 = estimate_wave(c15, 0.015, fmt_u_fn=fmt_u_coin)
+        wave_15 = estimate_wave(c15, 0.015, fmt_u_fn=fmt_u_coin, use_ema=True)
         macro_down = (
             wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
             or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
@@ -2902,7 +2906,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     wave_M = _attach_breakdown_targets(estimate_wave(c1M, 0.10, fmt_u_fn=fmt_s), c1M, fmt_u_fn=fmt_s)
     wave_w = _attach_breakdown_targets(estimate_wave(c1w, 0.07, fmt_u_fn=fmt_s), c1w, fmt_u_fn=fmt_s)
     wave_d = estimate_wave(d_cs, 0.04, fmt_u_fn=fmt_s)
-    wave_15 = estimate_wave(c15, 0.012, fmt_u_fn=fmt_s)
+    wave_15 = estimate_wave(c15, 0.012, fmt_u_fn=fmt_s, use_ema=True)
     macro_down = (
         wave_w["bias"] == "bear" or wave_M["bias"] == "bear"
         or wave_w["phase"] in ("조정·바닥권", "조정 중 반등", "깊은 조정")
@@ -3115,7 +3119,7 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
     closes = np.array([c["c"] for c in cs], dtype=float)
     highs = np.array([c["h"] for c in cs], dtype=float)
     lows = np.array([c["l"] for c in cs], dtype=float)
-    wave = estimate_wave(cs, 0.04 if tf_label == "단타" else 0.07)
+    wave = estimate_wave(cs, 0.04 if tf_label == "단타" else 0.07, use_ema=(tf_label == "단타"))
     score = 0
     tags: List[str] = []
 

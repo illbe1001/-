@@ -2352,6 +2352,16 @@ function openHoldSellForm(idx, q, ev){
       <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">⚡ 반자동 = 자동 손절/익절 기준을 따라 청산 · ✍️ 수동 = 내가 직접 판 것</div>
     </div>`;
 }
+// 카드 바깥 ✅ 매도/익절 버튼 → 자세히를 펼쳐 매도 완료 폼으로 이동
+function openHoldSellFromCard(idx, q, ev){
+  if(ev) ev.stopPropagation();
+  const det = document.getElementById('hold-det-' + idx);
+  if(det) det.classList.remove('hidden');
+  const box = document.getElementById('hold-journal-form-' + idx);
+  if(!box) return;
+  if(box.classList.contains('hidden')) openHoldSellForm(idx, q, ev);
+  setTimeout(() => { const b = document.getElementById('hold-journal-form-' + idx); if(b && b.scrollIntoView) b.scrollIntoView({behavior:'smooth', block:'center'}); }, 60);
+}
 function submitHoldSell(idx, tag, ev){
   if(ev) ev.stopPropagation();
   const ctx = holdSellCtx[idx];
@@ -2444,9 +2454,15 @@ async function renderHoldingsView(){
   }));
   body.innerHTML = `<div class="pick-list">` + results.map(({item, d}, idx) => {
     if(!d){
-      return `<div class="pick-btn" onclick="openFromHold('${item.query}','${item.kind}')">
-        <div><div style="font-size:15px;font-weight:800">${item.name}</div><div style="font-size:13px;color:var(--quiet)">평단 ${fmtHoldPrice(item.avg, item.currency)} · 시세 불러오기 실패</div></div>
-        <button class="chip" onclick="removeHolding('${item.query}', event)">삭제</button>
+      return `<div class="pick-btn" style="flex-direction:column;align-items:stretch;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div onclick="openFromHold('${item.query}','${item.kind}')" style="min-width:0;flex:1;cursor:pointer"><div style="font-size:15px;font-weight:800">${item.name}</div><div style="font-size:13px;color:var(--quiet)">평단 ${fmtHoldPrice(item.avg, item.currency)} · 시세 불러오기 실패</div></div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
+            <button class="chip" style="padding:4px 8px;font-size:12px;font-weight:800" onclick="openHoldSellFromCard(${idx}, '${item.query}', event)">✅ 매도</button>
+            <button class="chip" style="padding:4px 8px;font-size:12px" onclick="removeHolding('${item.query}', event)">삭제</button>
+          </div>
+        </div>
+        <div id="hold-journal-form-${idx}" class="hidden" onclick="event.stopPropagation()"></div>
       </div>`;
     }
     const curP = Number(d.price_display);
@@ -2475,6 +2491,7 @@ async function renderHoldingsView(){
       ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--red-bg);border:1px solid rgba(225,29,72,.45);font-size:13.5px;font-weight:900;color:var(--red)">⚠️ 보호선 이탈 · 수익 챙기고 정리 확인</div>`
       : '';
     const hitTxt = ev.isBreached ? '보호선·손절선 이탈' : (ev.tp2 > 0 && curP >= ev.tp2 ? '2차 목표가 도달' : (ev.tp1 > 0 && curP >= ev.tp1 ? '1차 목표가 도달' : ''));
+    const isTpReached = !ev.isBreached && ((ev.tp2 > 0 && curP >= ev.tp2) || (ev.tp1 > 0 && curP >= ev.tp1));
     const hitBanner = hitTxt
       ? `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:var(--amber-bg);font-size:13px;font-weight:800;line-height:1.45">🎯 ${hitTxt}! 지금 가격에서 <strong>⚡ 반자동 매도 완료</strong>로 📒 매매일지에 남길 수 있어요.<br><button class="chip" style="margin-top:6px;font-weight:800" onclick="openHoldSellForm(${idx}, '${item.query}', event)">✅ 매도 완료 · 일지에 남기기</button></div>`
       : '';
@@ -2593,6 +2610,7 @@ async function renderHoldingsView(){
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
           <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}%</span>
+          <button class="chip" data-hold-sell="1" style="${isTpReached ? 'padding:5px 10px;font-size:12.5px;font-weight:900;background:var(--green);color:var(--card);box-shadow:0 0 0 2px rgba(16,185,129,.28)' : 'padding:4px 8px;font-size:12px;font-weight:800'}" onclick="openHoldSellFromCard(${idx}, '${item.query}', event)">${isTpReached ? '✅ 익절' : '✅ 매도'}</button>
           <button class="chip" style="padding:4px 8px;font-size:12px" onclick="removeHolding('${item.query}', event)">삭제</button>
         </div>
       </div>

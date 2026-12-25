@@ -1524,18 +1524,93 @@ def calc_easy_bollinger(cs: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"type": "neu", "text": "밴드 안 보통 흐름", "code": "bb_neu"}
 
 
-def build_tf_signals(cs: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
+def calc_easy_ma(closes: np.ndarray, use_ema: bool = False) -> Dict[str, Any]:
+    """현재가와 5·20·60·120·200선 배열을 어른들이 보기 쉬운 말로 판정한다.
+    분봉(1·5·15·60분)은 반응이 빠른 EMA, 스윙·장기(4시간·일·주·월봉)는 큰손 SMA 기준."""
+    kind = "ema" if use_ema else "sma"
+    if len(closes) < 20:
+        return {"type": "neu", "text": "이평선 데이터가 조금 부족해요", "code": "ma_neu", "ma_kind": kind, "periods": []}
+    periods = [5, 20, 60, 120, 200]
+    vals: Dict[int, float] = {}
+    for p in periods:
+        if len(closes) < p:
+            continue
+        arr = ema(closes, p) if use_ema else sma(closes, p)
+        v = float(arr[-1])
+        if not np.isnan(v):
+            vals[p] = v
+    avail = [p for p in periods if p in vals]
+    if 20 not in vals:
+        return {"type": "neu", "text": "이평선 데이터가 조금 부족해요", "code": "ma_neu", "ma_kind": kind, "periods": []}
+    price = float(closes[-1])
+
+    def ge(a: float, b: float) -> bool:
+        return a >= b * 0.9995
+
+    def le(a: float, b: float) -> bool:
+        return a <= b * 1.0005
+
+    seq_txt = "·".join(str(p) for p in avail)
+    ordered_bull = all(ge(vals[avail[i]], vals[avail[i + 1]]) for i in range(len(avail) - 1))
+    ordered_bear = all(le(vals[avail[i]], vals[avail[i + 1]]) for i in range(len(avail) - 1))
+    m5, m20, m60 = vals.get(5), vals[20], vals.get(60)
+    above_20 = ge(price, m20)
+    below_20 = le(price, m20)
+    below_60 = m60 is not None and le(price, m60)
+    above_60 = m60 is not None and ge(price, m60)
+
+    if ge(price, m5) and ordered_bull:
+        code, typ = "ma_bull", "bull"
+        text = f"{seq_txt}선이 위아래 순서대로 잘 놓여 상승 힘 좋아요"
+    elif le(price, m5) and ordered_bear:
+        code, typ = "ma_bear", "bear"
+        text = f"{seq_txt}선이 거꾸로 놓여 하락 힘이 세요 · 반등은 확인한 뒤에 타세요"
+    elif ge(m5, m20) and above_20:
+        if below_60:
+            code, typ = "ma_reclaim", "warn"
+            text = "20·60선 아래에서 5·20선이 위로 돌아서며 반등 시작 · 60선 돌파 확인 필요해요"
+        elif not ge(price, m5):
+            code, typ = "ma_reclaim", "warn"
+            text = "5·20선 정렬은 좋지만 5선 아래로 살짝 눌림 · 20선 지켜지는지 확인하세요"
+        else:
+            code, typ = "ma_short_bull", "bull"
+            text = "5·20선이 위로 정렬돼 단기 반등 힘이 좋아요 · 큰 이평선 위에서 버티는지 확인"
+    elif below_20 and above_60:
+        code, typ = "ma_mixed", "neu"
+        text = "20선은 아래지만 60선 위에서 버티고 있어요 · 방향 확인이 필요해요"
+    elif below_20 and (m60 is None or below_60):
+        code, typ = "ma_press", "warn"
+        text = "20·60선 아래에 눌려 있어 반등 확인 필요해요" if m60 is not None else "20선 아래에 눌려 있어 반등 확인 필요해요"
+    elif above_20 and below_60:
+        code, typ = "ma_mixed", "neu"
+        text = "20선은 돌았지만 60선 아래 · 60선 안착 확인 필요해요"
+    else:
+        code, typ = "ma_mixed", "neu"
+        text = "이평선이 서로 엉켜 있어 방향을 기다리는 구간이에요"
+    return {
+        "type": typ, "text": text, "code": code, "ma_kind": kind,
+        "periods": avail,
+        "values": {str(p): round(vals[p], 4) for p in avail},
+        "price": round(price, 4),
+    }
+
+
+def build_tf_signals(cs: List[Dict[str, Any]], label: str, use_ema: bool = False) -> Dict[str, Any]:
+    ma_kind = "ema" if use_ema else "sma"
     if not cs or len(cs) < 20:
         empty = {"type": "neu", "text": "데이터가 조금 부족해요"}
-        return {"label": label, "rsi": empty, "stoch": empty, "macd": empty, "vol": empty, "bb": empty}
+        ma_empty = {"type": "neu", "text": "이평선 데이터가 조금 부족해요", "code": "ma_neu", "ma_kind": ma_kind, "periods": []}
+        return {"label": label, "ma_kind": ma_kind, "rsi": empty, "stoch": empty, "macd": empty, "ma": ma_empty, "vol": empty, "bb": empty}
     c_arr = np.array([c["c"] for c in cs], dtype=float)
     h_arr = np.array([c["h"] for c in cs], dtype=float)
     l_arr = np.array([c["l"] for c in cs], dtype=float)
     return {
         "label": label,
+        "ma_kind": ma_kind,
         "rsi": detect_easy_power_signals(cs),
         "stoch": calc_easy_timing(h_arr, l_arr, c_arr),
         "macd": calc_easy_trend(c_arr),
+        "ma": calc_easy_ma(c_arr, use_ema=use_ema),
         "vol": calc_easy_volume(cs),
         "bb": calc_easy_bollinger(cs),
     }
@@ -1678,7 +1753,7 @@ def _summarize_tf_group_core(
         upper = tfs[1:]
         u_pts, u_tot = 0.0, 0.0
         for t in upper:
-            for k in ("rsi", "stoch", "macd"):
+            for k in ("rsi", "stoch", "macd", "ma"):
                 tp = t[k]["type"]
                 u_tot += 1.0
                 if tp == "bull":
@@ -1742,7 +1817,7 @@ def _summarize_tf_group_core(
 
     pts, total = 0.0, 0.0
     for t in tfs:
-        for k in ("rsi", "stoch", "macd"):
+        for k in ("rsi", "stoch", "macd", "ma"):
             tp = t[k]["type"]
             total += 1.0
             if tp == "bull":
@@ -2806,10 +2881,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
-            build_tf_signals(c1m, "1분봉 (진입봉)"),
-            build_tf_signals(c5m, "5분봉"),
-            build_tf_signals(c15, "15분봉"),
-            build_tf_signals(c1h, "1시간봉"),
+            build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True),
+            build_tf_signals(c5m, "5분봉", use_ema=True),
+            build_tf_signals(c15, "15분봉", use_ema=True),
+            build_tf_signals(c1h, "1시간봉", use_ema=True),
         ]
         swing_tfs = [
             build_tf_signals(c4h, "4시간봉"),
@@ -2954,10 +3029,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c4h = resample_candles(c1h, 4)
     c3d = resample_candles(d_cs, 3)
     s_tfs = [
-        build_tf_signals(c1m, "1분봉 (진입봉)"),
-        build_tf_signals(c5m, "5분봉"),
-        build_tf_signals(c15, "15분봉"),
-        build_tf_signals(c1h, "1시간봉"),
+        build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True),
+        build_tf_signals(c5m, "5분봉", use_ema=True),
+        build_tf_signals(c15, "15분봉", use_ema=True),
+        build_tf_signals(c1h, "1시간봉", use_ema=True),
     ]
     swing_tfs = [
         build_tf_signals(c4h, "4시간봉"),
@@ -3250,7 +3325,26 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
     elif bb_s.get("code") == "bb_hot":
         score -= 8
 
-    # 5.6 Chart shape patterns filter
+    # 5.7 Moving average alignment (분봉·단타는 빠른 EMA, 스윙·장기는 큰손 SMA)
+    ma_s = calc_easy_ma(closes, use_ema=(tf_label == "단타"))
+    ma_code = ma_s.get("code")
+    if ma_code == "ma_bull":
+        score += 20
+        tags.append("이평선 정배열")
+    elif ma_code == "ma_short_bull":
+        score += 14
+        tags.append("단기 이평선 정배열")
+    elif ma_code == "ma_reclaim":
+        score += 8
+        tags.append("이평선 회복")
+    elif ma_code == "ma_press":
+        score -= 8
+        tags.append("이평선 아래 눌림 주의")
+    elif ma_code == "ma_bear":
+        score -= 16
+        tags.append("이평선 역배열 주의")
+
+    # 5.8 Chart shape patterns filter
     pats = detect_chart_patterns(cs, 0.03 if tf_label == "단타" else 0.05)
     for pt in pats[:2]:
         if pt["bias"] == "bull":

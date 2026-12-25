@@ -1040,6 +1040,10 @@ function renderTfGroup(tfs, groupId, defaultIdx){
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 추세 방향<br><small style="font-size:11.5px">(MACD)</small></span>
         <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}</span>
       </div>
+      ${t.ma ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 이평선 배열<br><small style="font-size:11.5px">(${(t.ma.ma_kind || t.ma_kind) === 'ema' ? '빠른 EMA' : '큰손 SMA'})</small></span>
+        <span class="badge ${bClass(t.ma.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.ma.text}</span>
+      </div>` : ''}
       ${t.vol ? `<div class="row-item">
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 거래량 유입<br><small style="font-size:11.5px">(거래량)</small></span>
         <span class="badge ${bClass(t.vol.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.vol.text}</span>

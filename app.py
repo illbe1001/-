@@ -2430,6 +2430,95 @@ def _fib_ref_txt(raw_u: float, mult: float, fmt_fn, is_coin: bool) -> str:
         return ""
 
 
+# 📐 피보나치를 매수존·목표가 타점 안으로 직접 녹이기 (2026-12-25)
+FIB_ZONE_TOL = 0.015  # 매수존·목표가 중심에서 피보 레벨이 ±1.5% 안이면 '겹침'으로 본다
+_FIB_SUP_RATIO_NAME = {0.382: "얕은 눌림 지지", 0.5: "중간 눌림 지지", 0.618: "깊은 눌림 지지"}
+
+
+def _fib_ref_levels(fib_ref: Any):
+    """fib_ref의 피보 레벨을 [(kind, ratio, price_raw, role)]로 펼친다. kind: 'ret'(일반 2점 되돌림) · 'ext'(3점 추세 확장)."""
+    out = []
+    if not isinstance(fib_ref, dict):
+        return out
+    for key, kind in (("retracement", "ret"), ("extension", "ext")):
+        for x in (fib_ref.get(key) or []):
+            if not isinstance(x, dict):
+                continue
+            try:
+                px = float(x.get("price_raw") or 0)
+                rt = round(float(x.get("ratio") or 0), 3)
+            except Exception:
+                continue
+            if px > 0:
+                out.append((kind, rt, px, str(x.get("role") or "")))
+    return out
+
+
+def _fib_overlap_hits(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "any"):
+    """가격(원 통화) ±tol 안에 들어오는 피보 레벨 목록.
+    side: 'buy' = 눌림 지지(일반 되돌림)·하락 3점 확장 아래 목표 / 'target' = 3점 확장 목표·반등 저항 / 'any' = 전부.
+    """
+    try:
+        p = float(price_raw or 0)
+    except Exception:
+        return []
+    if p <= 0:
+        return []
+    hits = []
+    for kind, rt, px, role in _fib_ref_levels(fib_ref):
+        if side == "buy":
+            if not ((kind == "ret" and role == "support") or (kind == "ext" and role == "target_down")):
+                continue
+        elif side == "target":
+            if not ((kind == "ret" and role == "resistance") or (kind == "ext" and role == "target_up")):
+                continue
+        if abs(px - p) / p <= tol:
+            hits.append({"kind": kind, "ratio": rt, "price_raw": px, "role": role})
+    return hits
+
+
+def _fib_overlap_tag(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "buy") -> str:
+    """매수존·목표가 라벨에 붙는 피보 겹침 문구. 1개면 📐 피보 겹침, 2개 이상이면 📐 피보 2중 겹침."""
+    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
+    if not hits:
+        return ""
+    return " · 📐 피보 2중 겹침" if len(hits) >= 2 else " · 📐 피보 겹침"
+
+
+def _fib_ratio_txt(rt: float) -> str:
+    """피보 비율을 보기 좋게: 1.0·0.5·0.618·1.272·1.618."""
+    return f"{rt:.1f}" if abs(rt - round(rt)) < 1e-9 else f"{rt:g}"
+
+
+def _fib_overlap_note(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "target") -> str:
+    """목표가 설명에 자연스럽게 녹이는 문구. 예: ' · 📐 피보 겹침 (3점 확장 1.0배)'."""
+    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
+    if not hits:
+        return ""
+    parts = []
+    for h in hits:
+        rt = _fib_ratio_txt(h["ratio"])
+        if h["kind"] == "ext":
+            parts.append(f"3점 확장 {rt}배")
+        else:
+            parts.append(("눌림 지지 " if h["role"] == "support" else "반등 저항 ") + rt)
+    head = "📐 피보 2중 겹침" if len(hits) >= 2 else "📐 피보 겹침"
+    return f" · {head} ({' · '.join(parts)})"
+
+
+def _fib_support_below(fib_ref: Any):
+    """2차 매수 대기로 쓸 수 있는 피보 지지 자리(아래쪽): 상승 되돌림 지지 + 하락 3점 확장 아래 목표. 가격 높은 순."""
+    out = []
+    for kind, rt, px, role in _fib_ref_levels(fib_ref):
+        if kind == "ret" and role == "support":
+            out.append({"kind": kind, "ratio": rt, "price_raw": px,
+                        "name": _FIB_SUP_RATIO_NAME.get(rt, f"{rt:g} 되돌림 지지")})
+        elif kind == "ext" and role == "target_down":
+            out.append({"kind": kind, "ratio": rt, "price_raw": px, "name": f"3점 확장 {_fib_ratio_txt(rt)}배 자리"})
+    out.sort(key=lambda x: x["price_raw"], reverse=True)
+    return out
+
+
 def build_tight_short_plan(
     trend_cs: List[Dict[str, Any]],
     entry_cs: List[Dict[str, Any]],
@@ -2596,14 +2685,27 @@ def build_tight_short_plan(
     min_tp_lo = entry_hi * (1.003 if is_scalp else 1.006)
     tp_lo = max(tp_u * (1 - tp_buf), min_tp_lo)
     tp_hi = max(tp_u * (1 + tp_buf), tp_lo * (1.008 if is_scalp else 1.015))
-    return {
+
+    # 📐 피보나치를 타점 안으로: 1차 진입가·목표가가 일반 되돌림/3점 확장 피보와 겹치는지 표시
+    entry_fib_tag = _fib_overlap_tag(fib_ref, entry_u)
+    tgt_fib_note = _fib_overlap_note(fib_ref, tp_u)
+    # 1차 진입 아래·손절선 위에 피보 지지가 뚜렷하면 2차 매수 대기 자리로 나눠 보여준다
+    buy2_u = None
+    buy2_lbl = None
+    b2_cands = [c for c in _fib_support_below(fib_ref)
+                if stop_u * 1.0015 < c["price_raw"] < entry_lo * 0.998]
+    if b2_cands:
+        b2 = b2_cands[0]
+        buy2_u = b2["price_raw"]
+        buy2_lbl = f"2차 매수 대기 ({b2['name']}{_fib_overlap_tag(fib_ref, buy2_u)})"
+    out_plan = {
         "split": False,
         "mode_note": mode_note,
         "basis": basis_str,
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
-        "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl} · 진입 범위",
+        "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl} · 진입 범위{entry_fib_tag}",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
-        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
+        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl}{tgt_fib_note} · +{actual_tp_pct:.1f}%)",
         "warn": None,
         "zones": {
             "entry": entry_u * mult,
@@ -2613,6 +2715,17 @@ def build_tight_short_plan(
             "tp": tp_u * mult,
         },
     }
+    if buy2_u:
+        # 🛡️ 1차만 샀을 때는 지금 고정 손절가에서 짧게 자르고, 2차까지 나눠 샀을 때는 2차 지지 아래 최종 손절선
+        b2_lo = max(buy2_u * (1.0 - entry_buf), stop_u * 1.002)
+        b2_hi = buy2_u * (1.0 + entry_buf)
+        stop2_u = buy2_u * (1.0 - min_sl)
+        stop2_pct = (stop2_u - entry_u) / entry_u * 100.0
+        out_plan["buy2"] = _fmt_range(b2_lo, b2_hi, mult, fmt_fn, is_coin)
+        out_plan["buy2_lbl"] = buy2_lbl
+        out_plan["stop1"] = f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)"
+        out_plan["stop2"] = f"{_p(stop2_u)}\n(약 {stop2_pct:.1f}% · 2차 지지 이탈 시)"
+    return out_plan
 
 
 def _log_or_lin_fib(hi: float, lo: float, ratio: float, up: bool, use_log: bool) -> float:
@@ -2653,7 +2766,8 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     below = sorted([(l, v) for l, v in fibs if v < cur_price * 0.99], key=lambda x: x[1], reverse=True)
     picked = []
     for l, v in below:
-        if not picked or v < picked[-1][1] * 0.94:
+        # 1차(얕은·가까운 지지) → 2차(깊은·강한 지지): 3% 이상 떨어지면 다음 차수로 나눈다
+        if not picked or v < picked[-1][1] * 0.97:
             picked.append((l + _ma_tag(v), v))
     if not picked:
         picked = [
@@ -2661,8 +2775,18 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
             (f"2차 스윙 눌림 (-9%){_ma_tag(cur_price*0.91)}", cur_price * 0.91),
         ]
     elif len(picked) == 1:
-        v2 = picked[0][1] * 0.93
-        picked.append((f"2차 스윙 지지 (-7%){_ma_tag(v2)}", v2))
+        # 피보 지지가 하나뿐이면 더 깊은 피보 지지(평소 3~12% 아래)를 2차 자리로 나눠 잡는다
+        cur_b1 = picked[0][1]
+        deep2 = None
+        for c_f in _fib_support_below(fib_ref):
+            if cur_b1 * 0.88 <= c_f["price_raw"] < cur_b1 * 0.97:
+                deep2 = (f"2차 피보 지지 · {c_f['name']}", c_f["price_raw"])
+                break
+        if deep2:
+            picked.append((deep2[0] + _ma_tag(deep2[1]), deep2[1]))
+        else:
+            v2 = picked[0][1] * 0.93
+            picked.append((f"2차 스윙 지지 (-7%){_ma_tag(v2)}", v2))
 
     # 강달러(DXY bear): 주식 스윙 매수존을 한 단계 깊은 지지로 내려 잡는다 (코인의 테더↑ 보수적 0.618과 같은 취지)
     conservative = (not is_coin and dxy_tone == "bear")
@@ -2718,6 +2842,18 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
             for n_i, k_f in ((1, 0.382), (2, 0.618)) if fr_sw.get(k_f, 0) > 0)
     p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
     p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
+    # 📐 피보나치를 타점 안으로: 매수존·목표가가 일반 되돌림/3점 확장 피보와 겹치면 라벨에 표시
+    b1_fib_tag = _fib_overlap_tag(fib_ref, b1_v)
+    b2_fib_tag = _fib_overlap_tag(fib_ref, b2_v)
+    tg1_fib_note = _fib_overlap_note(fib_ref, tg1)
+    tg2_fib_note = _fib_overlap_note(fib_ref, tg2)
+    # 🛡️ 1차 전용 손절가: 1차만 샀을 때 짧게 자르는 선 (1차 매수존 하단 아래 · 2차 매수존 위쪽 · 1차 기준 -2~3%)
+    stop1_v = None
+    if b2_v * 1.015 < b1_v * 0.985:
+        stop1_v = max(b1_v * 0.97, b2_v * 1.015 * 1.005)
+        if stop1_v >= b1_v * 0.985:
+            stop1_v = None
+    stop1_pct = ((stop1_v - b1_v) / max(1e-9, b1_v) * 100.0) if stop1_v else 0.0
     sw_warn = "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None
     if conservative:
         cw = "달러가 강세라 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 서두르지 말고 나눠서 접근하세요."
@@ -2726,16 +2862,17 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "split": True,
         "basis": "일봉·4시간봉 흐름 + 피보나치 자리 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
-        "buy1_lbl": f"1차 스윙 매수 ({b1_lbl})",
+        "buy1_lbl": f"1차 스윙 매수 ({b1_lbl}{b1_fib_tag})",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
-        "buy2_lbl": f"2차 스윙 매수 ({b2_lbl})",
+        "buy2_lbl": f"2차 스윙 매수 ({b2_lbl}{b2_fib_tag})",
         "buy3": None, "buy3_lbl": None,
         "stop": f"{fmt_fn(st_v * mult)}\n(약 {st_pct:.1f}% · 일봉 핵심 지지 이탈 시)",
+        "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
         "target1": _fmt_range(tg1 * 0.985, tg1 * 1.015, mult, fmt_fn, is_coin),
         "target2": _fmt_range(tg2 * 0.985, tg2 * 1.015, mult, fmt_fn, is_coin),
         "two_way": True,
-        "sc1": f"{fmt_fn(tg1 * mult)} · 약 +{p1:.0f}%\n1~2주 단기 반등 목표" + (f" ({tg1_src})" if tg1_src else "") + " · 저항 맞으면 절반 먼저 챙기세요.",
-        "sc2": f"{fmt_fn(tg2 * mult)} · 약 +{p2:.0f}%\n추세 이어질 때 2~4주 스윙 최종 목표" + (f" ({tg2_src})" if tg2_src else "") + "예요.",
+        "sc1": f"{fmt_fn(tg1 * mult)} · 약 +{p1:.0f}%\n1~2주 단기 반등 목표" + (f" ({tg1_src})" if tg1_src else "") + tg1_fib_note + " · 저항 맞으면 절반 먼저 챙기세요.",
+        "sc2": f"{fmt_fn(tg2 * mult)} · 약 +{p2:.0f}%\n추세 이어질 때 2~4주 스윙 최종 목표" + (f" ({tg2_src})" if tg2_src else "") + "예요." + tg2_fib_note,
         "warn": sw_warn,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult, "buy3": None,
@@ -2772,27 +2909,31 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         sc2_u = 126272.0
         b1_mid = (b1_u + b1_hi) / 2.0
         b2_mid = (b2_u + b2_hi) / 2.0
+        b3_mid = (b3_u + b3_hi) / 2.0
         sc1_mid = (sc1_lo + sc1_hi) / 2.0
         p1 = (sc1_mid - b2_mid) / b2_mid * 100.0
         p2 = (sc2_u - b2_mid) / b2_mid * 100.0
+        btc_stop1_u = max(b1_mid * 0.97, b2_hi * 1.015 * 1.005)
+        btc_stop1_pct = (btc_stop1_u - b1_mid) / b1_mid * 100.0
         return {
             "split": True,
             "basis": "월봉 큰 흐름(피보나치) + 장기 이평선·매물대" + (" · " + fib_note if fib_note else ""),
             "buy1": _fmt_range(b1_u, b1_hi, mult, fmt_fn, True),
-            "buy1_lbl": "1차 정찰 (월봉 이평선·매물대)",
+            "buy1_lbl": "1차 정찰 (월봉 이평선·매물대)" + _fib_overlap_tag(fib_ref, b1_mid),
             "buy2": _fmt_range(b2_u, b2_hi, mult, fmt_fn, True),
-            "buy2_lbl": "2차 메인 매수존 (월봉 황금비율 자리)",
+            "buy2_lbl": "2차 메인 매수존 (월봉 황금비율 자리)" + _fib_overlap_tag(fib_ref, b2_mid),
             "buy3": _fmt_range(b3_u, b3_hi, mult, fmt_fn, True),
-            "buy3_lbl": "3차 예비 현금 (월봉 깊은 눌림 자리 · 개미 털기 대비)",
+            "buy3_lbl": "3차 예비 현금 (월봉 깊은 눌림 자리 · 개미 털기 대비)" + _fib_overlap_tag(fib_ref, b3_mid),
             "stop": f"{fmt_krw_str(st_u * mult)} 이탈 시\n({fmt_usd_str(st_u)} · 대세 2파 무효)",
+            "stop1": f"{fmt_krw_str(btc_stop1_u * mult)}\n({fmt_usd_str(btc_stop1_u)} · 약 {btc_stop1_pct:.1f}% · 1차 매수존 이탈 시)",
             "target1": _fmt_range(sc1_lo, sc1_hi, mult, fmt_fn, True),
             "target2": _fmt_range(sc2_u * 0.985, sc2_u * 1.015, mult, fmt_fn, True),
             "two_way": True,
-            "sc1": f"{fmt_krw_str(sc1_lo * mult)} ~ {fmt_krw_str(sc1_hi * mult)}\n({fmt_usd_str(sc1_lo)} ~ {fmt_usd_str(sc1_hi)}) · 약 +{p1:.0f}% · {sc1_mid/b2_mid:.1f}배\n여기서 막히고 C파($24k~$28k) 재조정이 올 수 있으니 절반 먼저 수익 챙기세요.",
-            "sc2": f"{fmt_krw_str(sc2_u * mult)}+\n({fmt_usd_str(sc2_u)}+) · 약 +{p2:.0f}% · {sc2_u/b2_mid:.1f}배\n$69k 돌파 안착 시 남은 물량으로 대세 3파 크게 챙기는 자리예요.",
+            "sc1": f"{fmt_krw_str(sc1_lo * mult)} ~ {fmt_krw_str(sc1_hi * mult)}\n({fmt_usd_str(sc1_lo)} ~ {fmt_usd_str(sc1_hi)}) · 약 +{p1:.0f}% · {sc1_mid/b2_mid:.1f}배\n여기서 막히고 C파($24k~$28k) 재조정이 올 수 있으니 절반 먼저 수익 챙기세요." + _fib_overlap_note(fib_ref, sc1_mid),
+            "sc2": f"{fmt_krw_str(sc2_u * mult)}+\n({fmt_usd_str(sc2_u)}+) · 약 +{p2:.0f}% · {sc2_u/b2_mid:.1f}배\n$69k 돌파 안착 시 남은 물량으로 대세 3파 크게 챙기는 자리예요." + _fib_overlap_note(fib_ref, sc2_u),
             "warn": None,
             "zones": {
-                "buy1": b1_mid * mult, "buy2": b2_mid * mult, "buy3": ((b3_u + b3_hi) / 2.0) * mult,
+                "buy1": b1_mid * mult, "buy2": b2_mid * mult, "buy3": b3_mid * mult,
                 "stop": st_u * mult, "sc1": sc1_mid * mult, "sc2": sc2_u * mult,
                 "tp1": sc1_mid * mult, "tp2": sc2_u * mult,
             },
@@ -2856,8 +2997,17 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         if not picked:
             picked = [(f"단기 눌림 (-6%){_ma_tag(cur_price*0.94)}", cur_price * 0.94), (f"깊은 눌림 (-14%){_ma_tag(cur_price*0.86)}", cur_price * 0.86)]
         elif len(picked) == 1:
-            v2 = picked[0][1] * 0.88
-            picked.append((f"2차 눌림 (-12%){_ma_tag(v2)}", v2))
+            cur_b1 = picked[0][1]
+            deep2 = None
+            for c_f in _fib_support_below(fib_ref):
+                if cur_b1 * 0.84 <= c_f["price_raw"] < cur_b1 * 0.92:
+                    deep2 = (f"2차 피보 지지 · {c_f['name']}", c_f["price_raw"])
+                    break
+            if deep2:
+                picked.append((deep2[0] + _ma_tag(deep2[1]), deep2[1]))
+            else:
+                v2 = picked[0][1] * 0.88
+                picked.append((f"2차 눌림 (-12%){_ma_tag(v2)}", v2))
 
     # 강달러(DXY bear): 주식 장기 매수존도 한 단계 깊은 지지로 내려 잡는다
     conservative_long = (not is_coin and dxy_tone == "bear")
@@ -2942,7 +3092,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     def _fmt_tg(tv, note):
         p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
         mx = tv / max(1e-9, b1_v)
-        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note} · 근처 오면 절반 먼저 챙기기)"
+        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note}{_fib_overlap_note(fib_ref, tv)} · 근처 오면 절반 먼저 챙기기)"
 
     two_way = (wave_w.get("phase") in ("조정 중 반등", "눌림목", "바닥 다지기"))
     t1_str = _fmt_tg(tg1, tg1_note)
@@ -2953,14 +3103,25 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     long_warn = None
     if conservative_long:
         long_warn = "달러가 강세라 장기 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 1차부터 천천히 나눠서 모으세요."
+    # 📐 피보나치를 타점 안으로: 매수존 라벨에 겹침 표시 + 🛡️ 1차만 샀을 때 짧게 자르는 1차 전용 손절가
+    b1_fib_tag = _fib_overlap_tag(fib_ref, b1_v)
+    b2_fib_tag = _fib_overlap_tag(fib_ref, b2_v)
+    b3_fib_tag = _fib_overlap_tag(fib_ref, b3_v) if b3_v is not None else ""
+    stop1_v = None
+    if b2_v * 1.015 < b1_v * 0.985:
+        stop1_v = max(b1_v * 0.97, b2_v * 1.015 * 1.005)
+        if stop1_v >= b1_v * 0.985:
+            stop1_v = None
+    stop1_pct = ((stop1_v - b1_v) / max(1e-9, b1_v) * 100.0) if stop1_v else 0.0
     return {
         "split": True,
         "basis": f"월봉·주봉 큰 흐름 + {'로그 ' if use_log else ''}피보나치 자리 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else ""),
-        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl})",
-        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl})",
+        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl}{b1_fib_tag})",
+        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl}{b2_fib_tag})",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
-        "buy3_lbl": f"3차 매수존 ({b3_lbl})" if b3_lbl else None,
+        "buy3_lbl": f"3차 매수존 ({b3_lbl}{b3_fib_tag})" if b3_lbl else None,
         "stop": f"{fmt_fn(st_v * mult)} (약 {st_pct:.1f}% · 마지막 매수존 이탈 시)",
+        "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
         "target1": t1_str, "target2": t2_str, "target3": t3_str, "target4": t4_str,
         "two_way": two_way,
         "sc1": t1_str if two_way else None, "sc2": t2_str if two_way else None,

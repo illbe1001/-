@@ -994,15 +994,25 @@ function renderPlanBox(){
     const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
     const entryTl = _tlUpInZone(lastData, currentMode, eMin, eMax);
     const entryLbl = (m.entry_lbl || '') + (entryTl ? ' · 📈 지지선 겹침' : '');
+    const hasBuy2 = !!m.buy2;
     const tgtBlock = (dnPrice > 0 && Number(z.tp || 0) > dnPrice)
       ? `<br><span style="font-size:12px;color:var(--red);font-weight:700;white-space:normal">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</span>` : '';
+    const buy2Row = hasBuy2
+      ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 매수 대기'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
+      : '';
+    const stopRows = hasBuy2
+      ? `<div class="row-item"><span class="row-l">🛡️ 1차 전용 손절가<br><small>(1차만 샀으면 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
+         <div class="row-item"><span class="row-l">최종 손절가<br><small>(2차까지 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
+      : `<div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
       ${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">진입가 (1번에 매수)<br><small>(${entryLbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
-        <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>
+        <div class="row-item"><span class="row-l">${hasBuy2 ? '1차 진입가' : '진입가 (1번에 매수)'}<br><small>(${entryLbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
+        ${buy2Row}
+        ${stopRows}
         <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}${tgtBlock}</span></div>
-      </div>`;
+      </div>
+      ${hasBuy2 ? _twoStopNoteHtml() : ''}`;
   } else {
     const tlTag = (lbl, zoneVal) => {
       const v = Number(zoneVal || 0);
@@ -1043,8 +1053,10 @@ function renderPlanBox(){
         <div class="row-item"><span class="row-l">${buy1Lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
         ${buy3Html}
-        <div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>
+        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차 전용 손절가<br><small>(1차만 샀으면 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
+         <div class="row-item"><span class="row-l">최종 손절가<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
       </div>
+      ${m.stop1 ? _twoStopNoteHtml() : ''}
       ${scHtml}`;
   }
 
@@ -1316,13 +1328,11 @@ function _patternEasyLines(d){
 }
 function waveKeyLineHtml(d, mode){
   const tlBits = _tlEasyBits(d, mode);
-  const fibBits = _fibEasyBits(d, mode);
   const tlNode = _tlNode(d, mode);
-  const fbNode = _fibNode(d, mode);
   const bitsHtml = (bits) => bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
   const rows = [];
   if(tlBits.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ${bitsHtml(tlBits)}</div>`);
-  if(fibBits.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">📐 피보나치${fbNode && fbNode.tf ? `(${fbNode.tf})` : ''}</span> ${bitsHtml(fibBits)}</div>`);
+  // 📐 피보나치는 이 요약 줄에서 빼고 🎯 매수존 · 목표가 라벨 안에 직접 녹였다(📐 피보 겹침 / 📐 피보 2중 겹침)
   const patHtml = _patternEasyLines(d);
   let html = rows.join('');
   if(patHtml) html += `<div style="margin-top:6px">${patHtml}</div>`;
@@ -1332,9 +1342,7 @@ function _hasWaveKeyData(d){
   if(!d) return false;
   if(Array.isArray(d.patterns) && d.patterns.length) return true;
   const tl = d.trendlines || {};
-  if(Object.values(tl).some(n => n && ((n.up && n.up.valid) || (n.down && n.down.valid)))) return true;
-  const fl = d.fib_levels || {};
-  return Object.values(fl).some(n => n && ((Array.isArray(n.retracement) && n.retracement.length) || (Array.isArray(n.extension) && n.extension.length)));
+  return Object.values(tl).some(n => n && ((n.up && n.up.valid) || (n.down && n.down.valid)));
 }
 function renderWaveKeyLine(d, withTop){
   const inner = waveKeyLineHtml(d, currentMode);
@@ -1346,6 +1354,10 @@ function _appendInParen(lbl, extra){
   const s = String(lbl || '');
   const i = s.lastIndexOf(')');
   return i >= 0 ? s.slice(0, i) + extra + s.slice(i) : s + extra;
+}
+// 🛡️ 1차 전용 손절가 · 최종 손절가 두 개를 어른 눈높이로 풀어 주는 한 줄 설명
+function _twoStopNoteHtml(){
+  return `<div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">🛡️ <b>1차 전용 손절가</b>는 1차만 사고 꺾이면 짧게 자르는 선이에요 · <b>최종 손절가</b>는 2차까지 나눠 살 때 전량 정리하는 기준이에요.<br>같은 시드를 반반 쪼개서 사면 1차에서 잘려도 손실 금액은 같거나 적어요.</div>`;
 }
 function _tlUpInZone(d, mode, lo, hi, tol){
   const node = _tlNode(d, mode);

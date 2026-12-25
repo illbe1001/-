@@ -1785,8 +1785,10 @@ async function syncTradeJournalFromServer(){
       const srv = js.data.entries || [];
       const loc = loadTradeJournal().entries || [];
       if(srv.length || !loc.length){
+        const was = journalSynced;
         journalSynced = true;
         if(JSON.stringify(srv) !== JSON.stringify(loc)){ saveTradeJournal({ version: 1, entries: srv }); renderTradeJournal(); }
+        else if(!was) renderTradeJournal();
       } else if(loc.length && !srv.length){
         postTradeJournalEntries(loc);
       }

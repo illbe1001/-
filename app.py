@@ -4747,7 +4747,7 @@ def _auto_store_env_dirs() -> List[str]:
 def _auto_store_dirs() -> List[str]:
     """설정·일지 파일을 둔 디렉터리 후보(먼저 쓰기가 되는 곳에 저장)."""
     dirs = _auto_store_env_dirs()
-    for d in (os.path.dirname(os.path.abspath(__file__)), os.getcwd()):
+    for d in (os.path.dirname(os.path.abspath(__file__)), os.getcwd(), "/tmp"):
         if d and d not in dirs:
             dirs.append(d)
     return dirs
@@ -4783,9 +4783,10 @@ def _parse_json_maybe(v: Any) -> Any:
     return v
 
 
-def _write_store_file(filename: str, data: Dict[str, Any]) -> Optional[str]:
-    """쓰기 가능한 첫 디렉터리에 원자적으로 저장. 성공 시 경로, 실패 시 None."""
+def _write_store_file(filename: str, data: Dict[str, Any]):
+    """쓰기 가능한 첫 디렉터리에 원자적으로 저장. 반환: (저장 경로 또는 None, 오류 요약 또는 None)."""
     payload = json.dumps(data, ensure_ascii=False, indent=2)
+    errors: List[str] = []
     for d in _auto_store_dirs():
         try:
             os.makedirs(d, exist_ok=True)
@@ -4794,10 +4795,11 @@ def _write_store_file(filename: str, data: Dict[str, Any]) -> Optional[str]:
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(payload)
             os.replace(tmp, path)
-            return path
-        except Exception:
+            return path, None
+        except Exception as ex:
+            errors.append(f"{d}: {type(ex).__name__}: {ex}")
             continue
-    return None
+    return None, " | ".join(errors)
 
 
 def _auto_int(v: Any, lo: int, hi: int, default: int) -> int:
@@ -4888,9 +4890,9 @@ def api_auto_settings_post():
     data = _clean_auto_settings(raw)
     data["updated_at"] = datetime.datetime.now(KST_TZ).strftime("%Y-%m-%dT%H:%M:%S+09:00")
     with _AUTO_STORE_LOCK:
-        saved_path = _write_store_file("auto_trade_config.json", data)
+        saved_path, saved_err = _write_store_file("auto_trade_config.json", data)
         _MEM_AUTO_SETTINGS = data
-    return jsonify(ok=True, data=data, source="file" if saved_path else "memory", saved=saved_path)
+    return jsonify(ok=True, data=data, source="file" if saved_path else "memory", saved=saved_path, saved_error=saved_err)
 
 
 def _clean_journal_entry(raw: Any) -> Optional[Dict[str, Any]]:
@@ -5018,10 +5020,10 @@ def api_trade_journal_post():
                 entries = [x for x in entries if x.get("id") != del_id and x.get("srcKey") != del_id]
             data = _clean_journal({"entries": entries})
         data["updated_at"] = datetime.datetime.now(KST_TZ).strftime("%Y-%m-%dT%H:%M:%S+09:00")
-        saved_path = _write_store_file("trade_journal.json", data)
+        saved_path, saved_err = _write_store_file("trade_journal.json", data)
         _MEM_TRADE_JOURNAL = data
     return jsonify(ok=True, data=data, source="file" if saved_path else "memory",
-                   saved=saved_path, count=len(data.get("entries") or []))
+                   saved=saved_path, saved_error=saved_err, count=len(data.get("entries") or []))
 
 
 if __name__ == "__main__":

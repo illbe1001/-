@@ -181,6 +181,14 @@ body{
 .jtag-auto{background:var(--green-bg);color:var(--green)}
 .jtag-semi{background:var(--blue-bg);color:var(--blue)}
 .jtag-manual{background:var(--amber-bg);color:var(--amber)}
+.journal-filter-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.journal-filter-btn{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;width:100%;min-height:38px;padding:6px 4px;font-size:11.5px;font-weight:800;line-height:1;white-space:nowrap}
+.journal-filter-btn .jfl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.journal-filter-btn .jfc{flex-shrink:0}
+@media (max-width:400px){
+  .journal-filter-row{gap:4px}
+  .journal-filter-btn{font-size:11px;padding:6px 2px;gap:2px}
+}
 .j-input{width:100%;min-height:44px;padding:9px 11px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);font:700 14px Pretendard,sans-serif}
 .autosw{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
 .autosw input{opacity:0;width:0;height:0}
@@ -1978,9 +1986,12 @@ function renderTradeJournal(){
   const losses = dayEntries.filter(e => (Number(e.pnl) || 0) <= 0).length;
   const winRate = dayEntries.length ? ((wins / dayEntries.length) * 100).toFixed(1) + '%' : '-';
   const tagCount = { auto: dayAll.filter(e => e.tag === 'auto').length, semi: dayAll.filter(e => e.tag === 'semi').length, manual: dayAll.filter(e => e.tag === 'manual').length };
-  const filterBtns = [{ id: 'all', label: `전체 ${dayAll.length}` }].concat(
-    ['auto', 'semi', 'manual'].map(t => ({ id: t, label: `${JOURNAL_TAG_INFO[t].label} ${tagCount[t]}` }))
-  ).map(f => `<button class="chip ${journalFilter === f.id ? 'active' : ''}" style="font-size:12.5px;padding:8px 11px;min-height:38px;font-weight:800" onclick="setJournalFilter('${f.id}')">${f.label}</button>`).join('');
+  const filterBtns = [{ id: 'all', label: '전체' }].concat(
+    ['auto', 'semi', 'manual'].map(t => ({ id: t, label: JOURNAL_TAG_INFO[t].label.replace(/[\[\]]/g, '') }))
+  ).map(f => {
+    const n = f.id === 'all' ? dayAll.length : tagCount[f.id];
+    return `<button class="chip journal-filter-btn ${journalFilter === f.id ? 'active' : ''}" onclick="setJournalFilter('${f.id}')"><span class="jfl">${f.label}</span><span class="jfc">${n}</span></button>`;
+  }).join('');
   const otherDates = Object.keys(byDate).filter(d => d !== journalDate).sort().reverse();
   const prevDatesHtml = otherDates.length ? `
     <details style="margin-top:10px">
@@ -2037,7 +2048,7 @@ function renderTradeJournal(){
       </div>
       <span style="font-size:11.5px;color:var(--quiet)">${journalSynced ? '☁️ 서버와 동기화됨' : '💾 이 폰에 저장됨'}</span>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${filterBtns}</div>
+    <div class="journal-filter-row">${filterBtns}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:14.5px;font-weight:800;margin-top:2px;color:${tot >= 0 ? 'var(--red)' : 'var(--blue)'}">${fmtHoldMoney(tot, dayCur)}</div></div>
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">승률 (${wins}승 ${losses}패)</div><div style="font-size:14.5px;font-weight:800;margin-top:2px">${winRate}</div></div>

@@ -796,11 +796,15 @@ function setMode(m){
   if(lastData){
     renderPlanBox();
     drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
+    const h = waveKeyLineHtml(lastData, currentMode);
     const wkl = document.getElementById('wave-key-line');
     if(wkl){
-      const h = waveKeyLineHtml(lastData, currentMode);
       wkl.innerHTML = h;
       wkl.style.display = h ? '' : 'none';
+    }
+    const fsb = document.getElementById('final-summary-box');
+    if(fsb && fsb.dataset.hasSummary !== '1'){
+      fsb.style.display = h ? '' : 'none';
     }
   }
 }
@@ -1228,7 +1232,7 @@ function fmtEokShort(won){
   }
   return Math.round(abs / 1e4).toLocaleString() + '만';
 }
-// ── 📈 추세선 · 📐 피보나치 · 📐 차트 모양: 파동 카드 안 쉬운 말 요약 ────────
+// ── 📈 추세선 · 📐 피보나치 · 📐 차트 모양: 최종 지표 종합 정리 안 쉬운 말 요약 ────────
 function _tlModeKey(m){ return (m === 'swing_long' || m === 'long') ? 'long' : (m === 'swing' ? 'swing' : (m === 'scalp' ? 'scalp' : 'day')); }
 function _tlNode(d, mode){
   const tl = d && d.trendlines;
@@ -1308,7 +1312,7 @@ function _patternEasyLines(d){
   const toneOf = (b) => b === 'bull' ? 'var(--green)' : (b === 'bear' ? 'var(--red)' : (b === 'warn' ? 'var(--amber)' : 'var(--quiet)'));
   const iconOf = (b) => b === 'bull' ? '🟢' : (b === 'bear' ? '🔴' : (b === 'warn' ? '🟡' : '⚪'));
   const items = rows.map(r => `<div style="display:flex;align-items:flex-start;gap:5px;line-height:1.5"><span>${iconOf(r.bias)}</span><span style="color:${toneOf(r.bias)};font-weight:700">${r.desc}${r.tfs.length ? ` <span style="color:var(--faint);font-weight:600">(${r.tfs.join('·')})</span>` : ''}</span></div>`).join('');
-  return `<span style="font-weight:800;color:var(--text)">📐 차트 모양</span>${items}`;
+  return `<div style="font-weight:800;color:var(--text)">📐 차트 모양</div><div style="display:flex;flex-direction:column;gap:3px;margin-top:3px">${items}</div>`;
 }
 function waveKeyLineHtml(d, mode){
   const tlBits = _tlEasyBits(d, mode);
@@ -1317,16 +1321,25 @@ function waveKeyLineHtml(d, mode){
   const fbNode = _fibNode(d, mode);
   const bitsHtml = (bits) => bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
   const rows = [];
-  if(tlBits.length) rows.push(`<span style="font-weight:800;color:var(--text)">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ${bitsHtml(tlBits)}`);
-  if(fibBits.length) rows.push(`<span style="font-weight:800;color:var(--text)">📐 피보나치${fbNode && fbNode.tf ? `(${fbNode.tf})` : ''}</span> ${bitsHtml(fibBits)}`);
+  if(tlBits.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ${bitsHtml(tlBits)}</div>`);
+  if(fibBits.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">📐 피보나치${fbNode && fbNode.tf ? `(${fbNode.tf})` : ''}</span> ${bitsHtml(fibBits)}</div>`);
   const patHtml = _patternEasyLines(d);
-  let html = rows.join('<br>');
-  if(patHtml) html += `${html ? '<div style="margin-top:6px">' : '<div>'}` + patHtml + '</div>';
+  let html = rows.join('');
+  if(patHtml) html += `<div style="margin-top:6px">${patHtml}</div>`;
   return html;
 }
-function renderWaveKeyLine(d){
+function _hasWaveKeyData(d){
+  if(!d) return false;
+  if(Array.isArray(d.patterns) && d.patterns.length) return true;
+  const tl = d.trendlines || {};
+  if(Object.values(tl).some(n => n && ((n.up && n.up.valid) || (n.down && n.down.valid)))) return true;
+  const fl = d.fib_levels || {};
+  return Object.values(fl).some(n => n && ((Array.isArray(n.retracement) && n.retracement.length) || (Array.isArray(n.extension) && n.extension.length)));
+}
+function renderWaveKeyLine(d, withTop){
   const inner = waveKeyLineHtml(d, currentMode);
-  return `<div id="wave-key-line" style="margin-top:11px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);font-size:12.5px;color:var(--text);line-height:1.6;${inner ? '' : 'display:none'}">${inner}</div>`;
+  const top = withTop ? 'margin-top:10px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);' : '';
+  return `<div id="wave-key-line" style="${top}font-size:13px;color:var(--text);line-height:1.65;${inner ? '' : 'display:none'}">${inner}</div>`;
 }
 // 매수존·목표가 카드: 기준 줄에 추세선 근거를 자연스럽게 녹이고, 매수/목표 라벨에도 표시
 function _appendInParen(lbl, extra){
@@ -1500,6 +1513,9 @@ function renderResult(d){
   }
 
   const es = d.easy_signals;
+  const hasFinalSummary = !!(es.summary_short || es.summary_swing || es.summary_long);
+  const hasWaveKeyAny = _hasWaveKeyData(d);
+  const waveKeyNow = waveKeyLineHtml(d, currentMode);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
@@ -1570,20 +1586,20 @@ function renderResult(d){
         ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
         ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
       </div>
-      ${renderWaveKeyLine(d)}
       ${renderGapsCard(d)}
     </div>
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
-      ${(es.summary_short || es.summary_swing || es.summary_long) ? `
-        <div style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16)">
+      ${(hasFinalSummary || hasWaveKeyAny) ? `
+        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
           <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
-          <div class="row-list">
+          ${hasFinalSummary ? `<div class="row-list">
             ${es.summary_short ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">⚡ 단타 종합<br><small>(1·5·15·60분)</small></span><span class="badge ${bClass(es.summary_short.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_short.text}</span></div>` : ''}
             ${es.summary_swing ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🌊 스윙 종합<br><small>(4시간·일·3일봉)</small></span><span class="badge ${bClass(es.summary_swing.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_swing.text}</span></div>` : ''}
             ${es.summary_long ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🏦 장기 종합<br><small>(주봉·월봉)</small></span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
-          </div>
+          </div>` : ''}
+          ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 
       <details id="det-short" ${(currentMode==='scalp'||currentMode==='day')?'open':''} style="margin:6px 0 10px">

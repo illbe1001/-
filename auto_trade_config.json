@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T16:00:00+09:00",
+  "updated_at": "2026-12-25T20:25:00+09:00",
   "modes": {
     "scalp": {
       "enabled": false,
       "tp": "tp1_all",
-      "sl": "fixed"
+      "sl": "near_tp"
     },
     "day": {
       "enabled": true,
       "tp": "tp1_all",
-      "sl": "fixed"
+      "sl": "near_tp"
     },
     "swing": {
       "enabled": true,
@@ -35,6 +35,7 @@
     "block_countertrend_wave": true,
     "check_wave_price": true,
     "block_bear_pattern": true,
+    "check_trendline": true,
     "check_orderbook": true,
     "check_stock_liquidity_vix_gap": true
   }

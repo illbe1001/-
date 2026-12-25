@@ -796,6 +796,8 @@ function setMode(m){
   if(lastData){
     renderPlanBox();
     drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
+    const tls = document.getElementById('trendline-summary');
+    if(tls) tls.innerHTML = trendlineSummaryHtml(lastData, currentMode);
   }
 }
 
@@ -1191,6 +1193,72 @@ function fmtEokShort(won){
   }
   return Math.round(abs / 1e4).toLocaleString() + '만';
 }
+// ── 📈 추세선 (상승 추세선 지지 · 하락 추세선 저항) ─────────────────────
+function _tlModeKey(m){ return (m === 'swing_long' || m === 'long') ? 'long' : (m === 'swing' ? 'swing' : (m === 'scalp' ? 'scalp' : 'day')); }
+function _tlNode(d, mode){
+  const tl = d && d.trendlines;
+  if(!tl) return null;
+  return tl[_tlModeKey(mode)] || tl.day || null;
+}
+function _tlLineText(x, cur){
+  if(!x || !x.valid) return '';
+  const px = fmtHoldPrice(x.price, cur);
+  if(x.kind === 'up'){
+    return x.status === 'broken'
+      ? `📈 상승 추세선 지지 ${px} · ${x.just_broken ? '이탈 직후 주의' : '이탈 주의'}`
+      : `📈 상승 추세선 지지 ${px} · 위에서 버티는 중`;
+  }
+  return x.status === 'broken'
+    ? `📉 하락 추세선 저항 ${px} · 돌파!`
+    : `📉 하락 추세선 저항 ${px} · 아직 못 뚫음 (뚫으면 상승 전환)`;
+}
+function trendlineSummaryHtml(d, mode){
+  const node = _tlNode(d, mode);
+  if(!node) return '추세선 정보 없음';
+  const cur = (d && d.currency) || 'KRW';
+  const items = [node.up, node.down].filter(x => x && x.valid).map(x => {
+    const good = (x.kind === 'up' && x.status === 'holding') || (x.kind === 'down' && x.status === 'broken');
+    return `<span style="color:${good ? 'var(--green)' : 'var(--red)'};font-weight:800">${_tlLineText(x, cur)}</span>`;
+  });
+  if(!items.length) return `<span style="color:var(--quiet)">${node.tf || ''} 뚜렷한 추세선 없음</span>`;
+  return items.join(' · ');
+}
+function renderTrendlinesDetails(d){
+  const tl = d && d.trendlines;
+  if(!tl) return '';
+  const cur = d.currency || 'KRW';
+  const mode = _tlModeKey(typeof currentMode === 'string' ? currentMode : 'day');
+  const node = tl[mode] || tl.day;
+  if(!node) return '';
+  const lineRow = (x) => {
+    if(!x || !x.valid) return '';
+    const good = (x.kind === 'up' && x.status === 'holding') || (x.kind === 'down' && x.status === 'broken');
+    const badgeTxt = x.kind === 'up'
+      ? (x.status === 'broken' ? (x.just_broken ? '이탈 직후' : '이탈 주의') : '위에서 버티는 중')
+      : (x.status === 'broken' ? '돌파' : '아래 저항');
+    return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:4px;padding:10px 13px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:13.5px;font-weight:800">${x.kind === 'up' ? '📈 상승 추세선 (지지)' : '📉 하락 추세선 (저항)'} · ${node.tf || ''} ${fmtHoldPrice(x.price, cur)}</span>
+        <span class="badge ${good ? 'b-bull' : 'b-bear'}" style="font-size:11.5px">${badgeTxt}</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">${x.desc || ''}</div>
+    </div>`;
+  };
+  const rows = [lineRow(node.up), lineRow(node.down)].filter(Boolean).join('');
+  return `<details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
+    <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span>📈 추세선 (${node.tf || ''})</span>
+      <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0">
+        <span id="trendline-summary" style="text-align:right;line-height:1.35">${trendlineSummaryHtml(d, currentMode)}</span>
+        <span style="color:var(--quiet);font-weight:600">· 눌러서 접기/펼치기</span>
+      </span>
+    </summary>
+    <div style="margin-top:8px">
+      ${rows ? `<div class="row-list">${rows}</div>` : `<div style="font-size:12.5px;color:var(--quiet)">${node.tf || ''}에서 뚜렷하게 그을 수 있는 추세선이 없어요.</div>`}
+      <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">상승 추세선은 저점 2개 이상이 높아질 때 그은 지지선, 하락 추세선은 고점 2개 이상이 낮아질 때 그은 저항선이에요. 지금 보는 모드의 봉(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)으로 계산했어요.</div>
+    </div>
+  </details>`;
+}
 function renderGapsCard(d){
   const g = d.gaps;
   if(!g) return '';
@@ -1401,6 +1469,7 @@ function renderResult(d){
         ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
         ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
       </div>
+      ${renderTrendlinesDetails(d)}
       <details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
         <summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span>📐 차트 도형 패턴 (17종)</span>
@@ -1499,6 +1568,7 @@ function renderResult(d){
 // ── 손절·익절 방식 · 내 시드 · 매수 설정 ─────────────────────────────
 const STOP_MODES = [
   { id: 'wave', icon: '🌊', name: '파동 따라 올리기 (추천)', short: '파동 따라 올리기', desc: '1차 목표가·+3% 도달 시 최소 본절가로 잠그고, 차트 지지선(파동·이동평균)이 더 높으면 그 선까지 손절선을 끌어올려요. 한 번 올라간 보호선은 다시 내려가지 않아요.' },
+  { id: 'near_tp', icon: '🎯', name: '목표 코앞 보호', short: '목표 코앞 보호', desc: '목표가의 75% 이상(목표 수익의 3/4)까지 오르면 손절선을 본전(수수료 포함) ~ 목표 수익의 10% 약익절 자리로 올려 잠가요. 목표가 바로 밑에서 떨어져도 손해를 막아줘요. 한 번 올라간 보호선은 다시 내려가지 않아요.' },
   { id: 'pct', icon: '📈', name: '고점 대비 % 따라가기', short: '고점 대비 %', desc: '보유 중 최고가를 기억해 두고, 평단 이상 수익 중일 때 고점 대비 일정 %(초단타 2% · 단타 3% · 스윙 5% · 장기 8%) 아래로 손절선을 올려요.' },
   { id: 'breakeven', icon: '🔒', name: '본절만 잠그기', short: '본절만 잠금', desc: '1차 목표가·+3% 도달 시 손절선을 본절가(평단 × 1.002, 왕복 수수료 감안)로만 옮겨요.' },
   { id: 'fixed', icon: '📌', name: '처음 손절가 그대로', short: '처음 손절가 유지', desc: '처음 정한 손절가를 그대로 유지해요. 수익 보호선을 따로 올리지 않아요.' },
@@ -1522,14 +1592,14 @@ function tpModeInfo(id){ return TP_MODES.find(m => m.id === id) || TP_MODES[0]; 
 // ⚙️ 자동매매 · 전략 설정 — auto_trade_config.json 과 같은 스키마
 //   localStorage(hyodo_auto_settings_v1) 저장 + /api/auto-settings 동기화
 //   2026-12-25 백테스트 결론: 초단타 OFF · 코인 단타 ON · 스윙 ON · 장기 OFF
-//   단타/초단타 = 1차 전량 익절 + 고정 손절 / 스윙/장기 = 분할 익절 + 파동 따라 올리기
+//   초단타/단타 = 1차 전량 익절 + 목표 코앞 보호 / 스윙/장기 = 분할 익절 + 파동 따라 올리기
 // ---------------------------------------------------------------------------
 const AUTO_SETTINGS_KEY = 'hyodo_auto_settings_v1';
 const AUTO_SETTINGS_DEFAULTS = {
   version: 1,
   modes: {
-    scalp: { enabled: false, tp: 'tp1_all', sl: 'fixed' },
-    day:   { enabled: true,  tp: 'tp1_all', sl: 'fixed' },
+    scalp: { enabled: false, tp: 'tp1_all', sl: 'near_tp' },
+    day:   { enabled: true,  tp: 'tp1_all', sl: 'near_tp' },
     swing: { enabled: true,  tp: 'split',   sl: 'wave' },
     long:  { enabled: false, tp: 'split',   sl: 'wave' },
   },
@@ -1539,6 +1609,7 @@ const AUTO_SETTINGS_DEFAULTS = {
     block_countertrend_wave: true,
     check_wave_price: true,
     block_bear_pattern: true,
+    check_trendline: true,
     check_orderbook: true,
     check_stock_liquidity_vix_gap: true,
   },
@@ -1556,6 +1627,7 @@ const AUTO_TP_CHOICES = [
 ];
 const AUTO_SL_CHOICES = [
   { id: 'fixed', icon: '📌', short: '처음 손절가 그대로' },
+  { id: 'near_tp', icon: '🎯', short: '목표 코앞 보호' },
   { id: 'wave', icon: '🌊', short: '파동 따라 올리기' },
   { id: 'pct', icon: '📈', short: '고점 대비 %' },
   { id: 'breakeven', icon: '🔒', short: '본절만 잠그기' },
@@ -1565,6 +1637,7 @@ const AUTO_FILTER_INFO = [
   { key: 'block_countertrend_wave', label: '역추세(하락 파동) 진입 금지', hint: '상승 파동(정배열)일 때만 들어가요.' },
   { key: 'check_wave_price', label: '파동 지지·저항 가격 대조', hint: '파동 깨짐선·위 저항 가격까지 보고 진입해요.' },
   { key: 'block_bear_pattern', label: '하락 차트 도형 패턴 차단', hint: '삼중천정·헤드앤숄더 같은 하락 패턴이 보이면 쉬어요.' },
+  { key: 'check_trendline', label: '추세선 저항·이탈 체크', hint: '하락 추세선 저항이 바로 위에 있거나 목표가 앞에서 가로막으면 쉬어요. 상승 추세선 지지가 깨진 직후에도 쉬어요.' },
   { key: 'check_orderbook', label: '호가창 체크 (코인 스프레드·잔량·매도벽)', hint: '스프레드가 넓거나 잔량이 얇거나 매도벽이 두꺼우면 건너뛰어요.' },
   { key: 'check_stock_liquidity_vix_gap', label: '주식 거래대금·VIX·급등 갭 체크', hint: '거래대금이 얇거나 VIX 28 이상, +8% 급등 갭은 건너뛰어요.' },
 ];
@@ -1606,7 +1679,7 @@ function saveAutoSettingsLocal(cfg){
 }
 function autoModeName(id){ return ({ scalp: '초단타', day: '단타', swing: '스윙', long: '장기' })[id] || id; }
 function autoTpShort(id){ return ({ tp1_all: '1차전량', split: '분할익절', hold_trail: '추세홀딩' })[id] || id; }
-function autoSlShort(id){ return ({ fixed: '고정손절', wave: '파동손절', pct: '고점%손절', breakeven: '본절손절' })[id] || id; }
+function autoSlShort(id){ return ({ fixed: '고정손절', wave: '파동손절', pct: '고점%손절', breakeven: '본절손절', near_tp: '목표코앞보호' })[id] || id; }
 function autoSettingsSummary(cfg){
   const order = ['day', 'swing', 'scalp', 'long'];
   const on = order.filter(m => cfg.modes[m].enabled).map(autoModeName);
@@ -1701,7 +1774,7 @@ function resetAutoSettings(){
   renderAutoSettingsBox();
   postAutoSettings(cfg);
   refreshAfterAutoSettingsChange();
-  if(typeof notifyAlert === 'function') notifyAlert('↩️ 자동매매 설정을 기본값으로 되돌렸어요', '초단타 OFF · 단타·스윙 ON · 스윙 분할익절/파동손절');
+  if(typeof notifyAlert === 'function') notifyAlert('↩️ 자동매매 설정을 기본값으로 되돌렸어요', '초단타 OFF · 단타·스윙 ON · 단타 🎯목표 코앞 보호 / 스윙 분할익절·파동손절');
 }
 function focusAutoSettings(){
   const det = document.getElementById('auto-settings-details');
@@ -1770,7 +1843,7 @@ function renderAutoSettingsBox(){
     <div style="font-size:13.5px;font-weight:900;margin:14px 0 4px">2) 기본 익절 · 손절 방식</div>
     ${tpSlBlock('day', '🔥 단타 (⚡ 초단타 포함)', cfg.modes.day.tp, cfg.modes.day.sl)}
     ${tpSlBlock('swing', '🌊 스윙 (🏔️ 장기 포함)', cfg.modes.swing.tp, cfg.modes.swing.sl)}
-    <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가나 보호선(손절선)에서 정리해요.<br>🌊 <strong>파동 따라 올리기</strong>: 1차 목표가·+3% 무렵부터 본절가와 차트 지지선까지 손절선을 끌어올려요.</div>
+    <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가나 보호선(손절선)에서 정리해요.<br>🎯 <strong>목표 코앞 보호</strong>: 목표가의 75% 이상까지 오르면 손절선을 본전 ~ 목표 수익의 10% 약익절 자리로 올려 잠가요 (초단타·단타 기본).<br>🌊 <strong>파동 따라 올리기</strong>: 1차 목표가·+3% 무렵부터 본절가와 차트 지지선까지 손절선을 끌어올려요.</div>
     <div style="font-size:13.5px;font-weight:900;margin:14px 0 6px">3) 진입 기준 수치</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
       ${numBox('상승확률', 'min_prob', en.min_prob, '% 이상', 1, 30, 99)}
@@ -1804,7 +1877,7 @@ function getDefaultStopModeFor(mode){
   const cfg = loadAutoSettings();
   const v = cfg.modes[key] && cfg.modes[key].sl;
   if(STOP_MODES.some(m => m.id === v)) return v;
-  return (key === 'scalp' || key === 'day') ? 'fixed' : 'wave';
+  return (key === 'scalp' || key === 'day') ? 'near_tp' : 'wave';
 }
 function getDefaultTpModeFor(mode){
   const key = autoCfgKeyForMode(mode);
@@ -2169,6 +2242,16 @@ function evaluateHoldingStop(item, d, curP){
   let raisedStop = 0, reason = '', peakPrice = peakPrev;
   if(stopMode === 'fixed'){
     raisedStop = 0; reason = '';
+  } else if(stopMode === 'near_tp'){
+    // 목표가의 75% 이상 도달 시 '본전(수수료 포함) ~ 목표 수익의 10% 약익절' 자리로 손절선을 올려 잠금
+    raisedStop = prevRaised > baseStop ? prevRaised : 0;
+    reason = prevReason;
+    if(tp1 > avg && curP >= avg + (tp1 - avg) * 0.75){
+      const lock = roundStopVal(Math.max(avg * 1.002, avg + (tp1 - avg) * 0.10), cur);
+      if(lock > baseStop && lock > raisedStop){
+        raisedStop = lock; reason = '목표 코앞 본절·약익절 잠금';
+      }
+    }
   } else if(stopMode === 'pct'){
     peakPrice = roundStopVal(Math.max(peakPrev, curP), cur);
     raisedStop = prevRaised > baseStop ? prevRaised : 0;
@@ -2704,7 +2787,7 @@ async function renderHoldingsView(){
           : `1차 목표가 ${fmtHoldPrice(ev.tp1, cur)}에서 팔지 않고, 손절선(수익 보호선)만 끌어올리며 추세 끝까지 홀딩해요.`);
     const stopStateLine = ev.isRaised
       ? `<strong style="color:var(--green)">🛡️ 수익 보호선: ${fmtHoldPrice(ev.raisedStop, cur)}</strong> <span style="color:var(--quiet)">(기본 손절 ${fmtHoldPrice(ev.baseStop, cur)} → +${raisedPct.toFixed(1)}% · ${ev.reason})</span>`
-      : `기본 손절가 <strong>${fmtHoldPrice(ev.baseStop, cur)}</strong> 그대로${stopMode==='fixed'?'':(stopMode==='pct'?` · 최고가 ${fmtHoldPrice(ev.peakPrice || curP, cur)} 대비 -${trailDropPct(item.mode)}% 오면 올라가요`:` · 1차 목표가(${fmtHoldPrice(ev.tp1, cur)}) 또는 +3% 도달 시 올라가요`)}`;
+      : `기본 손절가 <strong>${fmtHoldPrice(ev.baseStop, cur)}</strong> 그대로${stopMode==='fixed'?'':(stopMode==='pct'?` · 최고가 ${fmtHoldPrice(ev.peakPrice || curP, cur)} 대비 -${trailDropPct(item.mode)}% 오면 올라가요`:(stopMode==='near_tp'?` · 목표가(${fmtHoldPrice(ev.tp1, cur)})의 75% 넘으면 본전·약익절 잠금으로 올라가요`:` · 1차 목표가(${fmtHoldPrice(ev.tp1, cur)}) 또는 +3% 도달 시 올라가요`))}`;
     const stopTpHtml = `
       <div style="margin-bottom:9px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
         <div style="font-size:13px;font-weight:800;margin-bottom:6px">🛡️ 손절선 방식 <span style="font-weight:600;color:var(--quiet)">· 지금: ${stInfo.icon} ${stInfo.name}</span></div>

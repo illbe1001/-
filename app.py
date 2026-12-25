@@ -2081,30 +2081,30 @@ def _summarize_tf_group_core(
 def zigzag_pivots(candles: List[Dict[str, Any]], pct: float) -> List[Dict[str, Any]]:
     if len(candles) < 8:
         return []
-    pivs, lt, lv = [], None, candles[0]["c"]
+    pivs, lt, lv, li = [], None, candles[0]["c"], 0
     for i in range(1, len(candles)):
         h, l = candles[i]["h"], candles[i]["l"]
         if lt is None:
             if h >= lv * (1 + pct):
-                pivs.append({"type": "L", "price": candles[0]["l"]})
-                lt, lv = "H", h
+                pivs.append({"type": "L", "price": candles[0]["l"], "i": 0})
+                lt, lv, li = "H", h, i
             elif l <= lv * (1 - pct):
-                pivs.append({"type": "H", "price": candles[0]["h"]})
-                lt, lv = "L", l
+                pivs.append({"type": "H", "price": candles[0]["h"], "i": 0})
+                lt, lv, li = "L", l, i
         elif lt == "H":
             if h > lv:
-                lv = h
+                lv, li = h, i
             elif l <= lv * (1 - pct):
-                pivs.append({"type": "H", "price": lv})
-                lt, lv = "L", l
+                pivs.append({"type": "H", "price": lv, "i": li})
+                lt, lv, li = "L", l, i
         else:
             if l < lv:
-                lv = l
+                lv, li = l, i
             elif h >= lv * (1 + pct):
-                pivs.append({"type": "L", "price": lv})
-                lt, lv = "H", h
+                pivs.append({"type": "L", "price": lv, "i": li})
+                lt, lv, li = "H", h, i
     if lt:
-        pivs.append({"type": lt, "price": lv})
+        pivs.append({"type": lt, "price": lv, "i": li})
     return pivs
 
 
@@ -3000,6 +3000,159 @@ def calc_trailing_stop_levels(
     return result
 
 
+def _trendline_pair(pivs_same_type: List[Dict[str, Any]], higher: bool):
+    """최근 의미 있는 두 피벗(앞, 뒤)을 고른다. higher=True면 뒤 > 앞(상승 추세선), False면 뒤 < 앞(하락 추세선).
+    가장 최근 피벗과 그 직전 피벗이 조건을 만족하지 않으면 하나 더 전 피벗과 비교한다."""
+    if len(pivs_same_type) < 2:
+        return None
+    p2 = pivs_same_type[-1]
+    for k in (2, 3):
+        if len(pivs_same_type) >= k:
+            p1 = pivs_same_type[-k]
+            if int(p1.get("i", 0)) >= int(p2.get("i", 0)):
+                continue
+            if higher and float(p2["price"]) > float(p1["price"]):
+                return p1, p2
+            if (not higher) and float(p2["price"]) < float(p1["price"]):
+                return p1, p2
+    return None
+
+
+def calc_trendlines(
+    c5m: List[Dict[str, Any]],
+    c15: List[Dict[str, Any]],
+    c1d: List[Dict[str, Any]],
+    c1w: List[Dict[str, Any]],
+    cur: float,
+    mult: float = 1.0,
+    disp_cur: str = "KRW",
+) -> Dict[str, Any]:
+    """모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉) 상승 추세선(지지)·하락 추세선(저항).
+    기존 피벗 고점(hs)·저점(ls) 2개 이상을 직선으로 이어 현재 봉까지 연장한 가격을 계산한다.
+    - 상승 추세선(지지): 최근 저점 2개 이상이 높아질 때(l2 > l1) — 현재가가 선 위면 '위에서 버티는 중', 아래면 '이탈 주의'
+    - 하락 추세선(저항): 최근 고점 2개 이상이 낮아질 때(h2 < h1) — 현재가가 선 위면 '돌파', 아래면 '아래 저항'
+    가격은 표시 통화 기준(코인은 KRW 환산 mult 적용). cur는 캔들 원 통화 기준 현재가.
+    """
+    specs: List[tuple] = [
+        ("scalp", c5m, 0.012, "5분봉"),
+        ("day", c15, 0.015, "15분봉"),
+        ("swing", c1d, 0.04, "일봉"),
+        ("long", c1w, 0.07, "주봉"),
+    ]
+
+    def _disp(v: float) -> float:
+        x = float(v) * mult
+        if x >= 100:
+            return float(round(x))
+        if x >= 1:
+            return round(x, 2)
+        return round(x, 4)
+
+    def _price_text(v_disp: float) -> str:
+        if str(disp_cur).upper() == "USD":
+            return fmt_usd_str(v_disp)
+        return fmt_krw_str(v_disp)
+
+    def _empty_line(kind: str) -> Dict[str, Any]:
+        return {
+            "kind": kind, "valid": False, "price": None, "price_text": "", "status": "", "status_text": "",
+            "gap_pct": None, "just_broken": False, "bars_since_break": None, "label": "", "desc": "",
+        }
+
+    result: Dict[str, Any] = {}
+    for mode, cs, pct, tf_label in specs:
+        node = {"tf": tf_label, "up": _empty_line("up"), "down": _empty_line("down"), "summary": ""}
+        if not cs or len(cs) < 12:
+            node["summary"] = "추세선을 그릴 봉이 부족해요"
+            result[mode] = node
+            continue
+        sub = cs[-90:]
+        n = len(sub)
+        price = float(sub[-1]["c"])
+        pivs = zigzag_pivots(sub, pct)
+        hs = [p for p in pivs if p["type"] == "H"]
+        ls = [p for p in pivs if p["type"] == "L"]
+        up = _empty_line("up")
+        down = _empty_line("down")
+
+        # ── 상승 추세선 (지지): 뒤 저점 > 앞 저점 ──
+        pair = _trendline_pair(ls, True)
+        if pair and price > 0:
+            p1, p2 = pair
+            i1, i2 = int(p1["i"]), int(p2["i"])
+            span = max(1, i2 - i1)
+            slope = (float(p2["price"]) - float(p1["price"])) / span
+            line = float(p2["price"]) + slope * max(1, n - 1 - i2)
+            if line > 0 and slope > 0:
+                below = price < line
+                bars_since = None
+                for back in range(0, min(5, n - 1)):
+                    idx = n - 1 - back
+                    ln = float(p2["price"]) + slope * (idx - i2)
+                    if float(sub[idx]["c"]) < ln:
+                        bars_since = back
+                    else:
+                        break
+                disp = _disp(line)
+                st = "broken" if below else "holding"
+                up.update({
+                    "valid": True,
+                    "price": disp,
+                    "price_text": _price_text(disp),
+                    "status": st,
+                    "status_text": "이탈 주의" if below else "위에서 버티는 중",
+                    "gap_pct": round((price - line) / line * 100.0, 2),
+                    "just_broken": bool(below and bars_since is not None and bars_since <= 3),
+                    "bars_since_break": bars_since if below else None,
+                    "label": f"{tf_label} 상승 추세선",
+                    "desc": (f"{tf_label} 저점 2개 이상이 높아지며 올라온 지지선 {_price_text(disp)} · "
+                             + ("지금은 이 선 아래라 이탈 주의" if below else "지금은 이 선 위에서 버티는 중")),
+                })
+
+        # ── 하락 추세선 (저항): 뒤 고점 < 앞 고점 ──
+        pair_h = _trendline_pair(hs, False)
+        if pair_h and price > 0:
+            p1, p2 = pair_h
+            i1, i2 = int(p1["i"]), int(p2["i"])
+            span = max(1, i2 - i1)
+            slope = (float(p2["price"]) - float(p1["price"])) / span
+            line = float(p2["price"]) + slope * max(1, n - 1 - i2)
+            if line > 0 and slope < 0:
+                above = price > line
+                bars_since_up = None
+                for back in range(0, min(5, n - 1)):
+                    idx = n - 1 - back
+                    ln = float(p2["price"]) + slope * (idx - i2)
+                    if float(sub[idx]["c"]) > ln:
+                        bars_since_up = back
+                    else:
+                        break
+                disp = _disp(line)
+                down.update({
+                    "valid": True,
+                    "price": disp,
+                    "price_text": _price_text(disp),
+                    "status": "broken" if above else "below",
+                    "status_text": "돌파" if above else "아래 저항",
+                    "gap_pct": round((line - price) / price * 100.0, 2) if price > 0 else None,
+                    "just_broken": bool(above and bars_since_up is not None and bars_since_up <= 3),
+                    "bars_since_break": bars_since_up if above else None,
+                    "label": f"{tf_label} 하락 추세선",
+                    "desc": (f"{tf_label} 고점 2개 이상이 낮아지며 내려온 저항선 {_price_text(disp)} · "
+                             + ("지금은 이 선 위로 돌파" if above else "아직 못 뚫고 아래 저항으로 막는 중 (뚫으면 상승 전환)")),
+                })
+
+        bits = []
+        if up["valid"]:
+            bits.append(f"상승 추세선 지지 {up['price_text']} ({up['status_text']})")
+        if down["valid"]:
+            bits.append(f"하락 추세선 저항 {down['price_text']} ({down['status_text']})")
+        node["up"], node["down"] = up, down
+        node["summary"] = " · ".join(bits) if bits else "뚜렷한 추세선 없음"
+        result[mode] = node
+    return result
+
+
 def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     info = resolve_input(raw_q)
     macro = fetch_macro_mood()
@@ -3167,6 +3320,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, ref_last, mult)
         except Exception:
             trailing_stop_levels = {}
+        try:
+            trendlines = calc_trendlines(c5m, c15, d_cs, c1w, ref_last, mult, "KRW")
+        except Exception:
+            trendlines = {}
 
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
@@ -3223,6 +3380,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             },
             "chart": chart_krw,
             "trailing_stop_levels": trailing_stop_levels,
+            "trendlines": trendlines,
             "gaps": cme_gaps,
         }
 
@@ -3348,6 +3506,10 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, price, 1.0)
     except Exception:
         trailing_stop_levels = {}
+    try:
+        trendlines = calc_trendlines(c5m, c15, d_cs, c1w, price, 1.0, cur)
+    except Exception:
+        trendlines = {}
 
     return {
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
@@ -3375,6 +3537,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         },
         "chart": d_cs[-60:],
         "trailing_stop_levels": trailing_stop_levels,
+        "trendlines": trendlines,
         "gaps": gap_info,
     }
 
@@ -4709,12 +4872,12 @@ def api_price():
 KST_TZ = datetime.timezone(datetime.timedelta(hours=9))
 AUTO_TRADE_MODES = ("scalp", "day", "swing", "long")
 AUTO_TP_RULES = ("split", "tp1_all", "hold_trail")
-AUTO_SL_RULES = ("wave", "pct", "breakeven", "fixed")
+AUTO_SL_RULES = ("wave", "pct", "breakeven", "fixed", "near_tp")
 DEFAULT_AUTO_SETTINGS = {
     "version": 1,
     "modes": {
-        "scalp": {"enabled": False, "tp": "tp1_all", "sl": "fixed"},
-        "day": {"enabled": True, "tp": "tp1_all", "sl": "fixed"},
+        "scalp": {"enabled": False, "tp": "tp1_all", "sl": "near_tp"},
+        "day": {"enabled": True, "tp": "tp1_all", "sl": "near_tp"},
         "swing": {"enabled": True, "tp": "split", "sl": "wave"},
         "long": {"enabled": False, "tp": "split", "sl": "wave"},
     },
@@ -4724,6 +4887,7 @@ DEFAULT_AUTO_SETTINGS = {
         "block_countertrend_wave": True,
         "check_wave_price": True,
         "block_bear_pattern": True,
+        "check_trendline": True,
         "check_orderbook": True,
         "check_stock_liquidity_vix_gap": True,
     },

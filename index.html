@@ -4149,7 +4149,7 @@ function renderPicks(){
           const pickMcapHtml = it.mcap_level ? `<span class="risk-badge ${it.mcap_level==='ultra'?'ultra':'low'}" title="${it.mcap_badge || ''}">${it.mcap_level==='ultra' ? '🚨 초저시총' : '⚠️ 저시총'}</span>` : '';
           const pickRiskLineParts = [];
           if(it.is_kimchi) pickRiskLineParts.push('🌶️ 김치: 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요');
-          if(it.mcap_badge) pickRiskLineParts.push((it.mcap_level==='ultra' ? '🚨 ' : '⚠️ ') + it.mcap_badge);
+          if(it.mcap_badge) pickRiskLineParts.push(it.mcap_badge);
           const pickRiskLine = pickRiskLineParts.length ? `<div style="font-size:12.5px;font-weight:800;color:${it.mcap_level==='ultra'?'var(--red)':'var(--amber)'};margin-top:4px;line-height:1.4">${pickRiskLineParts.join('<br>')}</div>` : '';
           const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
           const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';

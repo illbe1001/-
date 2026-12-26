@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T20:25:00+09:00",
+  "updated_at": "2026-12-26T12:00:00+09:00",
   "modes": {
     "scalp": {
       "enabled": false,
@@ -37,6 +37,9 @@
     "block_bear_pattern": true,
     "check_trendline": true,
     "check_orderbook": true,
-    "check_stock_liquidity_vix_gap": true
+    "check_stock_liquidity_vix_gap": true,
+    "check_adx_trend": true,
+    "check_volume_flow": true,
+    "check_atr_stop": true
   }
 }

@@ -802,9 +802,15 @@ function setMode(m){
       wkl.innerHTML = h;
       wkl.style.display = h ? '' : 'none';
     }
+    const fh = flowKeyLineHtml(lastData, currentMode);
+    const fkl = document.getElementById('flow-key-line');
+    if(fkl){
+      fkl.innerHTML = fh;
+      fkl.style.display = fh ? '' : 'none';
+    }
     const fsb = document.getElementById('final-summary-box');
     if(fsb && fsb.dataset.hasSummary !== '1'){
-      fsb.style.display = h ? '' : 'none';
+      fsb.style.display = (h || fh) ? '' : 'none';
     }
   }
 }
@@ -1012,7 +1018,8 @@ function renderPlanBox(){
         ${stopRows}
         <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}${tgtBlock}</span></div>
       </div>
-      ${hasBuy2 ? _twoStopNoteHtml() : ''}`;
+      ${hasBuy2 ? _twoStopNoteHtml() : ''}
+      ${_planFlowNoteHtml(m)}`;
   } else {
     const tlTag = (lbl, zoneVal) => {
       const v = Number(zoneVal || 0);
@@ -1057,6 +1064,7 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">최종 손절가<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
       </div>
       ${m.stop1 ? _twoStopNoteHtml() : ''}
+      ${_planFlowNoteHtml(m)}
       ${scHtml}`;
   }
 
@@ -1204,7 +1212,7 @@ function renderTfGroup(tfs, groupId, defaultIdx){
       </div>
       <div class="row-item">
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 추세 방향<br><small style="font-size:11.5px">(MACD)</small></span>
-        <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}</span>
+        <span class="badge ${bClass(t.macd.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.macd.text}${t.macd_bar ? `<br><small style="font-weight:700;opacity:.85">막대: ${t.macd_bar.text}</small>` : ''}</span>
       </div>
       ${t.ma ? `<div class="row-item">
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 이평선 배열<br><small style="font-size:11.5px">(${(t.ma.ma_kind || t.ma_kind) === 'ema' ? '빠른 EMA' : '큰손 SMA'})</small></span>
@@ -1214,9 +1222,21 @@ function renderTfGroup(tfs, groupId, defaultIdx){
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 거래량 유입<br><small style="font-size:11.5px">(거래량)</small></span>
         <span class="badge ${bClass(t.vol.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.vol.text}</span>
       </div>` : ''}
+      ${t.flow ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 수급 흐름<br><small style="font-size:11.5px">(평균선·누적·큰손봉)</small></span>
+        <span class="badge ${bClass(t.flow.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.flow.text}</span>
+      </div>` : ''}
+      ${t.adx ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 추세 힘<br><small style="font-size:11.5px">(ADX·방향)</small></span>
+        <span class="badge ${bClass(t.adx.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.adx.text}</span>
+      </div>` : ''}
       ${t.bb ? `<div class="row-item">
         <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 폭발 타이밍<br><small style="font-size:11.5px">(변동성 밴드)</small></span>
         <span class="badge ${bClass(t.bb.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.bb.text}</span>
+      </div>` : ''}
+      ${t.atr ? `<div class="row-item">
+        <span class="row-l" style="flex-shrink:0;white-space:nowrap;font-size:14px">${shortLbl} 평소 흔들림<br><small style="font-size:11.5px">(ATR)</small></span>
+        <span class="badge ${bClass(t.atr.type)}" style="white-space:normal;text-align:right;line-height:1.3">${t.atr.text}</span>
       </div>` : ''}
     </div>`;
   }).join('');
@@ -1325,6 +1345,69 @@ function _patternEasyLines(d){
   const iconOf = (b) => b === 'bull' ? '🟢' : (b === 'bear' ? '🔴' : (b === 'warn' ? '🟡' : '⚪'));
   const items = rows.map(r => `<div style="display:flex;align-items:flex-start;gap:5px;line-height:1.5"><span>${iconOf(r.bias)}</span><span style="color:${toneOf(r.bias)};font-weight:700">${r.desc}${r.tfs.length ? ` <span style="color:var(--faint);font-weight:600">(${r.tfs.join('·')})</span>` : ''}</span></div>`).join('');
   return `<div style="font-weight:800;color:var(--text)">📐 차트 모양</div><div style="display:flex;flex-direction:column;gap:3px;margin-top:3px">${items}</div>`;
+}
+// ── 💧 수급·힘·변동성 (2026-12-26): VWAP·OBV·큰손봉 / ADX·MACD 막대 / ATR — 어른 눈높이 요약 ──
+function _flowNode(d, mode){
+  const fm = d && d.flow;
+  if(!fm) return null;
+  const k = _tlModeKey(mode);
+  return fm[k] || fm.day || null;
+}
+function _flowModeTfLabel(mode){
+  const k = _tlModeKey(mode);
+  return k === 'scalp' ? '5분봉' : (k === 'day' ? '15분봉' : (k === 'swing' ? '일봉' : '주봉'));
+}
+function _flowBitsHtml(bits){
+  return bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
+}
+function _flowTone(t){
+  return t === 'bull' ? 'var(--green)' : (t === 'bear' ? 'var(--red)' : (t === 'warn' ? 'var(--amber)' : 'var(--quiet)'));
+}
+function flowKeyLineHtml(d, mode){
+  const f = _flowNode(d, mode);
+  if(!f) return '';
+  const cur = (d && d.currency) || 'KRW';
+  const fmtPx = (v) => fmtHoldPrice(Number(v), cur);
+  const rows = [];
+  const vwap = f.vwap || {}, obv = f.obv || {};
+  const sb = [];
+  if(vwap.text) sb.push({tone: vwap.above ? 'var(--green)' : 'var(--red)', text: vwap.text});
+  if(obv.text) sb.push({tone: obv.type === 'bull' ? 'var(--green)' : (obv.type === 'bear' ? 'var(--red)' : 'var(--quiet)'), text: obv.text});
+  if(sb.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">💧 수급</span> ${_flowBitsHtml(sb)}</div>`);
+  const w = f.whale;
+  if(w && w.mid != null){
+    const ago = Number(w.ago || 0);
+    rows.push(`<div><span style="font-weight:800;color:var(--text)">🐋 큰 손 봉</span> <span style="color:var(--blue);font-weight:800">중간값 ${fmtPx(w.mid)}</span> · <span style="color:var(--green);font-weight:800">바닥 ${fmtPx(w.low)}</span> <span style="color:var(--quiet);font-weight:600">(${ago === 0 ? '지금 봉' : ago + '봉 전'} · 눌림 시 지지 / 손절 참고)</span></div>`);
+  }
+  const adx = f.adx || {}, bar = f.macd_bar || {};
+  const hb = [];
+  if(adx.text) hb.push({tone: _flowTone(adx.type), text: adx.text});
+  if(bar.text) hb.push({tone: _flowTone(bar.type), text: bar.text});
+  if(hb.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">🧭 힘</span> ${_flowBitsHtml(hb)}</div>`);
+  const m = (d && d.modes && (d.modes[mode] || d.modes[_tlModeKey(mode)])) || {};
+  const ac = m.atr_check || {};
+  if(ac.text) rows.push(`<div><span style="font-weight:800;color:var(--text)">🌡️ 변동성</span> <span style="color:${_flowTone(ac.type)};font-weight:800">${ac.text}</span></div>`);
+  else if(f.atr && f.atr.text) rows.push(`<div><span style="font-weight:800;color:var(--text)">🌡️ 변동성</span> <span style="color:var(--quiet);font-weight:700">${f.atr.text}</span></div>`);
+  if(!rows.length) return '';
+  return `<div style="font-weight:800;color:var(--text);margin-top:8px">📊 수급 · 힘 · 변동성 <span style="font-weight:600;color:var(--quiet);font-size:12px">(${_flowModeTfLabel(mode)})</span></div><div style="display:flex;flex-direction:column;gap:3px;margin-top:3px">${rows.join('')}</div>`;
+}
+// 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 + 큰 손 봉 지지선 한 줄
+function _planFlowNoteHtml(m){
+  const d = lastData || {};
+  const f = _flowNode(d, currentMode) || {};
+  const ac = (m && m.atr_check) || {};
+  const out = [];
+  if(ac.text){
+    out.push(`<div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${ac.text}</div>`);
+  }
+  const w = f.whale;
+  if(w && w.mid != null){
+    const cur = d.currency || 'KRW';
+    const ago = Number(w.ago || 0);
+    out.push(`<div style="color:var(--text);font-weight:700">🐋 큰 손 들어온 봉 ${ago === 0 ? '지금' : ago + '봉 전'} · 중간값 <span style="color:var(--blue)">${fmtHoldPrice(Number(w.mid), cur)}</span> · 바닥 <span style="color:var(--green)">${fmtHoldPrice(Number(w.low), cur)}</span> <span style="color:var(--quiet);font-weight:600">(눌림 오면 지지·손절 참고)</span></div>`);
+  }
+  if(!out.length) return '';
+  return `<div style="font-size:12px;margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">${out.join('<br>')}</div>`;
 }
 function waveKeyLineHtml(d, mode){
   const tlBits = _tlEasyBits(d, mode);
@@ -1528,6 +1611,8 @@ function renderResult(d){
   const hasFinalSummary = !!(es.summary_short || es.summary_swing || es.summary_long);
   const hasWaveKeyAny = _hasWaveKeyData(d);
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
+  const flowKeyNow = flowKeyLineHtml(d, currentMode);
+  const hasFlowAny = !!(d.flow && Object.keys(d.flow).length);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
@@ -1603,14 +1688,15 @@ function renderResult(d){
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
-      ${(hasFinalSummary || hasWaveKeyAny) ? `
-        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
+      ${(hasFinalSummary || hasWaveKeyAny || hasFlowAny) ? `
+        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow && !flowKeyNow) ? 'display:none;' : ''}">
           <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
           ${hasFinalSummary ? `<div class="row-list">
             ${es.summary_short ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">⚡ 단타 종합<br><small>(1·5·15·60분)</small></span><span class="badge ${bClass(es.summary_short.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_short.text}</span></div>` : ''}
             ${es.summary_swing ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🌊 스윙 종합<br><small>(4시간·일·3일봉)</small></span><span class="badge ${bClass(es.summary_swing.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_swing.text}</span></div>` : ''}
             ${es.summary_long ? `<div class="row-item"><span class="row-l" style="flex-shrink:0;white-space:nowrap">🏦 장기 종합<br><small>(주봉·월봉)</small></span><span class="badge ${bClass(es.summary_long.type)}" style="white-space:normal;text-align:right;line-height:1.3">${es.summary_long.text}</span></div>` : ''}
           </div>` : ''}
+          <div id="flow-key-line" style="font-size:13px;color:var(--text);line-height:1.65;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.12);${flowKeyNow ? '' : 'display:none'}">${flowKeyNow}</div>
           ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 
@@ -1725,6 +1811,9 @@ const AUTO_SETTINGS_DEFAULTS = {
     check_trendline: true,
     check_orderbook: true,
     check_stock_liquidity_vix_gap: true,
+    check_adx_trend: true,
+    check_volume_flow: true,
+    check_atr_stop: true,
   },
 };
 const AUTO_MODE_INFO = [
@@ -1753,6 +1842,9 @@ const AUTO_FILTER_INFO = [
   { key: 'check_trendline', label: '추세선 저항·이탈 체크', hint: '하락 추세선 저항이 바로 위에 있거나 목표가 앞에서 가로막으면 쉬어요. 상승 추세선 지지가 깨진 직후에도 쉬어요.' },
   { key: 'check_orderbook', label: '호가창 체크 (코인 스프레드·잔량·매도벽)', hint: '스프레드가 넓거나 잔량이 얇거나 매도벽이 두꺼우면 건너뛰어요.' },
   { key: 'check_stock_liquidity_vix_gap', label: '주식 거래대금·VIX·급등 갭 체크', hint: '거래대금이 얇거나 VIX 28 이상, +8% 급등 갭은 건너뛰어요.' },
+  { key: 'check_adx_trend', label: '추세 힘 체크 (횡보장은 쉬기)', hint: '추세 힘(ADX)이 약한 횡보장이면 방향이 잡힐 때까지 건너뛰어요.' },
+  { key: 'check_volume_flow', label: '거래량·수급 체크 (큰 손 흐름)', hint: '가격만 오르고 거래량 누적선이 약하거나, 돈 들어온 평균선 아래에서 큰 손이 빠지면 건너뛰어요.' },
+  { key: 'check_atr_stop', label: '손절 여유 체크 (평소 흔들림 대비)', hint: '손절 폭이 평소 흔들림(ATR)보다 좁으면 꼬리에 털릴 수 있어 건너뛰어요.' },
 ];
 let autoSettingsSync = 'local';
 

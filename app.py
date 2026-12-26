@@ -1647,19 +1647,294 @@ def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
         return {"type": "warn", "text": "MACD 와리가리 횡보 중 · 잦은 교차 속임수 주의"}
     if mc["m"] > mc["s"] and mc["h"] >= mc["h_prev"]:
         if mc["m"] >= 0 and mc["is_wide"]:
-            return {"type": "bull", "text": "0선 위 폭 큰 골든크로스 (강한 상승 추세 구간)"}
+            return {"type": "bull", "text": "0선 위 폭 큰 골든크로스 (강한 상승 추세 구간 · 막대 커지는 중)"}
         if mc["m"] < 0 and mc["rel_ratio"] >= 0.35:
-            return {"type": "bull", "text": "0선 아래 깊은 골든크로스 (바닥 반등 시작)"}
+            return {"type": "bull", "text": "0선 아래 깊은 골든크로스 (바닥 반등 시작 · 막대 커지는 중)"}
         if mc["is_thin"]:
             return {"type": "neu", "text": "0선 근처 약한 골든크로스 (횡보 · 폭이 얇아 추세 약함)"}
-        return {"type": "bull", "text": "골든크로스 상승 흐름 (보통 폭 · 추세 유지)"}
+        return {"type": "bull", "text": "골든크로스 상승 흐름 (보통 폭 · 막대 커지는 중)"}
+    if mc["m"] > mc["s"] and mc["h"] < mc["h_prev"]:
+        return {"type": "warn", "text": "골든크로스 유지 · 상승 막대 줄어드는 중 (힘 빠짐 · 추격 주의)"}
     if mc["m"] <= mc["s"] and mc["h"] > mc["h_prev"]:
-        return {"type": "warn", "text": "하락 막대가 줄어들며 골든크로스 직전이에요 (준비 구간)"}
+        if mc["h"] < 0:
+            return {"type": "warn", "text": "하락 막대가 줄어들며 골든크로스 직전이에요 (준비 구간)"}
+        return {"type": "warn", "text": "골든크로스 직전이에요 (준비 구간)"}
     if mc["m"] < mc["s"] and mc["h"] <= mc["h_prev"]:
-        return {"type": "bear", "text": "데드크로스 · 하락 폭이 커지고 있어 진입 보류"}
+        return {"type": "bear", "text": "데드크로스 · 하락 막대 커지는 중 (하락 힘 강해 진입 보류)"}
     if mc["is_thin"]:
         return {"type": "warn", "text": "횡보 중 상승 힘이 빠지고 있어요 (관망)"}
     return {"type": "warn", "text": "오르긴 했는데 힘이 조금씩 줄고 있어요"}
+
+
+def calc_macd_bar(closes: np.ndarray) -> Dict[str, Any]:
+    """MACD 히스토그램(막대) 방향: 막대가 커지는지(힘 붙음) 줄어드는지(힘 빠짐)."""
+    mc = _macd_metrics(closes)
+    if mc is None:
+        return {"type": "neu", "text": "MACD 막대 계산 중", "dir": "flat", "h": None, "h_prev": None}
+    h, hp = float(mc["h"]), float(mc["h_prev"])
+    growing = h > hp
+    if h >= 0 and growing:
+        return {"type": "bull", "dir": "grow", "h": round(h, 6), "h_prev": round(hp, 6),
+                "text": "상승 막대 커지는 중 (힘 붙음)"}
+    if h >= 0 and not growing:
+        return {"type": "warn", "dir": "shrink", "h": round(h, 6), "h_prev": round(hp, 6),
+                "text": "상승 막대 줄어드는 중 (힘 빠짐)"}
+    if h < 0 and growing:
+        return {"type": "warn", "dir": "shrink", "h": round(h, 6), "h_prev": round(hp, 6),
+                "text": "하락 막대 줄어드는 중 (바닥 준비)"}
+    return {"type": "bear", "dir": "grow", "h": round(h, 6), "h_prev": round(hp, 6),
+            "text": "하락 막대 커지는 중 (하락 힘 강함)"}
+
+
+def calc_atr(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray, period: int = 14) -> Optional[float]:
+    """ATR(14) — Wilder 평활. 종목·시간봉별 평소 흔들림 폭."""
+    n = len(closes)
+    if n < period + 2:
+        return None
+    tr = np.maximum(highs[1:] - lows[1:], np.maximum(np.abs(highs[1:] - closes[:-1]), np.abs(lows[1:] - closes[:-1])))
+    atr = float(np.mean(tr[:period]))
+    for x in tr[period:]:
+        atr = (atr * (period - 1) + float(x)) / period
+    if not np.isfinite(atr) or atr <= 0:
+        return None
+    return atr
+
+
+def calc_adx_dmi(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray, period: int = 14) -> Dict[str, Any]:
+    """ADX(14) · +DI / -DI — 추세 강도(ADX >= 20~25 살아있음, < 20 횡보)와 방향."""
+    n = len(closes)
+    if n < period * 2 + 2:
+        return {"type": "neu", "text": "추세 힘 계산 중", "adx": None, "plus_di": None, "minus_di": None, "code": "adx_neu"}
+    plus_dm = np.zeros(n)
+    minus_dm = np.zeros(n)
+    tr = np.zeros(n)
+    for i in range(1, n):
+        up = float(highs[i] - highs[i - 1])
+        dn = float(lows[i - 1] - lows[i])
+        plus_dm[i] = up if (up > dn and up > 0) else 0.0
+        minus_dm[i] = dn if (dn > up and dn > 0) else 0.0
+        tr[i] = max(float(highs[i] - lows[i]), abs(float(highs[i] - closes[i - 1])), abs(float(lows[i] - closes[i - 1])))
+    tr_s = float(np.sum(tr[1:period + 1]))
+    pdm_s = float(np.sum(plus_dm[1:period + 1]))
+    mdm_s = float(np.sum(minus_dm[1:period + 1]))
+    dxs: List[float] = []
+    adx = None
+    adx_prev = None
+    pdi = mdi = 0.0
+    for i in range(period + 1, n):
+        tr_s = tr_s - tr_s / period + float(tr[i])
+        pdm_s = pdm_s - pdm_s / period + float(plus_dm[i])
+        mdm_s = mdm_s - mdm_s / period + float(minus_dm[i])
+        pdi = 100.0 * pdm_s / tr_s if tr_s > 0 else 0.0
+        mdi = 100.0 * mdm_s / tr_s if tr_s > 0 else 0.0
+        dx = 100.0 * abs(pdi - mdi) / (pdi + mdi) if (pdi + mdi) > 0 else 0.0
+        dxs.append(dx)
+        if len(dxs) == period:
+            adx = float(np.mean(dxs))
+        elif len(dxs) > period:
+            adx_prev = adx
+            adx = (float(adx) * (period - 1) + dx) / period
+    if adx is None:
+        return {"type": "neu", "text": "추세 힘 계산 중", "adx": None, "plus_di": None, "minus_di": None, "code": "adx_neu"}
+    adx = float(adx)
+    rising = adx_prev is not None and adx >= float(adx_prev)
+    up_dir = pdi >= mdi
+    if adx < 20.0:
+        typ, code = "warn", "adx_choppy"
+        text = f"추세 힘 약한 횡보장 (힘 {adx:.0f}) · 방향이 없어 추격 금지"
+    elif adx < 25.0:
+        typ, code = ("bull" if up_dir else "bear"), "adx_building"
+        text = f"추세 힘이 붙는 중 (힘 {adx:.0f} · {'상승' if up_dir else '하락'} 우세)"
+    else:
+        if up_dir:
+            typ, code = "bull", "adx_strong"
+            text = (f"추세 힘 탄탄한 상승 (힘 {adx:.0f} · 상승 우세)" if rising
+                    else f"상승 추세지만 힘이 꺾이는 중 (힘 {adx:.0f} · 상승 우세)")
+        else:
+            typ, code = "bear", "adx_strong"
+            text = (f"추세 힘 탄탄한 하락 (힘 {adx:.0f} · 하락 우세)" if rising
+                    else f"하락 추세지만 힘이 꺾이는 중 (힘 {adx:.0f} · 하락 우세)")
+    return {"type": typ, "text": text, "adx": round(adx, 1), "plus_di": round(pdi, 1), "minus_di": round(mdi, 1),
+            "rising": bool(rising), "code": code}
+
+
+def _fmt_flow_px(v: float, cur_label: str = "KRW") -> str:
+    if cur_label == "USD":
+        return f"${v:,.2f}"
+    return f"{fmt_krw_str(v)}"
+
+
+def calc_flow_indicators(cs: List[Dict[str, Any]], mult: float = 1.0, cur_label: str = "KRW",
+                         vwap_period: int = 20, spike_mult: float = 2.5, lookback: int = 60) -> Dict[str, Any]:
+    """수급·거래량(2026-12-26): VWAP · OBV · 세력봉(거래량 터진 양봉) 중간값·바닥선.
+    가격은 표시 통화(mult 곱) 기준. type: bull / bear / warn / neu, text 는 어른 눈높이 쉬운 말."""
+    empty_adx = {"type": "neu", "text": "추세 힘 계산 중", "adx": None, "plus_di": None, "minus_di": None, "code": "adx_neu"}
+    empty_bar = {"type": "neu", "text": "MACD 막대 계산 중", "dir": "flat", "h": None, "h_prev": None}
+    if not cs or len(cs) < 22:
+        return {
+            "type": "neu", "code": "flow_neu", "text": "수급 데이터가 조금 부족해요",
+            "vwap": {"value": None, "dist_pct": None, "above": None, "text": "돈 들어온 평균선 확인 중"},
+            "obv": {"trend": "flat", "divergence": None, "text": "거래량 누적선 확인 중"},
+            "whale": None, "whale_text": "",
+            "adx": empty_adx, "macd_bar": empty_bar,
+            "atr": {"value": None, "pct": None, "text": "평소 흔들림 계산 중", "type": "neu"},
+        }
+    highs = np.array([float(c["h"]) for c in cs], dtype=float)
+    lows = np.array([float(c["l"]) for c in cs], dtype=float)
+    closes = np.array([float(c["c"]) for c in cs], dtype=float)
+    opens = np.array([float(c["o"]) for c in cs], dtype=float)
+    vols = np.array([float(c.get("v") or 0.0) for c in cs], dtype=float)
+    n = len(closes)
+    cur = closes[-1]
+
+    # 1) VWAP (최근 vwap_period봉 거래량 가중 평균가)
+    wp = min(vwap_period, n)
+    tp = (highs + lows + closes) / 3.0
+    vsum = float(np.sum(vols[-wp:]))
+    vwap_raw = float(np.sum(tp[-wp:] * vols[-wp:]) / vsum) if vsum > 0 else float(np.mean(tp[-wp:]))
+    vwap_disp = vwap_raw * mult
+    dist_pct = (cur - vwap_raw) / max(1e-9, vwap_raw) * 100.0
+    above = dist_pct >= 0
+    vwap_txt = (f"돈 들어온 평균선 위 (+{dist_pct:.1f}%)" if above else f"돈 들어온 평균선 아래 ({dist_pct:.1f}%)")
+    vwap = {"value": round(vwap_disp, 4 if vwap_disp < 100 else 2), "dist_pct": round(dist_pct, 2), "above": bool(above), "text": vwap_txt}
+
+    # 2) OBV (거래량 누적선) 추세 · 가격-OBV 괴리
+    obv = np.zeros(n)
+    for i in range(1, n):
+        if closes[i] > closes[i - 1]:
+            obv[i] = obv[i - 1] + vols[i]
+        elif closes[i] < closes[i - 1]:
+            obv[i] = obv[i - 1] - vols[i]
+        else:
+            obv[i] = obv[i - 1]
+    look = min(20, n - 1)
+    avg_v = float(np.mean(vols[-look:])) if look > 0 else 0.0
+    obv_slope = (obv[-1] - obv[-1 - look]) / max(1e-9, avg_v * look) if avg_v > 0 else 0.0
+    if obv_slope >= 0.08:
+        obv_trend = "up"
+    elif obv_slope <= -0.08:
+        obv_trend = "down"
+    else:
+        obv_trend = "flat"
+    div = None
+    w = min(15, n // 2)
+    if w >= 5:
+        now_hi, prev_hi = float(np.max(closes[-w:])), float(np.max(closes[-2 * w:-w]))
+        now_lo, prev_lo = float(np.min(closes[-w:])), float(np.min(closes[-2 * w:-w]))
+        obv_hi_now, obv_hi_prev = float(np.max(obv[-w:])), float(np.max(obv[-2 * w:-w]))
+        obv_lo_now, obv_lo_prev = float(np.min(obv[-w:])), float(np.min(obv[-2 * w:-w]))
+        if now_hi > prev_hi * 1.005 and obv_hi_now < obv_hi_prev:
+            div = "bear"
+        elif now_lo < prev_lo * 0.995 and obv_lo_now > obv_lo_prev:
+            div = "bull"
+    if div == "bear":
+        obv_typ, obv_txt = "bear", "가격만 오르고 거래량 누적선은 약함 (수급 괴리 주의)"
+    elif div == "bull":
+        obv_typ, obv_txt = "bull", "가격은 더 빠졌는데 매수세는 버팀 (바닥 수급 기대)"
+    elif obv_trend == "up":
+        obv_typ, obv_txt = "bull", "큰 손 매집 우세 (거래량 누적선 우상향)"
+    elif obv_trend == "down":
+        obv_typ, obv_txt = "bear", "큰 손 이탈 (거래량 누적선 우하향 · 헛반등 주의)"
+    else:
+        obv_typ, obv_txt = "neu", "거래량 눈치 보는 중 (누적선 보합)"
+    obv_info = {"trend": obv_trend, "divergence": div, "type": obv_typ, "text": obv_txt, "slope": round(obv_slope, 3)}
+
+    # 3) 세력봉 기준선: 최근 구간에서 거래량이 뚜렷하게 터진 양봉의 중간값(중심선)·저가(바닥선)
+    whale = None
+    start = max(1, n - lookback)
+    for i in range(n - 1, start - 1, -1):
+        if i < 21:
+            break
+        base_v = float(np.mean(vols[i - 20:i]))
+        if base_v <= 0 or vols[i] < spike_mult * base_v:
+            continue
+        rng = max(1e-9, highs[i] - lows[i])
+        body = closes[i] - opens[i]
+        if body <= 0 or body < rng * 0.30:
+            continue
+        whale = {
+            "mid": round(((highs[i] + lows[i]) / 2.0) * mult, 4 if mult > 10 else 2),
+            "low": round(lows[i] * mult, 4 if mult > 10 else 2),
+            "high": round(highs[i] * mult, 4 if mult > 10 else 2),
+            "ago": int(n - 1 - i),
+            "t": cs[i].get("t", ""),
+            "vol_ratio": round(float(vols[i] / base_v), 1),
+        }
+        break
+    if whale:
+        ago_txt = "지금 봉" if whale["ago"] == 0 else f"{whale['ago']}봉 전"
+        whale_txt = (f"큰 손 들어온 봉({ago_txt} · 거래량 {whale['vol_ratio']}배) 중간값 {_fmt_flow_px(whale['mid'], cur_label)}"
+                     f" · 바닥 {_fmt_flow_px(whale['low'], cur_label)}")
+    else:
+        whale_txt = "최근 거래량 터진 큰 손 봉 없음"
+
+    # 4) ADX/DMI · MACD 막대 · ATR
+    adx_info = calc_adx_dmi(highs, lows, closes, 14)
+    macd_bar = calc_macd_bar(closes)
+    atr_val = calc_atr(highs, lows, closes, 14)
+    if atr_val is not None and cur > 0:
+        atr_pct = atr_val / cur * 100.0
+        atr_info = {"value": round(atr_val * mult, 4 if mult > 10 else 2), "pct": round(atr_pct, 2),
+                    "type": "neu", "text": f"평소 흔들림 {atr_pct:.2f}%"}
+    else:
+        atr_info = {"value": None, "pct": None, "type": "neu", "text": "평소 흔들림 계산 중"}
+
+    # 종합 톤·한 줄 요약
+    score = 0
+    if above:
+        score += 1
+    if obv_typ == "bull":
+        score += 1
+    elif obv_typ == "bear":
+        score -= 2 if div == "bear" else 1
+    if whale and whale["ago"] <= 20 and cur * mult >= whale["low"]:
+        score += 0.5
+    if score >= 1.5:
+        f_type, f_code = "bull", "flow_bull"
+    elif score >= 0.5:
+        f_type, f_code = "bull", "flow_mild_bull"
+    elif score <= -1.5:
+        f_type, f_code = "bear", "flow_bear"
+    elif score < 0:
+        f_type, f_code = "warn", "flow_mild_bear"
+    else:
+        f_type, f_code = "neu", "flow_neu"
+    parts = [vwap_txt, obv_txt]
+    if whale:
+        parts.append(f"큰 손 봉 중간값 {_fmt_flow_px(whale['mid'], cur_label)} · 바닥 {_fmt_flow_px(whale['low'], cur_label)}")
+    return {
+        "type": f_type, "code": f_code, "text": " · ".join(parts),
+        "vwap": vwap, "obv": obv_info, "whale": whale, "whale_text": whale_txt,
+        "adx": adx_info, "macd_bar": macd_bar, "atr": atr_info,
+    }
+
+
+def build_atr_check(stop_price: float, cur_price: float, cs: List[Dict[str, Any]], period: int = 14) -> Optional[Dict[str, Any]]:
+    """현재 손절 폭(%)이 평소 흔들림(ATR%)보다 좁아 꼬리 휩쏘에 털릴 위험이 있는지."""
+    if not cs or len(cs) < period + 4 or not stop_price or not cur_price or cur_price <= 0:
+        return None
+    highs = np.array([float(c["h"]) for c in cs], dtype=float)
+    lows = np.array([float(c["l"]) for c in cs], dtype=float)
+    closes = np.array([float(c["c"]) for c in cs], dtype=float)
+    atr_val = calc_atr(highs, lows, closes, period)
+    if atr_val is None or closes[-1] <= 0:
+        return None
+    atr_pct = atr_val / float(closes[-1]) * 100.0
+    stop_pct = (cur_price - stop_price) / cur_price * 100.0
+    if atr_pct <= 0 or stop_pct <= 0:
+        return None
+    ratio = stop_pct / atr_pct
+    if ratio >= 1.2:
+        typ = "bull"
+        text = f"평소 흔들림 {atr_pct:.2f}% · 지금 손절 폭 {stop_pct:.2f}% (여유 충분 · 꼬리에 털릴 걱정 적어요)"
+    elif ratio >= 0.8:
+        typ = "warn"
+        text = f"평소 흔들림 {atr_pct:.2f}% · 지금 손절 폭 {stop_pct:.2f}% (여유 보통 · 손절선 바로 아래 털림 조심)"
+    else:
+        typ = "bear"
+        text = f"평소 흔들림 {atr_pct:.2f}%보다 손절 폭 {stop_pct:.2f}%가 좁아요 (꼬리에 털릴 수 있음 · 비중 줄이거나 손절 여유)"
+    return {"atr_pct": round(atr_pct, 2), "stop_pct": round(stop_pct, 2), "ratio": round(ratio, 2), "type": typ, "text": text}
+
 
 
 def calc_easy_timing(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray) -> Dict[str, Any]:
@@ -1840,15 +2115,17 @@ def calc_easy_ma(closes: np.ndarray, use_ema: bool = False) -> Dict[str, Any]:
     }
 
 
-def build_tf_signals(cs: List[Dict[str, Any]], label: str, use_ema: bool = False) -> Dict[str, Any]:
+def build_tf_signals(cs: List[Dict[str, Any]], label: str, use_ema: bool = False, mult: float = 1.0, cur_label: str = "KRW") -> Dict[str, Any]:
     ma_kind = "ema" if use_ema else "sma"
     if not cs or len(cs) < 20:
         empty = {"type": "neu", "text": "데이터가 조금 부족해요"}
         ma_empty = {"type": "neu", "text": "이평선 데이터가 조금 부족해요", "code": "ma_neu", "ma_kind": ma_kind, "periods": []}
-        return {"label": label, "ma_kind": ma_kind, "rsi": empty, "stoch": empty, "macd": empty, "ma": ma_empty, "vol": empty, "bb": empty}
+        return {"label": label, "ma_kind": ma_kind, "rsi": empty, "stoch": empty, "macd": empty, "ma": ma_empty, "vol": empty, "bb": empty,
+                "flow": empty, "adx": empty, "macd_bar": empty, "atr": empty}
     c_arr = np.array([c["c"] for c in cs], dtype=float)
     h_arr = np.array([c["h"] for c in cs], dtype=float)
     l_arr = np.array([c["l"] for c in cs], dtype=float)
+    flow = calc_flow_indicators(cs, mult=mult, cur_label=cur_label)
     return {
         "label": label,
         "ma_kind": ma_kind,
@@ -1858,6 +2135,10 @@ def build_tf_signals(cs: List[Dict[str, Any]], label: str, use_ema: bool = False
         "ma": calc_easy_ma(c_arr, use_ema=use_ema),
         "vol": calc_easy_volume(cs),
         "bb": calc_easy_bollinger(cs),
+        "flow": flow,
+        "adx": flow.get("adx") or {"type": "neu", "text": "추세 힘 계산 중"},
+        "macd_bar": flow.get("macd_bar") or {"type": "neu", "text": "MACD 막대 계산 중"},
+        "atr": flow.get("atr") or {"type": "neu", "text": "평소 흔들림 계산 중"},
     }
 
 
@@ -3737,22 +4018,37 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         except Exception:
             trendlines = {}
 
+        # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
+        flow_map = {
+            "scalp": calc_flow_indicators(c5m, mult, "KRW"),
+            "day": calc_flow_indicators(c15, mult, "KRW"),
+            "swing": calc_flow_indicators(d_cs, mult, "KRW"),
+            "long": calc_flow_indicators(c1w, mult, "KRW"),
+        }
+        _cur_disp = ref_last * mult
+        for _mk, _cs_src in (("scalp", c5m), ("day", c15), ("swing", d_cs), ("long", c1w)):
+            try:
+                _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), _cur_disp, _cs_src)
+            except Exception:
+                _atr_chk = None
+            if _atr_chk:
+                modes[_mk]["atr_check"] = _atr_chk
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
-            build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True),
-            build_tf_signals(c5m, "5분봉", use_ema=True),
-            build_tf_signals(c15, "15분봉", use_ema=True),
-            build_tf_signals(c1h, "1시간봉", use_ema=True),
+            build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True, mult=mult, cur_label="KRW"),
+            build_tf_signals(c5m, "5분봉", use_ema=True, mult=mult, cur_label="KRW"),
+            build_tf_signals(c15, "15분봉", use_ema=True, mult=mult, cur_label="KRW"),
+            build_tf_signals(c1h, "1시간봉", use_ema=True, mult=mult, cur_label="KRW"),
         ]
         swing_tfs = [
-            build_tf_signals(c4h, "4시간봉"),
-            build_tf_signals(d_cs, "일봉"),
-            build_tf_signals(c3d, "3일봉"),
+            build_tf_signals(c4h, "4시간봉", mult=mult, cur_label="KRW"),
+            build_tf_signals(d_cs, "일봉", mult=mult, cur_label="KRW"),
+            build_tf_signals(c3d, "3일봉", mult=mult, cur_label="KRW"),
         ]
         l_tfs = [
-            build_tf_signals(c1w, "주봉"),
-            build_tf_signals(c1M, "월봉"),
+            build_tf_signals(c1w, "주봉", mult=mult, cur_label="KRW"),
+            build_tf_signals(c1M, "월봉", mult=mult, cur_label="KRW"),
         ]
         mcap_info = None
         if mcap_usd and mcap_usd > 0:
@@ -3794,6 +4090,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "trailing_stop_levels": trailing_stop_levels,
             "trendlines": trendlines,
             "fib_levels": fib_levels,
+            "flow": flow_map,
             "gaps": cme_gaps,
         }
 
@@ -3904,19 +4201,19 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     c4h = resample_candles(c1h, 4)
     c3d = resample_candles(d_cs, 3)
     s_tfs = [
-        build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True),
-        build_tf_signals(c5m, "5분봉", use_ema=True),
-        build_tf_signals(c15, "15분봉", use_ema=True),
-        build_tf_signals(c1h, "1시간봉", use_ema=True),
+        build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True, cur_label=cur),
+        build_tf_signals(c5m, "5분봉", use_ema=True, cur_label=cur),
+        build_tf_signals(c15, "15분봉", use_ema=True, cur_label=cur),
+        build_tf_signals(c1h, "1시간봉", use_ema=True, cur_label=cur),
     ]
     swing_tfs = [
-        build_tf_signals(c4h, "4시간봉"),
-        build_tf_signals(d_cs, "일봉"),
-        build_tf_signals(c3d, "3일봉"),
+        build_tf_signals(c4h, "4시간봉", cur_label=cur),
+        build_tf_signals(d_cs, "일봉", cur_label=cur),
+        build_tf_signals(c3d, "3일봉", cur_label=cur),
     ]
     l_tfs = [
-        build_tf_signals(c1w, "주봉"),
-        build_tf_signals(c1M, "월봉"),
+        build_tf_signals(c1w, "주봉", cur_label=cur),
+        build_tf_signals(c1M, "월봉", cur_label=cur),
     ]
     mcap_info = get_kr_stock_mcap(sym) if cur == "KRW" else get_us_stock_mcap(sym, fetch_usdkrw() or 1360.0)
     try:
@@ -3927,6 +4224,21 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         trendlines = calc_trendlines(c5m, c15, d_cs, c1w, price, 1.0, cur)
     except Exception:
         trendlines = {}
+
+    # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
+    flow_map = {
+        "scalp": calc_flow_indicators(c5m, 1.0, cur),
+        "day": calc_flow_indicators(c15, 1.0, cur),
+        "swing": calc_flow_indicators(d_cs, 1.0, cur),
+        "long": calc_flow_indicators(c1w, 1.0, cur),
+    }
+    for _mk, _cs_src in (("scalp", c5m), ("day", c15), ("swing", d_cs), ("long", c1w)):
+        try:
+            _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), price, _cs_src)
+        except Exception:
+            _atr_chk = None
+        if _atr_chk:
+            modes[_mk]["atr_check"] = _atr_chk
 
     return {
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
@@ -3956,6 +4268,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "trailing_stop_levels": trailing_stop_levels,
         "trendlines": trendlines,
         "fib_levels": fib_levels,
+        "flow": flow_map,
         "gaps": gap_info,
     }
 
@@ -5308,6 +5621,9 @@ DEFAULT_AUTO_SETTINGS = {
         "check_trendline": True,
         "check_orderbook": True,
         "check_stock_liquidity_vix_gap": True,
+        "check_adx_trend": True,
+        "check_volume_flow": True,
+        "check_atr_stop": True,
     },
 }
 _MEM_AUTO_SETTINGS: Optional[Dict[str, Any]] = None

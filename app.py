@@ -5151,17 +5151,16 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 m = t["market"]
                 sym = m.replace("KRW-", "")
                 ex_name = t.get("exchange", "upbit")
-                # 캔들 + 선물 과열(OKX) + 청산 자석(CoinBoss)을 동시에 조회하고 한 번에 기다림(선물 데이터가 없으면 그대로 통과)
+                # 선물 과열(OKX)·청산 자석(CoinBoss)은 캔들과 '동시에' 시작해 두고, 캔들이 끝난 뒤 남은 시간만 짧게 기다린다
+                # (캔들 조회 속도는 기존과 동일 유지 · 선물 데이터가 늦거나 없으면 그대로 통과)
                 fut_okx, fut_liq = None, None
-                ex_in = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+                ex_in = concurrent.futures.ThreadPoolExecutor(max_workers=2)
                 try:
-                    f15 = ex_in.submit(fetch_krw_candles, sym, "15m", 100, exchange=ex_name)
-                    f1d = ex_in.submit(fetch_krw_candles, sym, "1d", 100, exchange=ex_name)
                     f_okx = ex_in.submit(fetch_okx_futures_sentiment, sym)
                     f_liq = ex_in.submit(fetch_coinboss_liq_heatmap, sym)
-                    concurrent.futures.wait([f15, f1d, f_okx, f_liq], timeout=4.5 if deep else 3.6)
-                    c15 = f15.result() if (f15.done() and not f15.exception()) else []
-                    c1d = f1d.result() if (f1d.done() and not f1d.exception()) else []
+                    c15 = fetch_krw_candles(sym, "15m", 100, exchange=ex_name)
+                    c1d = fetch_krw_candles(sym, "1d", 100, exchange=ex_name)
+                    concurrent.futures.wait([f_okx, f_liq], timeout=2.0 if deep else 0.9)
                     fut_okx = f_okx.result() if (f_okx.done() and not f_okx.exception()) else None
                     fut_liq = f_liq.result() if (f_liq.done() and not f_liq.exception()) else None
                 finally:
@@ -5192,7 +5191,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         ex = concurrent.futures.ThreadPoolExecutor(max_workers=5)
         try:
             futs = [ex.submit(_scan_coin, t) for t in top_coins]
-            concurrent.futures.wait(futs, timeout=25.0 if deep else 8.0)
+            concurrent.futures.wait(futs, timeout=32.0 if deep else 8.0)
             c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
         finally:
             ex.shutdown(wait=False, cancel_futures=True)

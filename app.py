@@ -5761,13 +5761,15 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 }))
         ranked = sorted(filtered, key=lambda x: x[0], reverse=True)
         # 거래대금 최상위 메이저만 보지 않고 중형 알트까지 섞는다:
-        #   빠른 스캔 = 상위 10 + 11~45위 중 8개 순환 · deep = 상위 10 + 11~55위 중 10개 순환
-        lim_top, rot_n, pool_hi = (10, 10, 55) if deep else (10, 8, 45)
+        #   무료 서버(Render)에서도 제한 시간 안에 끝나도록 적정 수로 조절:
+        #   빠른 스캔 = 상위 6 + 7~40위 중 4개 순환 · deep = 상위 8 + 9~50위 중 6개 순환
+        #   (끝난 후보는 _merge_pick_store에 12분간 쌓여 다음 스캔과 합쳐진다)
+        lim_top, rot_n, pool_hi = (8, 6, 50) if deep else (6, 4, 40)
         top_only = [x[1] for x in ranked[:lim_top]]
         pool_items = [x[1] for x in ranked[lim_top:pool_hi]]
         rot: List[Dict[str, Any]] = []
         if pool_items and rot_n > 0:
-            bucket = int(time.time() // 600)   # 10분마다 순환 지점이 바뀐다(같은 10분 안에서는 동일)
+            bucket = int(time.time() // 300)   # 5분마다 순환 지점이 바뀐다(같은 5분 안에서는 동일)
             start = (bucket * rot_n) % len(pool_items)
             seen_c = {t["coin"] for t in top_only}
             for t in (pool_items + pool_items)[start:start + rot_n]:

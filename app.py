@@ -187,7 +187,6 @@ def get_coin_mcap_map() -> Dict[str, float]:
 # ── 시총 상세(CoinGecko 우선 → CoinLore 폴백) ────────────────────────────────
 # CoinGecko는 무료 API라 요청이 몰리면 429가 날 수 있어, 429가 나면 2분간 쉬고
 # 이미 받아 둔 맵(CoinGecko 상위 1,000 · CoinLore 상위 1,000)으로 계속 동작한다.
-_CG_TOP_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}, "fail_until": 0.0}
 _CG_SYM_CACHE: Dict[str, Any] = {"ts": {}, "data": {}, "fail_until": 0.0}
 
 
@@ -195,9 +194,7 @@ def _cg_markets(params: Dict[str, Any], timeout: float = 4.5) -> Optional[List[D
     try:
         r = requests.get("https://api.coingecko.com/api/v3/coins/markets", params=params, headers=HEADERS, timeout=timeout)
         if r.status_code == 429:
-            until = time.time() + 120.0
-            _CG_TOP_CACHE["fail_until"] = until
-            _CG_SYM_CACHE["fail_until"] = until
+            _CG_SYM_CACHE["fail_until"] = time.time() + 120.0
             return None
         if r.status_code == 200 and isinstance(r.json(), list):
             return r.json()
@@ -221,38 +218,6 @@ def _cg_row_to_mcap(it: Dict[str, Any]) -> Dict[str, Any]:
     except Exception:
         rk = None
     return {"mcap_usd": mc, "rank": rk, "vol_usd": vol, "id": it.get("id"), "name": it.get("name")}
-
-
-def get_coingecko_top_map() -> Dict[str, Dict[str, Any]]:
-    """CoinGecko 시총 상위 1,000개(symbol → 시총·순위). 10분 캐시, 실패·429면 기존 캐시 반환."""
-    now = time.time()
-    if _CG_TOP_CACHE["map"] and now - _CG_TOP_CACHE["ts"] < 600:
-        return _CG_TOP_CACHE["map"]
-    if now < float(_CG_TOP_CACHE.get("fail_until") or 0.0):
-        return _CG_TOP_CACHE["map"]
-
-    def _one(pg: int):
-        return _cg_markets({"vs_currency": "usd", "per_page": 250, "page": pg,
-                            "order": "market_cap_desc", "sparkline": "false"}, timeout=4.5)
-
-    mp: Dict[str, Dict[str, Any]] = {}
-    try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            for js in ex.map(_one, (1, 2, 3, 4)):
-                for it in (js or []):
-                    sym = str(it.get("symbol") or "").upper()
-                    if not sym or sym in mp:
-                        continue
-                    row = _cg_row_to_mcap(it)
-                    if row["mcap_usd"] > 0:
-                        mp[sym] = row
-    except Exception:
-        pass
-    if len(mp) >= 200:
-        _CG_TOP_CACHE["ts"] = now
-        _CG_TOP_CACHE["map"] = mp
-        return mp
-    return _CG_TOP_CACHE["map"]
 
 
 def get_coingecko_symbols(symbols: List[str], max_age: float = 600.0) -> Dict[str, Dict[str, Any]]:
@@ -296,14 +261,11 @@ def get_coingecko_symbols(symbols: List[str], max_age: float = 600.0) -> Dict[st
 
 
 def _lookup_coin_mcap_cached(coin: str) -> Dict[str, Any]:
-    """네트워크 없이 캐시만으로 코인 시총 조회: CoinGecko 티커 → CoinGecko 상위 → CoinLore 순."""
+    """네트워크 없이 캐시만으로 코인 시총 조회: CoinGecko 티커별 → CoinLore 상위 1,000."""
     c = str(coin or "").upper()
     ent = _CG_SYM_CACHE["data"].get(c)
     if ent and time.time() - float(_CG_SYM_CACHE["ts"].get(c) or 0.0) < 600:
         return {"mcap_usd": ent["mcap_usd"], "rank": ent.get("rank"), "src": "coingecko"}
-    top = _CG_TOP_CACHE.get("map") or {}
-    if c in top:
-        return {"mcap_usd": top[c]["mcap_usd"], "rank": top[c].get("rank"), "src": "coingecko"}
     cl = _MCAP_CACHE.get("map") or {}
     if c in cl:
         return {"mcap_usd": float(cl[c]), "rank": (_MCAP_CACHE.get("rank") or {}).get(c), "src": "coinlore"}
@@ -5724,6 +5686,46 @@ def _pick_risk_fields(kind: str, is_kimchi: bool, kimchi_reason: str, mcap_krw_e
     }
 
 
+_PICKS_ITEM_STORE: Dict[str, Dict[str, Any]] = {}
+_PICKS_ITEM_TTL = 720.0   # 최근 12분 안에 끝난 후보까지 합산
+
+
+def _merge_pick_store(sub: str, pairs: List[tuple]) -> Dict[str, Any]:
+    """이번 스캔에서 끝난 후보 + 최근에 끝난 후보를 합쳐 상위 5개씩 돌려준다.
+    Render처럼 외부 API가 느려 일부 후보만 시간 안에 끝나도, 스캔할 때마다 후보가 쌓여
+    대형주·코스닥·중형 알트가 고루 섞인 목록이 된다."""
+    now = time.time()
+    st = _PICKS_ITEM_STORE.setdefault(sub, {"items": {}})
+    items = st["items"]
+    for sc_i, sw_i in pairs or []:
+        q = str(sc_i.get("query") or "").upper()
+        if not q:
+            continue
+        items[q] = {"ts": now, "scalp": sc_i, "swing": sw_i}
+    for q in [k for k, v in list(items.items()) if now - float(v.get("ts") or 0.0) > _PICKS_ITEM_TTL]:
+        items.pop(q, None)
+    vals = list(items.values())
+    if sub == "coins":
+        key_fn = lambda x: (x["score"], x.get("vol_krw") or 0)
+    else:
+        key_fn = lambda x: x["score"]
+    return {
+        "scalp": sorted([v["scalp"] for v in vals], key=key_fn, reverse=True)[:5],
+        "swing": sorted([v["swing"] for v in vals], key=key_fn, reverse=True)[:5],
+    }
+
+
+def _interleave(a: List[Any], b: List[Any]) -> List[Any]:
+    """두 후보 목록을 번갈아 섞는다(대형주·중소형주가 스레드풀 첫 배치에 고루 들어가게)."""
+    out: List[Any] = []
+    for i in range(max(len(a), len(b))):
+        if i < len(a):
+            out.append(a[i])
+        if i < len(b):
+            out.append(b[i])
+    return out
+
+
 def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
     if sub == "coins":
         tickers = fetch_merged_coin_tickers(max_age=15.0)
@@ -5752,16 +5754,18 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         # 거래대금 최상위 메이저만 보지 않고 중형 알트까지 섞는다:
         #   빠른 스캔 = 상위 10 + 11~45위 중 8개 순환 · deep = 상위 10 + 11~55위 중 10개 순환
         lim_top, rot_n, pool_hi = (10, 10, 55) if deep else (10, 8, 45)
-        top_coins = [x[1] for x in ranked[:lim_top]]
+        top_only = [x[1] for x in ranked[:lim_top]]
         pool_items = [x[1] for x in ranked[lim_top:pool_hi]]
+        rot: List[Dict[str, Any]] = []
         if pool_items and rot_n > 0:
             bucket = int(time.time() // 600)   # 10분마다 순환 지점이 바뀐다(같은 10분 안에서는 동일)
             start = (bucket * rot_n) % len(pool_items)
-            rot = (pool_items + pool_items)[start:start + rot_n]
-            seen_c = {t["coin"] for t in top_coins}
-            for t in rot:
+            seen_c = {t["coin"] for t in top_only}
+            for t in (pool_items + pool_items)[start:start + rot_n]:
                 if t["coin"] not in seen_c:
-                    top_coins.append(t); seen_c.add(t["coin"])
+                    rot.append(t); seen_c.add(t["coin"])
+        # 메이저(거래대금 상위)와 중형 알트를 번갈아 배치 → 스레드풀 첫 배치부터 골고루 스캔
+        top_coins = _interleave(top_only, rot)
         # 후보 코인들의 시총·거래량을 CoinGecko에서 한 번에(최대 50개 1회 요청) 미리 받아 둔다
         usdkrw_p = fetch_usdkrw() or 1360.0
         try:
@@ -5770,8 +5774,6 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             pass
         if deep:
             try:
-                if not _CG_TOP_CACHE.get("map"):
-                    get_coingecko_top_map()
                 if not _MCAP_CACHE.get("map"):
                     get_coin_mcap_map()
             except Exception:
@@ -5884,14 +5886,11 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
-        return {
-            "scalp": sorted([x[0] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5],
-            "swing": sorted([x[1] for x in c_res], key=lambda x: (x["score"], x["vol_krw"]), reverse=True)[:5],
-        }
+        return _merge_pick_store("coins", c_res)
 
     if sub == "kr_stocks":
         # 대형 우량주 6개 + 코스닥·코스피 거래대금 상위 중소형주(quantTop)를 평소 스캔에도 섞는다
-        cands = [
+        blue = [
             ("005930.KS", "삼성전자", "KRW"), ("000660.KS", "SK하이닉스", "KRW"),
             ("005380.KS", "현대차", "KRW"), ("035420.KS", "NAVER", "KRW"),
             ("068270.KS", "셀트리온", "KRW"), ("000270.KS", "기아", "KRW"),
@@ -5900,23 +5899,26 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             quant = get_kr_quant_top_candidates(limit=14 if deep else 10)
         except Exception:
             quant = []
-        seen_kr = {x[0].split(".")[0] for x in cands}
-        for q_it in quant:
-            code_q = q_it[0].split(".")[0]
-            if code_q not in seen_kr:
-                cands.append(q_it); seen_kr.add(code_q)
+        seen_kr = {x[0].split(".")[0] for x in blue}
+        quant = [q_it for q_it in quant if q_it[0].split(".")[0] not in seen_kr]
+        # 대형주와 코스닥·코스피 중소형주를 번갈아 배치
+        cands = _interleave(blue, quant)
     else:
         # 대형주 8개 + AI·양자·우주·크립토·반도체 중소형 주도주 8개를 기본 풀에 포함
-        cands = [
+        large = [
             ("NVDA", "NVDA (엔비디아)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"),
             ("PLTR", "PLTR (팔란티어)", "USD"), ("MSTR", "MSTR (마이크로스트래티지)", "USD"),
             ("COIN", "COIN (코인베이스)", "USD"), ("AMD", "AMD", "USD"),
             ("AAPL", "AAPL (애플)", "USD"), ("MSFT", "MSFT (마이크로소프트)", "USD"),
+        ]
+        small = [
             ("IONQ", "IONQ (아이온큐)", "USD"), ("RKLB", "RKLB (로켓랩)", "USD"),
             ("SMCI", "SMCI (슈퍼마이크로)", "USD"), ("MARA", "MARA (마라홀딩스)", "USD"),
             ("RIOT", "RIOT (라이엇)", "USD"), ("SOUN", "SOUN (사운드하운드)", "USD"),
             ("ARM", "ARM", "USD"), ("TQQQ", "TQQQ (나스닥 3배)", "USD"),
         ]
+        # 대형주와 중소형 성장주를 번갈아 배치
+        cands = _interleave(large, small)
         if deep:
             cands.extend([
                 ("META", "META (메타)", "USD"), ("SOXL", "SOXL (반도체 3배)", "USD"),
@@ -6025,10 +6027,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
-    return {
-        "scalp": sorted([x[0] for x in rows], key=lambda x: x["score"], reverse=True)[:5],
-        "swing": sorted([x[1] for x in rows], key=lambda x: x["score"], reverse=True)[:5],
-    }
+    return _merge_pick_store(sub, rows)
 
 
 @app.get("/api/picks")
@@ -6067,7 +6066,7 @@ def _warm_picks_bg():
     time.sleep(25)
     while True:
         # 김치코인 판별용 해외 상장 목록 · 시총 맵을 미리 데워 둔다(추천·분석 응답 지연 방지)
-        for _warm in (get_global_spot_coins, get_coingecko_top_map, get_coin_mcap_map):
+        for _warm in (get_global_spot_coins, get_coin_mcap_map):
             try:
                 _warm()
             except Exception:
@@ -6080,7 +6079,7 @@ def _warm_picks_bg():
             except Exception:
                 pass
             time.sleep(1.5)
-        time.sleep(240)
+        time.sleep(180)
 
 
 import threading as _threading

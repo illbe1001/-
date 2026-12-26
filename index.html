@@ -983,6 +983,9 @@ function renderPlanBox(){
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const z = m.zones || {};
+  const sigSummary = (currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_scalp || null) : (currentMode === 'day' ? ((lastData.easy_signals || {}).summary_short || null) : null);
+  const sigPill = (sigSummary && sigSummary.signal) ? _sigPillHtml(sigSummary.signal) : '';
+  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1분봉 반등 신호</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
   const dnObj = _tlDownObj(lastData, currentMode);
@@ -993,21 +996,22 @@ function renderPlanBox(){
   if(!m.split){
     const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
     const entryTl = _tlUpInZone(lastData, currentMode, eMin, eMax);
-    const entryLbl = (m.entry_lbl || '') + (entryTl ? ' · 📈 지지선 겹침' : '');
+    const entryBase = m.entry_lbl || '1차 타점';
+    const entryLbl = entryTl ? _appendInParen(entryBase, ' · 📈 지지선 겹침') : entryBase;
     const hasBuy2 = !!m.buy2;
     const tgtBlock = (dnPrice > 0 && Number(z.tp || 0) > dnPrice)
       ? `<br><span style="font-size:12px;color:var(--red);font-weight:700;white-space:normal">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</span>` : '';
     const buy2Row = hasBuy2
-      ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 매수 대기'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
+      ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 타점'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
     const stopRows = hasBuy2
       ? `<div class="row-item"><span class="row-l">🛡️ 1차 전용 손절가<br><small>(1차만 샀으면 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
          <div class="row-item"><span class="row-l">최종 손절가<br><small>(2차까지 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
-      ${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">${hasBuy2 ? '1차 진입가' : '진입가 (1번에 매수)'}<br><small>(${entryLbl})</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
+        <div class="row-item"><span class="row-l">${entryLbl}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
         ${stopRows}
         <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}${tgtBlock}</span></div>
@@ -1020,9 +1024,9 @@ function renderPlanBox(){
       const hit = v > 0 ? _tlUpInZone(lastData, currentMode, v, v) : null;
       return hit ? _appendInParen(lbl || '', ' · 📈 지지선 겹침') : (lbl || '');
     };
-    const buy1Lbl = tlTag(m.buy1_lbl, z.buy1);
-    const buy2Lbl = tlTag(m.buy2_lbl, z.buy2);
-    const buy3Lbl = tlTag(m.buy3_lbl, z.buy3);
+    const buy1Lbl = tlTag(m.buy1_lbl || '1차 타점', z.buy1);
+    const buy2Lbl = tlTag(m.buy2_lbl || '2차 타점', z.buy2);
+    const buy3Lbl = tlTag(m.buy3_lbl || '3차 타점', z.buy3);
     const tpEntries = m.two_way
       ? [['sc1', z.sc1 || z.tp1], ['sc2', z.sc2 || z.tp2], ['sc3', z.sc3], ['sc4', z.sc4]]
       : [['target1', z.tp1], ['target2', z.tp2], ['target3', z.tp3], ['target4', z.tp4]];
@@ -1049,7 +1053,7 @@ function renderPlanBox(){
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}${tlNoteDiv('target3')}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}${tlNoteDiv('target4')}</div>` : ''}`;
     box.innerHTML = `
-      ${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${buy1Lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
@@ -1356,6 +1360,14 @@ function _flowTone(t){
   return t === 'bull' ? 'var(--green)' : (t === 'bear' ? 'var(--red)' : (t === 'warn' ? 'var(--amber)' : 'var(--quiet)'));
 }
 // 📌 최종 지표 종합 정리 — 모드별 종합을 읽기 쉬운 문장 카드로
+// 1분봉 반등 신호 상태 배지: ⏳ 신호 대기 중 / 🟡 반등 시동 (1개) / 🟢 반등 시작!
+function _sigPillStyle(t){
+  return t === 'bull' ? 'background:var(--green-bg);color:var(--green)' : (t === 'bear' ? 'background:var(--red-bg);color:var(--red)' : (t === 'warn' ? 'background:var(--amber-bg);color:var(--amber)' : 'background:rgba(128,128,128,.18);color:var(--quiet)'));
+}
+function _sigPillHtml(sig){
+  if(!sig || !sig.text) return '';
+  return `<span style="display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;line-height:1.15;white-space:nowrap;${_sigPillStyle(sig.type)}">${sig.text}</span>`;
+}
 function _sumBlocksHtml(es){
   es = es || {};
   const items = [
@@ -1370,12 +1382,14 @@ function _sumBlocksHtml(es){
     const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const body = s.desc || (s.title ? '' : (s.text || ''));
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
+    const sigHtml = _sigPillHtml(s.signal);
     return `<div style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
         ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0;white-space:nowrap;font-size:12px;padding:4px 9px">${pctTxt}</span>` : ''}
       </div>
-      <div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${body}</div>
+      ${sigHtml ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>
+      <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${body}</div>` : `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${body}</div>`}
     </div>`;
   }).join('');
 }

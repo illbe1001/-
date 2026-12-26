@@ -2595,6 +2595,9 @@ def summarize_tf_group(
         typ = "warn"
         if title.startswith("🟢"):
             title = "🟡 신중 진입"
+        sig0 = out.get("signal")
+        if isinstance(sig0, dict) and sig0.get("type") == "bull":
+            out["signal"] = {"text": str(sig0.get("text") or "") + " (과열 주의)", "type": "warn"}
     note = str(fadj.get("note") or "").strip()
     if note and note not in desc:
         base_d = desc.rstrip()
@@ -2667,59 +2670,79 @@ def _summarize_tf_group_core(
         pos_name = "초단타" if is_scalp_grp else "단타"
         pos_ref = f"{pos_name} 매수할 자리({entry_hint})" if entry_hint else "초단타·단타 매수할 자리"
 
+        def _sig(nb: int, suffix: str = "") -> Dict[str, str]:
+            if nb >= 2:
+                return {"text": "🟢 반등 시작!" + suffix, "type": ("warn" if suffix else "bull")}
+            if nb == 1:
+                return {"text": "🟡 반등 시동 (1개)" + suffix, "type": "warn"}
+            return {"text": "⏳ 신호 대기 중" + suffix, "type": "wait"}
+
+        def _mk(title: str, desc: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
+            r = _mk_summary(title, desc, pct, typ, adj)
+            r["signal"] = sig
+            return r
+
+        wait_ref = f"{pos_ref} 안에서 내려오던 가격이 멈추고 다시 올라오기 시작할 때 들어가면 돼요."
+
+        def _guide() -> str:
+            if e_bull >= 2:
+                return f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요."
+            if e_bull == 1:
+                return f"{pos_ref} 안에서 반등 신호가 1개 막 떴어요. 1개 더 겹치면 들어가기 좋아요."
+            return f"지금은 기다리세요. {wait_ref}"
+
         if upper_pct >= 56 and e_bull >= 2 and cdl_delta >= 0 and green_ok:
-            return _mk_summary(
+            return _mk(
                 "🟢 지금 진입 유리",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{pos_ref} 부근이면 노려보세요!{cdl_suffix}"),
-                pct, "bull", adj)
+                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                      f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
+                "bull", _sig(e_bull))
         if upper_pct >= 56 and e_bull >= 2 and (cdl_delta < 0 or not green_ok):
             if cdl_delta < 0:
-                return _mk_summary(
-                    "🟡 분분은 좋지만 캔들 주의",
+                return _mk(
+                    "🟡 분봉은 좋지만 캔들 주의",
                     _desc(f"{tf_all_txt} 신호는 떴어요{vol_txt}.", flow_sentence,
                           f"비중 줄이고 손절선 짧게 보세요!{cdl_suffix}"),
-                    pct, "warn", adj)
-            return _mk_summary(
+                    "warn", _sig(e_bull, " (캔들 주의)"))
+            return _mk(
                 "🟡 좋지만 조심",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
                       f"{pos_ref} 부근에서 짧게만 노려보세요!{cdl_suffix}"),
-                pct, "warn", adj)
+                "warn", _sig(e_bull, " (조심)"))
         if upper_pct >= 52 and e_bull == 1:
-            return _mk_summary(
-                "🟡 반등 시동",
-                _desc(f"{tf_upper_txt}은 좋고 1분봉 신호가 1개 떴어요{vol_txt}.", flow_sentence,
-                      f"{pos_ref} 안에서 1개 더 겹치면 좋아요.{cdl_suffix}"),
-                pct, "warn", adj)
+            return _mk(
+                "🟡 조금 더 기다려요",
+                _desc(f"{tf_upper_txt} 흐름은 좋고 1분봉 반등 신호가 1개 막 떴어요{vol_txt}.", flow_sentence,
+                      f"{pos_ref} 안에서 1개 더 겹치면 들어가기 좋아요.{cdl_suffix}"),
+                "warn", _sig(e_bull))
         if upper_pct >= 52 and e_bull == 0:
-            return _mk_summary(
+            return _mk(
                 "🟡 자리 대기",
-                _desc(f"{tf_upper_txt} 흐름은 좋은데 1분봉이 쉬는 중이에요.", flow_sentence,
-                      f"{pos_ref}에서 1분봉 골크가 나올 때 들어가세요.{cdl_suffix}"),
-                pct, "warn", adj)
+                _desc(f"{tf_upper_txt} 흐름은 좋은데 1분봉이 아직 쉬는 중이에요.", flow_sentence,
+                      f"지금은 기다리세요. {wait_ref}{cdl_suffix}"),
+                "warn", _sig(e_bull))
         if upper_pct < 45 and e_bull >= 2:
-            return _mk_summary(
+            return _mk(
                 "🟡 역추세 단타 주의",
                 _desc(f"1분봉만 튀고 {tf_all_txt} 힘이 약해요.", flow_sentence,
                       f"짧게만 먹고 손절선 칼같이!{cdl_suffix}"),
-                pct, "warn", adj)
+                "warn", _sig(e_bull, " (역추세 주의)"))
         if pct >= 60 and e_bull >= 2:
-            return _mk_summary(
-                "🟡 반등 시동",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+            return _mk(
+                "🟡 아직 힘은 반반이에요",
+                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
                       f"{pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
-                pct, "warn", adj)
+                "warn", _sig(e_bull))
         if pct < 42 or (upper_pct < 45 and e_bear >= 2):
-            return _mk_summary(
+            return _mk(
                 "🔴 진입 보류",
                 _desc(f"{tf_all_txt} 모두 하락 힘이 강해요.", flow_sentence,
                       f"바닥을 다질 때까지 쉬어가세요.{cdl_suffix}"),
-                pct, "bear", adj)
-        return _mk_summary(
+                "bear", _sig(e_bull))
+        return _mk(
             "🟡 관망",
-            _desc("아직 힘겨루기 구간이에요.", flow_sentence,
-                  f"{pos_ref}에서 1분봉 골크가 나올 때만 들어가세요.{cdl_suffix}"),
-            pct, "warn", adj)
+            _desc("아직 힘겨루기 구간이에요.", flow_sentence, f"{_guide()}{cdl_suffix}"),
+            "warn", _sig(e_bull))
 
     vals: List[float] = []
     for t in tfs:
@@ -3147,6 +3170,14 @@ def _fib_overlap_tag(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, 
     return " · 📐 피보 2중 겹침" if len(hits) >= 2 else " · 📐 피보 겹침"
 
 
+def _fib_overlap_paren(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "buy") -> str:
+    """타점 이름 뒤 괄호: ' (📐 피보 겹침)' / ' (📐 피보 2중 겹침)' / ''."""
+    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
+    if not hits:
+        return ""
+    return " (📐 피보 2중 겹침)" if len(hits) >= 2 else " (📐 피보 겹침)"
+
+
 def _fib_ratio_txt(rt: float) -> str:
     """피보 비율을 보기 좋게: 1.0·0.5·0.618·1.272·1.618."""
     return f"{rt:.1f}" if abs(rt - round(rt)) < 1e-9 else f"{rt:g}"
@@ -3349,7 +3380,7 @@ def build_tight_short_plan(
     tp_hi = max(tp_u * (1 + tp_buf), tp_lo * (1.008 if is_scalp else 1.015))
 
     # 📐 피보나치를 타점 안으로: 1차 진입가·목표가가 일반 되돌림/3점 확장 피보와 겹치는지 표시
-    entry_fib_tag = _fib_overlap_tag(fib_ref, entry_u)
+    entry_fib_tag = _fib_overlap_paren(fib_ref, entry_u)
     tgt_fib_note = _fib_overlap_note(fib_ref, tp_u)
     # 1차 진입 아래·손절선 위에 피보 지지가 뚜렷하면 2차 매수 대기 자리로 나눠 보여준다
     buy2_u = None
@@ -3359,13 +3390,13 @@ def build_tight_short_plan(
     if b2_cands:
         b2 = b2_cands[0]
         buy2_u = b2["price_raw"]
-        buy2_lbl = f"2차 매수 대기 ({b2['name']}{_fib_overlap_tag(fib_ref, buy2_u)})"
+        buy2_lbl = f"2차 타점{_fib_overlap_paren(fib_ref, buy2_u)}"
     out_plan = {
         "split": False,
         "mode_note": mode_note,
         "basis": basis_str,
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
-        "entry_lbl": f"{'5분봉' if is_scalp else '15분봉'} {fib_lbl} · 진입 범위{entry_fib_tag}",
+        "entry_lbl": f"1차 타점{entry_fib_tag}",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
         "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl}{tgt_fib_note} · +{actual_tp_pct:.1f}%)",
         "warn": None,
@@ -3505,8 +3536,8 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
     p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
     # 📐 피보나치를 타점 안으로: 매수존·목표가가 일반 되돌림/3점 확장 피보와 겹치면 라벨에 표시
-    b1_fib_tag = _fib_overlap_tag(fib_ref, b1_v)
-    b2_fib_tag = _fib_overlap_tag(fib_ref, b2_v)
+    b1_fib_tag = _fib_overlap_paren(fib_ref, b1_v)
+    b2_fib_tag = _fib_overlap_paren(fib_ref, b2_v)
     tg1_fib_note = _fib_overlap_note(fib_ref, tg1)
     tg2_fib_note = _fib_overlap_note(fib_ref, tg2)
     # 🛡️ 1차 전용 손절가: 1차만 샀을 때 짧게 자르는 선 (1차 매수존 하단 아래 · 2차 매수존 위쪽 · 1차 기준 -2~3%)
@@ -3524,9 +3555,9 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "split": True,
         "basis": "일봉·4시간봉 흐름 + 피보나치 자리 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
-        "buy1_lbl": f"1차 스윙 매수 ({b1_lbl}{b1_fib_tag})",
+        "buy1_lbl": f"1차 타점{b1_fib_tag}",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
-        "buy2_lbl": f"2차 스윙 매수 ({b2_lbl}{b2_fib_tag})",
+        "buy2_lbl": f"2차 타점{b2_fib_tag}",
         "buy3": None, "buy3_lbl": None,
         "stop": f"{fmt_fn(st_v * mult)}\n(약 {st_pct:.1f}% · 일봉 핵심 지지 이탈 시)",
         "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
@@ -3581,11 +3612,11 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             "split": True,
             "basis": "월봉 큰 흐름(피보나치) + 장기 이평선·매물대" + (" · " + fib_note if fib_note else ""),
             "buy1": _fmt_range(b1_u, b1_hi, mult, fmt_fn, True),
-            "buy1_lbl": "1차 정찰 (월봉 이평선·매물대)" + _fib_overlap_tag(fib_ref, b1_mid),
+            "buy1_lbl": "1차 타점" + _fib_overlap_paren(fib_ref, b1_mid),
             "buy2": _fmt_range(b2_u, b2_hi, mult, fmt_fn, True),
-            "buy2_lbl": "2차 메인 매수존 (월봉 황금비율 자리)" + _fib_overlap_tag(fib_ref, b2_mid),
+            "buy2_lbl": "2차 타점" + _fib_overlap_paren(fib_ref, b2_mid),
             "buy3": _fmt_range(b3_u, b3_hi, mult, fmt_fn, True),
-            "buy3_lbl": "3차 예비 현금 (월봉 깊은 눌림 자리 · 개미 털기 대비)" + _fib_overlap_tag(fib_ref, b3_mid),
+            "buy3_lbl": "3차 타점" + _fib_overlap_paren(fib_ref, b3_mid),
             "stop": f"{fmt_krw_str(st_u * mult)} 이탈 시\n({fmt_usd_str(st_u)} · 대세 2파 무효)",
             "stop1": f"{fmt_krw_str(btc_stop1_u * mult)}\n({fmt_usd_str(btc_stop1_u)} · 약 {btc_stop1_pct:.1f}% · 1차 매수존 이탈 시)",
             "target1": _fmt_range(sc1_lo, sc1_hi, mult, fmt_fn, True),
@@ -3766,9 +3797,9 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     if conservative_long:
         long_warn = "달러가 강세라 장기 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 1차부터 천천히 나눠서 모으세요."
     # 📐 피보나치를 타점 안으로: 매수존 라벨에 겹침 표시 + 🛡️ 1차만 샀을 때 짧게 자르는 1차 전용 손절가
-    b1_fib_tag = _fib_overlap_tag(fib_ref, b1_v)
-    b2_fib_tag = _fib_overlap_tag(fib_ref, b2_v)
-    b3_fib_tag = _fib_overlap_tag(fib_ref, b3_v) if b3_v is not None else ""
+    b1_fib_tag = _fib_overlap_paren(fib_ref, b1_v)
+    b2_fib_tag = _fib_overlap_paren(fib_ref, b2_v)
+    b3_fib_tag = _fib_overlap_paren(fib_ref, b3_v) if b3_v is not None else ""
     stop1_v = None
     if b2_v * 1.015 < b1_v * 0.985:
         stop1_v = max(b1_v * 0.97, b2_v * 1.015 * 1.005)
@@ -3778,10 +3809,10 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     return {
         "split": True,
         "basis": f"월봉·주봉 큰 흐름 + {'로그 ' if use_log else ''}피보나치 자리 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else ""),
-        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 매수존 ({b1_lbl}{b1_fib_tag})",
-        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 매수존 ({b2_lbl}{b2_fib_tag})",
+        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 타점{b1_fib_tag}",
+        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 타점{b2_fib_tag}",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
-        "buy3_lbl": f"3차 매수존 ({b3_lbl}{b3_fib_tag})" if b3_lbl else None,
+        "buy3_lbl": f"3차 타점{b3_fib_tag}" if b3_lbl else None,
         "stop": f"{fmt_fn(st_v * mult)} (약 {st_pct:.1f}% · 마지막 매수존 이탈 시)",
         "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
         "target1": t1_str, "target2": t2_str, "target3": t3_str, "target4": t4_str,

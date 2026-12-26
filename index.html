@@ -33,7 +33,7 @@ body{
   font-family:Pretendard,system-ui,-apple-system,sans-serif;
   font-variant-numeric:tabular-nums;word-break:keep-all;
   -webkit-tap-highlight-color:transparent;
-  padding-bottom:calc(32px + env(safe-area-inset-bottom));
+  padding-bottom:calc(88px + env(safe-area-inset-bottom));
 }
 .wrap{max-width:880px;margin:0 auto;padding:12px 14px 0}
 .cat-bar{
@@ -208,6 +208,48 @@ body{
 .autosw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
 .autosw input:checked + span{background:var(--green)}
 .autosw input:checked + span:before{transform:translateX(20px)}
+/* 💬 쉽게 물어보기 — 0원 규칙 기반 부모님 안내 챗봇 */
+.chat-fab{
+  position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;
+  display:inline-flex;align-items:center;gap:6px;
+  appearance:none;border:0;border-radius:999px;padding:13px 18px;min-height:48px;
+  background:var(--key);color:var(--on-key);
+  font:800 14.5px/1 Pretendard,system-ui,sans-serif;letter-spacing:-.2px;
+  box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+}
+.chat-fab:active{transform:scale(.97)}
+.chat-overlay{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.chat-sheet{
+  width:100%;max-width:560px;height:min(86vh,760px);max-height:86vh;
+  background:var(--ground);border-radius:22px 22px 0 0;
+  display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 -8px 30px rgba(0,0,0,.3);
+}
+.chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:var(--card);border-bottom:1px solid rgba(128,128,128,.16);flex-shrink:0}
+.chat-title{font-size:16px;font-weight:900;letter-spacing:-.2px}
+.chat-sub{font-size:11.5px;font-weight:600;color:var(--quiet);margin-top:2px}
+.chat-close{appearance:none;border:0;background:var(--fill);color:var(--text);width:40px;height:40px;min-height:40px;border-radius:999px;font:800 15px/1 Pretendard,sans-serif;cursor:pointer}
+.chat-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:9px;background:var(--ground)}
+.chat-row{display:flex}
+.chat-row.me{justify-content:flex-end}
+.chat-row.bot{justify-content:flex-start}
+.chat-col{display:flex;flex-direction:column;align-items:flex-start;max-width:88%;min-width:0}
+.chat-bubble{max-width:100%;padding:10px 13px;border-radius:16px;font-size:14.5px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;background:var(--card);color:var(--text);border:1px solid rgba(128,128,128,.16);border-bottom-left-radius:5px}
+.chat-row.me .chat-bubble{max-width:86%;background:#FEE500;color:#191919;border:0;border-radius:16px 16px 5px 16px;white-space:pre-wrap}
+.chat-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.chat-act{appearance:none;border:1px solid rgba(128,128,128,.32);background:var(--fill);color:var(--text);border-radius:999px;padding:8px 11px;min-height:40px;font:700 12.5px/1.2 Pretendard,sans-serif;cursor:pointer;text-align:left}
+.chat-act:active{transform:scale(.97)}
+.chat-quick{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 2px;background:var(--ground);flex-shrink:0}
+.chat-chip{appearance:none;border:0;background:var(--fill);color:var(--text);border-radius:999px;padding:9px 11px;min-height:40px;font:700 12.5px/1.2 Pretendard,sans-serif;cursor:pointer}
+.chat-chip:active{transform:scale(.97)}
+.chat-input-row{display:flex;gap:7px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--ground);flex-shrink:0}
+.chat-input{flex:1;min-width:0;appearance:none;border:1.5px solid rgba(128,128,128,.28);background:var(--card);color:var(--text);border-radius:14px;padding:11px 13px;min-height:46px;font:500 16px/1.2 Pretendard,sans-serif}
+.chat-input:focus{outline:2px solid var(--key)}
+.chat-send{appearance:none;border:0;background:var(--key);color:var(--on-key);border-radius:14px;padding:0 16px;min-height:46px;font:800 14.5px/1 Pretendard,sans-serif;cursor:pointer;flex-shrink:0}
+@media (max-width:400px){
+  .chat-sheet{height:88vh;max-height:88vh}
+  .chat-bubble{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -439,6 +481,26 @@ body{
         </summary>
         <div id="alerts-events-body" style="font-size:13.5px;color:var(--quiet);margin-top:10px">불러오는 중...</div>
       </details>
+    </div>
+  </div>
+</div>
+
+<!-- 💬 쉽게 물어보기 — 0원 규칙 기반 부모님 안내 챗봇 -->
+<button id="chat-fab" class="chat-fab" onclick="chatOpen()" aria-label="쉽게 물어보기">💬 쉽게 물어보기</button>
+<div id="chat-overlay" class="chat-overlay hidden">
+  <div id="chat-sheet" class="chat-sheet" role="dialog" aria-modal="true" aria-label="효도타점 도우미">
+    <div class="chat-head">
+      <div>
+        <div class="chat-title">💬 효도타점 도우미</div>
+        <div class="chat-sub">쉬운 말로 알려드려요 · 계산 결과 안내</div>
+      </div>
+      <button id="chat-close" class="chat-close" onclick="chatClose()" aria-label="채팅창 닫기">✕</button>
+    </div>
+    <div id="chat-msgs" class="chat-msgs"></div>
+    <div id="chat-quick" class="chat-quick"></div>
+    <div class="chat-input-row">
+      <input id="chat-input" class="chat-input" placeholder="예: 삼성전자 사도 돼?" autocomplete="off" enterkeyhint="send">
+      <button id="chat-send" class="chat-send" onclick="chatSend()">보내기</button>
     </div>
   </div>
 </div>
@@ -4864,6 +4926,993 @@ async function checkHoldingAlertsBg(){
       }
     }catch(_){}
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 💬 쉽게 물어보기 — 0원 규칙 기반 부모님 안내 챗봇 (외부 AI API 없음 · 비용 0원)
+//   · 효도타점이 이미 계산해 둔 /api/analyze · /api/picks · 내 보유(localStorage) 값만
+//     사실 그대로 풀어서 카톡 답장처럼 쉽게 안내한다. (헛소리 없음)
+// ═══════════════════════════════════════════════════════════════════════════
+const CHAT_QUICK = [
+  '지금 사도 될까요?',
+  '얼마에 사서 얼마에 팔아요?',
+  '위험한 건 없나요?',
+  '내 평단가 어떻게 해요?',
+  '단타 추천 뭐가 좋아요?',
+  '스윙 추천 보여줘요'
+];
+const CHAT_MODE_NAMES = { scalp: '초단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
+let chatMsgs = [];
+let chatActionList = [];
+let chatInited = false;
+let chatLastStock = null;      // { q, d, mode, screenQuery }
+let chatChain = Promise.resolve();
+let chatTypingSeq = 0;
+let chatAliasList = [];
+let chatTickerMap = {};
+let chatQueryTag = {};
+let chatAliasLoaded = false;
+let chatAliasPromise = null;
+let chatDataCache = {};
+let chatTermIndex = null;
+
+function _chatNum(v){ const n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
+function _chatNorm(s){
+  return String(s || '').toLowerCase().replace(/[\s.,!?~'"`()\[\]{}<>·:;\-–—…]+/g, '');
+}
+function _chatComma(num, maxDigits){
+  const n = Number(num);
+  if(!isFinite(n)) return '-';
+  const neg = n < 0;
+  const abs = Math.abs(n);
+  let s = maxDigits === 0 ? String(Math.round(abs)) : abs.toFixed(maxDigits);
+  if(maxDigits > 0 && s.indexOf('.') >= 0){
+    s = s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  }
+  const parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + parts.join('.');
+}
+function chatFmtPrice(v, cur){
+  if(v === null || v === undefined || !isFinite(Number(v))) return '-';
+  const n = Number(v);
+  if(cur === 'USD'){
+    const digits = n >= 1 ? 2 : (n >= 0.01 ? 4 : 6);
+    return '$' + _chatComma(n, digits);
+  }
+  if(n >= 100) return _chatComma(n, 0) + '원';
+  const digits = n >= 1 ? 2 : (n >= 0.01 ? 4 : 6);
+  return _chatComma(n, digits) + '원';
+}
+function chatDisplayName(d, fallback){
+  let nm = String((d && d.name) || fallback || '').trim();
+  nm = nm.replace(/\s*\((?:[0-9]{6}\.(?:KS|KQ)|[A-Za-z0-9.=\-^]+\.(?:KS|KQ))\)\s*$/, '');
+  return nm || String(fallback || '');
+}
+function _chatSumKey(mk){ return mk === 'scalp' ? 'scalp' : (mk === 'day' ? 'short' : (mk === 'swing' ? 'swing' : 'long')); }
+function _chatFirstLine(s){ return String(s || '').split('\n')[0].trim(); }
+function _chatNoteLine(s){
+  const lines = String(s || '').split('\n').slice(1);
+  const hit = lines.find(function(x){ return /약|%|손익비|이탈|무효/.test(x); });
+  return hit ? hit.trim().replace(/^\(/, '').replace(/\)$/, '') : '';
+}
+function chatZonesFor(d, mk){
+  const modes = (d && d.modes) || {};
+  let m = modes[mk];
+  if(!m && mk === 'long') m = modes.swing_long;
+  if(!m && mk === 'swing_long') m = modes.long;
+  return (m && m.zones) || {};
+}
+function chatLevels(d, mk){
+  const modes = (d && d.modes) || {};
+  let m = modes[mk];
+  if(!m && mk === 'long') m = modes.swing_long;
+  if(!m && mk === 'swing_long') m = modes.long;
+  m = m || {};
+  const z = m.zones || {};
+  const isShort = (mk === 'scalp' || mk === 'day');
+  const out = { mk: mk, m: m, z: z, isShort: isShort, entryMin: 0, entryMax: 0, stop: _chatNum(z.stop), tp1: 0, tp2: 0,
+    entryTxt: '', entry2Txt: '', entry3Txt: '', stopTxt: '', tp1Txt: '', tp2Txt: '' };
+  if(isShort){
+    out.entryMin = _chatNum(z.entry_min);
+    out.entryMax = _chatNum(z.entry_max) || _chatNum(z.entry);
+    const enNote = _chatNoteLine(m.entry);
+    out.entryTxt = _chatFirstLine(m.entry) + (enNote ? ' (' + enNote + ')' : '');
+    out.entry2Txt = m.buy2 ? _chatFirstLine(m.buy2) : '';
+    const stNote = _chatNoteLine(m.stop);
+    out.stopTxt = _chatFirstLine(m.stop) + (stNote ? ' (' + stNote + ')' : '');
+    out.tp1 = _chatNum(z.tp);
+    const tNote = _chatNoteLine(m.target);
+    out.tp1Txt = _chatFirstLine(m.target) + (tNote ? ' (' + tNote + ')' : '');
+  } else {
+    const b1 = _chatNum(z.buy1);
+    out.entryMin = b1 > 0 ? b1 * 0.985 : 0;
+    out.entryMax = b1 > 0 ? b1 * 1.015 : 0;
+    out.entryTxt = _chatFirstLine(m.buy1) || (b1 > 0 ? chatFmtPrice(b1, d.currency || 'KRW') : '');
+    out.entry2Txt = m.buy2 ? _chatFirstLine(m.buy2) : '';
+    out.entry3Txt = m.buy3 ? _chatFirstLine(m.buy3) : '';
+    const stNote = _chatNoteLine(m.stop);
+    out.stopTxt = _chatFirstLine(m.stop) + (stNote ? ' (' + stNote + ')' : '');
+    out.tp1 = _chatNum(z.tp1) || _chatNum(z.sc1);
+    out.tp1Txt = _chatFirstLine(m.target1) || _chatFirstLine(m.sc1);
+    const tp1Note = _chatNoteLine(m.sc1) || _chatNoteLine(m.target1);
+    if(out.tp1Txt && tp1Note) out.tp1Txt += ' (' + tp1Note + ')';
+    out.tp2 = _chatNum(z.tp2) || _chatNum(z.sc2);
+    out.tp2Txt = _chatFirstLine(m.target2) || _chatFirstLine(m.sc2);
+    const tp2Note = _chatNoteLine(m.sc2) || _chatNoteLine(m.target2);
+    if(out.tp2Txt && tp2Note) out.tp2Txt += ' (' + tp2Note + ')';
+  }
+  ['entryTxt','entry2Txt','entry3Txt','stopTxt','tp1Txt','tp2Txt'].forEach(function(k){
+    if(out[k] === '-' || out[k] === null || out[k] === undefined) out[k] = '';
+  });
+  return out;
+}
+function chatFlowShort(d, mk){
+  const es = (d && d.easy_signals) || {};
+  const s = es['summary_' + _chatSumKey(mk)] || {};
+  const fl = ((d && d.flow) || {})[mk] || {};
+  const adx = fl.adx || {};
+  if(s.chop || adx.code === 'adx_choppy') return '횡보 (방향 없이 힘이 약해요)';
+  const v = (d && d.verdict) || {};
+  let core = v.tone === 'bull' ? '상승 흐름' : (v.tone === 'bear' ? '하락·조정 흐름' : '조정·눈치 보는 흐름');
+  const w = ((d && d.waves) || {}).daily || {};
+  if(w.phase) core += ' · ' + w.phase;
+  return core;
+}
+function chatRiskTags(d, mk){
+  const tags = [];
+  if(d.is_kimchi) tags.push('🌶️ 김치코인');
+  if(d.mcap_level) tags.push(d.mcap_badge || (d.mcap_level === 'ultra' ? '🚨 초저시총 위험' : '⚠️ 소형·저시총 주의'));
+  if(d.market_warning) tags.push('🚨 거래유의·상폐 주의');
+  const es = d.easy_signals || {};
+  const s = es['summary_' + _chatSumKey(mk)] || {};
+  const fl = (d.flow || {})[mk] || {};
+  if(s.chop || (fl.adx && fl.adx.code === 'adx_choppy')) tags.push('⏳ 횡보장(추격 금지)');
+  else if(s.chase_block) tags.push('🚫 고점 추격 주의');
+  return tags;
+}
+function chatRiskFlags(d, mk){
+  const out = [];
+  function add(s){ if(s && out.indexOf(s) < 0) out.push(s); }
+  if(d.is_kimchi) add('🌶️ **김치코인**: ' + _escHtml(d.kimchi_note || '국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요') + (d.kimchi_reason ? ' (' + _escHtml(d.kimchi_reason) + ')' : ''));
+  if(d.mcap_level) add('**' + _escHtml(d.mcap_badge || (d.mcap_level === 'ultra' ? '🚨 초저시총 위험' : '⚠️ 소형·저시총 주의')) + '**' + (d.mcap_warn_text ? ' — ' + _escHtml(d.mcap_warn_text) : ''));
+  if(d.market_warning) add('🚨 **거래유의·상폐 주의**: ' + _escHtml((d.market_warning_reasons || []).join(' · ') || '거래지원이 종료되거나 급락할 위험이 커요.') + ' — 매수는 신중히, 소액만 하세요.');
+  if(d.small_cap_warn && !d.mcap_level && !d.is_kimchi) add('⚠️ ' + _escHtml(d.small_cap_warn));
+  const es = d.easy_signals || {};
+  const s = es['summary_' + _chatSumKey(mk)] || {};
+  const fl = (d.flow || {})[mk] || {};
+  if(s.chop || (fl.adx && fl.adx.code === 'adx_choppy')) add('⏳ **횡보장**: 추세 힘이 약해 방향이 없어요. 급하게 따라 사면 위험해요 (추격 금지).');
+  if(s.chase_block) add('🚫 **고점 추격 주의**: 지금은 1분봉이 쉬는 자리라 바로 따라 들어가면 불리해요.');
+  const lv = chatLevels(d, mk);
+  const curP = _chatNum(d.price_display);
+  if(lv.entryMax > 0 && curP > lv.entryMax * 1.03) add('📈 **고점 추격 위험**: 지금 가격이 1차 타점보다 **+' + (((curP / lv.entryMax) - 1) * 100).toFixed(1) + '%** 위예요. 이 가격에 따라 사지 말고 타점까지 기다리세요.');
+  const pw = es.power_daily;
+  if(pw && pw.type === 'bear' && /과열/.test(String(pw.text || ''))) add('🌡️ **과열 주의**: ' + _escHtml(pw.text));
+  return out;
+}
+
+// ── 답변 문장 만들기 (효도타점이 계산한 값만 사실 그대로) ──────────────────
+function chatBuildBuy(d, mk){
+  const lv = chatLevels(d, mk);
+  const es = d.easy_signals || {};
+  const s = es['summary_' + _chatSumKey(mk)] || {};
+  const cur = d.currency || 'KRW';
+  const curP = _chatNum(d.price_display);
+  const pct = (s.pct !== null && s.pct !== undefined) ? s.pct : null;
+  const pctTxt = pct !== null ? ('약 ' + pct + '%') : '계산 중';
+  const modeNm = CHAT_MODE_NAMES[mk] || mk;
+  let adv = '';
+  const severe = (d.is_kimchi && d.mcap_level === 'ultra') || d.market_warning;
+  if(s.type === 'bear' || (pct !== null && pct < 45)){
+    adv = '🔴 지금은 **사지 않는 게 좋아 보여요**. ' + modeNm + ' 기준 상승확률이 ' + pctTxt + '로 낮고 진입 보류 쪽이에요.\n가격이 아래 타점에 와서 반등이 확인될 때까지 기다리세요.';
+  } else if(severe){
+    adv = '🚨 지금은 **사지 않는 걸 권해요**. 위험 경고가 붙은 종목이에요.\n정말 사겠다면 아주 소액으로만, 손절가는 꼭 지키세요.';
+  } else if(s.chase_block || s.chop){
+    adv = '🟡 지금 바로 사기보다는 **기다리는 게 좋아요**.\n' + (s.chop ? '추세 힘이 약한 횡보장이라 ' : '') + '지금은 추격 금지 구간이에요. 아래 1차 타점 안에서 가격이 멈추고 다시 올라오는 신호가 나올 때 들어가세요.';
+  } else if(lv.entryMax > 0 && curP > lv.entryMax * 1.01){
+    adv = '🟡 지금은 1차 타점보다 **+' + (((curP / lv.entryMax) - 1) * 100).toFixed(1) + '% 위**예요.\n따라 사지 말고 1차 타점(' + _escHtml(lv.entryTxt) + ')까지 내려오길 기다리세요.';
+  } else if(lv.entryMin > 0 && curP < lv.entryMin * 0.985){
+    adv = '🟡 지금 가격은 1차 타점보다 **아래**예요.\n떨어지는 칼날은 잡지 말고, 1차 타점(' + _escHtml(lv.entryTxt) + ') 안에서 가격이 멈추고 올라오기 시작할 때 들어가세요.';
+  } else if(pct !== null && pct >= 55){
+    adv = '🟢 지금 1차 타점 안에 있어요. ' + modeNm + ' 기준 상승확률 ' + pctTxt + '로 들어가 볼 만한 자리예요.\n한 번에 다 사지 말고 나눠서 들어가고, **손절가(' + _escHtml(lv.stopTxt) + ')**는 꼭 지키세요.';
+  } else {
+    adv = '🟡 타점 안에 있긴 한데 상승확률이 ' + pctTxt + '로 아직 반반이에요.\n조금 더 지켜보다가 반등이 확인되면 소액만 들어가 보세요.';
+  }
+  const tags = chatRiskTags(d, mk);
+  if(d.mcap_level === 'ultra' && !severe){
+    adv = '⚠️ **초저시총 위험** 종목이에요(시총이 아주 작아 크게 흔들릴 수 있어요). 소액으로만 조심하세요.\n' + adv;
+  }
+  const lines = [
+    adv,
+    '',
+    '📌 **' + _escHtml(chatDisplayName(d)) + '** 지금 ' + chatFmtPrice(curP, cur) + ' (' + (Number(d.chg_pct) >= 0 ? '+' : '') + d.chg_pct + '%)',
+    '• ' + modeNm + ' 기준 상승확률: ' + pctTxt + (s.title ? ' (' + _escHtml(s.title) + ')' : ''),
+    '• 지금 흐름: ' + _escHtml(chatFlowShort(d, mk)),
+    '• 1차 타점: ' + _escHtml(lv.entryTxt),
+    (lv.entry2Txt ? '• 2차 타점: ' + _escHtml(lv.entry2Txt) : null),
+    '• 손절가: ' + _escHtml(lv.stopTxt),
+    '• 1차 목표가: ' + _escHtml(lv.tp1Txt),
+    '• 위험: ' + (tags.length ? _escHtml(tags.join(' · ')) : '특별한 경고 없음')
+  ];
+  return lines.filter(function(x){ return x !== null; }).join('\n');
+}
+function chatBuildPlan(d, mk){
+  const lv = chatLevels(d, mk);
+  const cur = d.currency || 'KRW';
+  const curP = _chatNum(d.price_display);
+  const modeNm = CHAT_MODE_NAMES[mk] || mk;
+  const tags = chatRiskTags(d, mk);
+  const lines = [];
+  lines.push('📌 **' + _escHtml(chatDisplayName(d)) + '** — ' + modeNm + ' 기준 매매 계획이에요.');
+  lines.push('');
+  lines.push('• 1차 타점(살 자리): **' + _escHtml(lv.entryTxt) + '**');
+  if(lv.entry2Txt) lines.push('• 2차 타점: **' + _escHtml(lv.entry2Txt) + '**');
+  if(lv.entry3Txt) lines.push('• 3차 타점: **' + _escHtml(lv.entry3Txt) + '**');
+  lines.push('• 손절가(팔 자리): **' + _escHtml(lv.stopTxt) + '**');
+  lines.push('• 1차 목표가(팔 자리): **' + _escHtml(lv.tp1Txt) + '**');
+  if(lv.tp2Txt) lines.push('• 2차 목표가: **' + _escHtml(lv.tp2Txt) + '**');
+  lines.push('');
+  let guide = '';
+  if(lv.entryMax > 0 && curP > lv.entryMax * 1.01){
+    guide = '👉 지금 ' + chatFmtPrice(curP, cur) + '은 1차 타점보다 **+' + (((curP / lv.entryMax) - 1) * 100).toFixed(1) + '% 위**예요. 따라 사지 말고 1차 타점까지 내려오길 기다리세요.';
+  } else if(lv.entryMin > 0 && curP < lv.entryMin * 0.985){
+    guide = '👉 지금 ' + chatFmtPrice(curP, cur) + '은 1차 타점보다 **아래**예요. 지지가 깨지는지 보면서 1차 타점 안에서 반등이 확인될 때 들어가세요.';
+  } else {
+    guide = '👉 지금 ' + chatFmtPrice(curP, cur) + '은 1차 타점 안에 있어요. 가격이 멈추고 다시 올라오는 신호가 나올 때 나눠서 들어가세요.';
+  }
+  lines.push(guide);
+  if(tags.length) lines.push('⚠️ 위험: ' + _escHtml(tags.join(' · ')));
+  return lines.join('\n');
+}
+function chatBuildRisk(d, mk){
+  const flags = chatRiskFlags(d, mk);
+  const lv = chatLevels(d, mk);
+  const nm = chatDisplayName(d);
+  const severe = d.is_kimchi || d.mcap_level === 'ultra' || d.market_warning;
+  if(!flags.length){
+    return '✅ **' + _escHtml(nm) + '** — 지금 계산된 데이터에서는 **김치코인·저시총·횡보장·고점 추격 경고가 없어요**.\n\n그래도 어떤 종목이든 손절가(' + _escHtml(lv.stopTxt) + ')는 꼭 지켜 주세요.';
+  }
+  const body = flags.map(function(t, i){ return (i + 1) + '. ' + t; }).join('\n\n');
+  const tail = severe
+    ? '\n\n👉 위험한 종목이에요. **아예 건너뛰거나 아주 소액으로만** 조심하세요.'
+    : '\n\n👉 바로 따라 사지 말고, 위 내용을 확인한 뒤 타점(' + _escHtml(lv.entryTxt) + ')에서 천천히 들어가세요.';
+  return '⚠️ **' + _escHtml(nm) + '** — 지금 조심할 점이 **' + flags.length + '개** 있어요.\n\n' + body + tail;
+}
+function chatBuildOverview(d, mk){
+  const lv = chatLevels(d, mk);
+  const es = d.easy_signals || {};
+  const s = es['summary_' + _chatSumKey(mk)] || {};
+  const cur = d.currency || 'KRW';
+  const curP = _chatNum(d.price_display);
+  const v = d.verdict || {};
+  const modeNm = CHAT_MODE_NAMES[mk] || mk;
+  const tags = chatRiskTags(d, mk);
+  const lines = [];
+  lines.push('📌 **' + _escHtml(chatDisplayName(d)) + '** · 지금 ' + chatFmtPrice(curP, cur) + ' (' + (Number(d.chg_pct) >= 0 ? '+' : '') + d.chg_pct + '%)');
+  lines.push('');
+  lines.push('지금 흐름: **' + _escHtml(chatFlowShort(d, mk)) + '**');
+  if(v.title) lines.push('• ' + _escHtml(v.title) + (v.desc ? '\n  ' + _escHtml(v.desc) : ''));
+  lines.push('');
+  lines.push('• ' + modeNm + ' 기준 상승확률: ' + (s.pct !== null && s.pct !== undefined ? '약 ' + s.pct + '% ' : '') + (s.title ? '(' + _escHtml(s.title) + ')' : ''));
+  lines.push('• 1차 타점: ' + _escHtml(lv.entryTxt));
+  if(lv.entry2Txt) lines.push('• 2차 타점: ' + _escHtml(lv.entry2Txt));
+  lines.push('• 손절가: ' + _escHtml(lv.stopTxt));
+  lines.push('• 1차 목표가: ' + _escHtml(lv.tp1Txt));
+  lines.push('• 위험: ' + (tags.length ? _escHtml(tags.join(' · ')) : '특별한 경고 없음'));
+  return lines.join('\n');
+}
+function chatFindHolding(q){
+  if(!q) return null;
+  try{
+    const rawAvg = localStorage.getItem('hold_avg_' + q);
+    const avg = parseFloat(rawAvg);
+    let meta = null;
+    try{ const rawM = localStorage.getItem('hold_meta_' + q); if(rawM) meta = JSON.parse(rawM); }catch(_){}
+    meta = meta || {};
+    const useAvg = (avg > 0) ? avg : _chatNum(meta.avg);
+    if(!(useAvg > 0)) return null;
+    return { query: q, avg: useAvg, meta: meta, name: meta.name || q, currency: meta.currency || '' };
+  }catch(_){ return null; }
+}
+function chatBuildAvg(d, mk, q){
+  const nm = chatDisplayName(d);
+  const cur = d.currency || 'KRW';
+  const curP = _chatNum(d.price_display);
+  const h = chatFindHolding(q);
+  if(!h){
+    return '💼 **' + _escHtml(nm) + '**에 저장된 평단가가 아직 없어요.\n\n'
+      + '종목 화면에서 아래쪽 **💼 내 평단가 점검 (익절·물타기·손절)** 칸에 사신 평균 가격을 넣고 **[계산]**을 누르면 저장돼요.\n'
+      + '저장해 두시면 제가 여기서 익절·물타기·손절을 바로 알려드릴게요!';
+  }
+  const avg = h.avg;
+  const meta = h.meta || {};
+  const feeR = (typeof getFeeRate === 'function') ? Number(getFeeRate(d.kind, cur)) || 0 : 0;
+  const pct = ((curP - avg) / avg - feeR) * 100;
+  const isGain = pct >= 0;
+  const lv = chatLevels(d, mk);
+  const lockedM = meta.locked ? meta : {};
+  const tp1 = _chatNum(lockedM.lockedTp1) > 0 ? _chatNum(lockedM.lockedTp1) : (lv.tp1 || 0);
+  const tp2 = _chatNum(lockedM.lockedTp2) > 0 ? _chatNum(lockedM.lockedTp2) : (lv.tp2 || 0);
+  const stopP = _chatNum(lockedM.lockedStop) > 0 ? _chatNum(lockedM.lockedStop) : (lv.stop || 0);
+  const lines = [];
+  lines.push('💼 **' + _escHtml(nm) + '** 내 평단가: **' + chatFmtPrice(avg, cur) + '**');
+  lines.push('지금 가격: ' + chatFmtPrice(curP, cur) + ' → **' + (isGain ? '+' : '') + pct.toFixed(1) + '% ' + (isGain ? '수익 중' : '손실 중') + '**');
+  lines.push('');
+  if(tp1 > 0) lines.push('• 1차 목표가: ' + chatFmtPrice(tp1, cur) + (tp2 > 0 ? ' · 2차 목표가: ' + chatFmtPrice(tp2, cur) : ''));
+  if(stopP > 0) lines.push('• 손절가: ' + chatFmtPrice(stopP, cur));
+  lines.push('');
+  if(isGain){
+    if(tp2 > 0 && curP >= tp2){
+      lines.push('🔥 **2차 목표가까지 왔어요!** 욕심내지 말고 나눠서 익절해 보세요.');
+    } else if(tp1 > 0 && curP >= tp1){
+      lines.push('🎯 **1차 목표가에 닿았어요!** ' + (tp2 > 0 ? '절반 정도 먼저 익절하고, 나머지는 2차 목표가(' + chatFmtPrice(tp2, cur) + ')까지 들고 가 보세요.' : '전량 익절을 고민해 볼 자리예요.'));
+    } else if(tp1 > 0 && curP >= tp1 * 0.97){
+      lines.push('🟡 **1차 목표가(' + chatFmtPrice(tp1, cur) + ')가 코앞이에요!** 절반 익절을 준비하세요.');
+    } else {
+      lines.push('🟢 아직 목표가까지 여유가 있어요. 1차 목표가(' + chatFmtPrice(tp1, cur) + ')에서 절반 익절하는 걸 목표로 잡아보세요.');
+    }
+    if(stopP > 0) lines.push('🛡️ 평단 아래로 다시 내려가지 않게 손절가(' + chatFmtPrice(stopP, cur) + ')를 꼭 지켜 주세요.');
+  } else {
+    const z = chatZonesFor(d, mk);
+    let buys = [z.buy1, z.buy2, z.buy3].map(function(x){ return _chatNum(x); }).filter(function(x){ return x > 0; }).sort(function(a, b){ return b - a; });
+    if(!buys.length && lv.entryMin > 0) buys = [lv.entryMax || lv.entryMin];
+    const nearBuy = buys.find(function(b){ return Math.abs(b - curP) / curP <= 0.025; });
+    const nextBuy = buys.find(function(b){ return b < curP * 0.985; }) || buys[buys.length - 1] || 0;
+    if(nearBuy) lines.push('💧 **물타기 자리 근처**: 지금 가격이 물타기 자리(' + chatFmtPrice(nearBuy, cur) + ') 근처예요. 한 번에 다 넣지 말고 남은 돈의 일부만 나눠서 물타기하세요.');
+    else if(nextBuy) lines.push('💧 지금은 바로 물타기하지 말고, 아래 **' + chatFmtPrice(nextBuy, cur) + '** 부근까지 내려올 때 나눠서 사세요.');
+    if(stopP > 0 && curP < stopP){
+      lines.push('⚠️ 지금 가격은 손절가(' + chatFmtPrice(stopP, cur) + ') **아래**예요. 무리한 물타기는 피하고 반등 때 비중을 줄이는 쪽이 안전해요.');
+    } else if(pct >= -5 && ((d.verdict || {}).tone === 'bear' || d.is_down)){
+      lines.push('✂️ 손실이 작을 때(-5% 안) 큰 흐름이 약하면, 짧게 손절하고 아래 매수존에서 다시 잡는 편이 유리할 수 있어요.');
+    } else if(stopP > 0){
+      lines.push('⏳ 최종 손절가(' + chatFmtPrice(stopP, cur) + ') 위라면 지금 던지기보다 아래 매수존에서 나눠 물타서 평단을 낮춘 뒤 반등을 노려보세요.');
+    }
+  }
+  const tags = chatRiskTags(d, mk);
+  if(tags.length) lines.push('⚠️ 위험: ' + _escHtml(tags.join(' · ')));
+  return lines.join('\n');
+}
+
+// ── 용어 사전 (쉬운 비유 한 줄 + 설명) ────────────────────────────────────
+const CHAT_TERMS = [
+  { id: 'stop', keys: ['손절', '손절가'], title: '손절', ans: "'손절'은 산 가격보다 많이 떨어졌을 때 **\"더 손해 보지 말고 여기서 팔자\"** 하고 미리 정해 두는 가격이에요.\n비 오는 날 우산을 챙기듯, 손해가 커지지 않게 막아 주는 안전장치예요." },
+  { id: 'tp', keys: ['익절', '익절가'], title: '익절', ans: "'익절'은 올라서 번 돈을 **팔아서 챙기는 것**이에요.\n잘 익은 과일은 상하기 전에 따서 먹는 거예요. 욕심내지 않고 목표 가격에서 나눠 파는 게 좋아요." },
+  { id: 'split', keys: ['분할매수', '분할 매수'], title: '분할매수', ans: "'분할매수'는 한 번에 다 사지 않고 **1차·2차·3차로 나눠서 사는 것**이에요.\n계란을 한 바구니에 담지 않듯, 나눠 사면 평균 가격이 낮아지고 한 번에 크게 물릴 위험도 줄어요." },
+  { id: 'fib', keys: ['피보나치', '피보'], title: '피보나치(피보)', ans: "'피보나치(피보)'는 주가가 오르거나 내릴 때 **되돌아오는 비율**(0.382 · 0.5 · 0.618)로 계산한 자리 표시예요.\n눈대중 대신 '여기서 반등하거나 막힐 수 있어요' 하고 미리 선을 그어 놓는 지도 같은 거예요." },
+  { id: 'trendline', keys: ['추세선'], title: '추세선', ans: "'추세선'은 고점끼리 또는 저점끼리 이어서 그린 직선이에요.\n위에 그으면 **저항선(천장)**, 아래에 그으면 **지지선(바닥)** 역할을 해요. 선을 뚫으면 추세가 바뀌는 신호로 봐요." },
+  { id: 'volume', keys: ['거래량', '수급'], title: '거래량 · 수급', ans: "'거래량'은 그 가격에 얼마나 많이 사고팔렸는지, '수급'은 돈이 어느 쪽으로 들어오는지예요.\n사람이 많이 모이는 가게가 오래 장사되듯, 거래량과 돈이 붙은 쪽이 더 움직이기 쉬워요." },
+  { id: 'kimchi', keys: ['김치코인', '김치'], title: '김치코인', ans: "'김치코인'은 외국 거래소에는 거의 없고 **우리나라 거래소에서만 주로 거래되는 코인**이에요.\n우리나라 돈에 묶여 급등락과 세력 장난이 심해요. 이름 옆에 🌶️ 김치가 붙으면 조심하세요." },
+  { id: 'lowcap', keys: ['초저시총', '저시총', '시가총액'], title: '저시총 · 초저시총', ans: "'시가총액'은 그 회사·코인의 전체 값이에요. '저시총·초저시총'은 그 값이 아주 작은 종목이에요.\n작은 배는 파도에 쉽게 흔들리듯, 크게 꺾이거나 상장폐지될 수 있어요. 🚨 표시가 있으면 소액으로만 하세요." },
+  { id: 'prob', keys: ['상승확률'], title: '상승확률', ans: "'상승확률'은 효도타점이 여러 지표를 종합해 **'오를 쪽 힘'을 점수로 계산한 것**이에요.\n높을수록 상승 쪽이 우세하지만 100%는 없어요. 68% 이상 + 여러 신호가 겹칠 때가 좋은 자리예요." },
+  { id: 'rr', keys: ['손익비'], title: '손익비', ans: "'손익비'는 내가 감수하는 **손해(손절 폭) 대비 버는 이익(목표 폭)의 비율**이에요.\n1:2면 1만큼 위험을 지고 2를 노린다는 뜻이에요. 1:2 이상이면 좋다고 봐요." },
+  { id: 'zone', keys: ['매수존', '타점'], title: '타점 · 매수존', ans: "'타점·매수존'은 **내가 사기 좋은 가격 자리**예요.\n1차·2차로 나눠서 그 가격 범위 안에서 사도록 계산해 둔 거예요. 범위를 벗어나 한참 위에서 사면 '추격'이 돼요." },
+  { id: 'scalp', keys: ['초단타'], title: '초단타', ans: "'초단타'는 5분봉 기준으로 **15분~1시간 반** 안에 짧게 먹고 나오는 매매예요.\n빠른 대신 손절이 -0.8~-1.5%로 짧아요. 주식은 장 마감 전에 끝내세요." },
+  { id: 'day', keys: ['단타'], title: '단타', ans: "'단타'는 15분봉 기준으로 **2시간~당일** 안에 사고파는 거예요.\n손절은 -1.8~-4% 정도고, 하루를 넘기면 힘이 빠지니 정리하는 게 좋아요." },
+  { id: 'swing', keys: ['스윙'], title: '스윙', ans: "'스윙'은 **2주~2개월** 정도 며칠~몇 주 들고 가는 매매예요.\n1차·2차·3차로 나눠 사고, 손절은 -8~-16%로 넓어요. 큰 흐름을 보는 방식이에요." },
+  { id: 'long', keys: ['장기투자', '장기'], title: '장기', ans: "'장기'는 **3~6개월 이상** 큰 흐름을 보고 들고 가는 매매예요.\n월봉·주봉으로 1~3차 매수존과 1·2차 목표가를 잡아요." },
+  { id: 'avg', keys: ['평단가', '평균단가', '평단'], title: '평단가', ans: "'평단가'는 그 종목을 산 가격들의 **평균**이에요.\n내가 실제로 얼마에 샀는지 알면 익절·물타기·손절을 판단하기 쉬워요. 종목 화면의 💼 내 평단가 점검에 넣으면 저장돼요." },
+  { id: 'averaging', keys: ['물타기'], title: '물타기', ans: "'물타기'는 가격이 내렸을 때 **더 싼 값에 추가로 사서 평균 가격을 낮추는 것**이에요.\n잘못하면 손해가 커지니, 2차 타점처럼 정해진 자리에서 조금씩만 하세요." },
+  { id: 'breakeven', keys: ['본절', '본전'], title: '본절(본전)', ans: "'본절(본전)'은 **손해도 이익도 아닌, 산 가격 그대로**인 지점이에요.\n본전 위로 올라오면 손절선을 본전 근처로 올려 '손해 안 보는 선'을 만들 수 있어요." },
+  { id: 'delisting', keys: ['거래유의', '상장폐지', '상폐'], title: '거래유의 · 상장폐지', ans: "'거래유의·상장폐지'는 거래소가 **'이 종목 위험해요'** 하고 경고하거나 거래를 끝낼 수 있는 상태예요.\n🚨 표시가 있으면 효도타점 추천에서는 빠지고, 매수는 아주 신중히·소액만 하셔야 해요." },
+  { id: 'kimp', keys: ['김프', '김치프리미엄'], title: '김프(김치 프리미엄)', ans: "'김프(김치 프리미엄)'는 **한국 거래소 가격이 해외보다 얼마나 비싼지**예요.\n해외 1달러짜리가 국내에서 1,050원이면 김프 +5%예요. 높으면 국내에서 사기 비싸다는 뜻이에요." },
+  { id: 'rsi', keys: ['rsi'], title: 'RSI', ans: "'RSI'는 최근 가격이 **너무 많이 올랐는지(과열), 너무 많이 떨어졌는지(과매도)**를 0~100으로 보여주는 지표예요.\n보통 70 위면 과열, 30 아래면 과매도로 봐요." },
+  { id: 'macd', keys: ['macd'], title: 'MACD', ans: "'MACD'는 **빠른 평균선과 느린 평균선의 차이**로 추세가 살아나는지 꺾이는지 보는 지표예요.\n골든크로스(위로 교차)는 상승 신호, 데드크로스(아래로 교차)는 하락 신호로 봐요." },
+  { id: 'ma', keys: ['이동평균선', '이평선'], title: '이평선(이동평균선)', ans: "'이평선'은 최근 며칠·몇 주 가격의 **평균선**이에요.\n가격이 이평선 위에 있으면 상승 쪽, 아래면 하락 쪽으로 흐름을 간단히 볼 수 있어요." },
+  { id: 'support', keys: ['지지선', '저항선'], title: '지지선 · 저항선', ans: "'지지선'은 **가격이 내려와도 다시 튀어 오르는 바닥**, '저항선'은 **올라가도 막히는 천장**이에요.\n지지선이 깨지면 더 내려갈 수 있어요." },
+  { id: 'divergence', keys: ['다이버전스'], title: '다이버전스', ans: "'다이버전스'는 **가격과 지표가 서로 다른 방향으로 움직이는 것**이에요.\n가격은 더 오르는데 힘(지표)은 약해지면 '꺾일 수 있어요' 하는 경고예요." },
+  { id: 'stoch', keys: ['스토캐스틱'], title: '스토캐스틱', ans: "'스토캐스틱'은 최근 범위 안에서 가격이 **위쪽 끝인지 아래쪽 끝인지** 보는 지표예요.\n바닥 근처에서 골든크로스가 나면 반등 신호, 천장 근처에서 데드크로스가 나면 조정 신호예요." },
+  { id: 'bollinger', keys: ['볼린저밴드', '볼린저'], title: '볼린저밴드', ans: "'볼린저밴드'는 가격이 보통 움직이는 **위아래 범위(띠)**예요.\n띠가 좁게 오므라들면 곧 크게 움직일 준비, 띠 끝에 닿으면 과열·과매도를 뜻해요." },
+  { id: 'seed', keys: ['시드', '투자금'], title: '시드(투자금)', ans: "'시드'는 **투자에 넣은 내 돈**이에요. 💼 내 보유나 매수 설정에서 시드를 정하면 10·20·30·50% 비중이 얼마인지 계산해 줘요." },
+  { id: 'auto', keys: ['자동매매'], title: '자동매매', ans: "'자동매매'는 효도타점 기준(상승확률 68%↑·신호 3개↑·상승 파동·추격 금지)대로 자동으로 사고팔게 해 두는 기능이에요.\n지금은 연습 위주이고, 🔔 알림은 '자동으로 팔지 않고 알려만 주는' 거예요." },
+  { id: 'race', keys: ['경주마'], title: '경주마 픽', ans: "'경주마 픽'은 아침 9시 직후 반짝 급등할 수 있는 **김치·중소형 알트 고위험 초단타 후보**예요.\n+15% 이상은 따라가지 말고 아주 조심하세요. 어르신·초보에게는 권하지 않아요." }
+];
+function chatFindTerm(norm){
+  if(!chatTermIndex){
+    chatTermIndex = [];
+    CHAT_TERMS.forEach(function(t){
+      (t.keys || []).forEach(function(k){
+        const nk = (k.indexOf(' ') >= 0) ? _chatNorm(k) : k.toLowerCase();
+        chatTermIndex.push({ key: nk, term: t });
+      });
+    });
+    chatTermIndex.sort(function(a, b){ return b.key.length - a.key.length; });
+  }
+  for(let i = 0; i < chatTermIndex.length; i++){
+    const k = chatTermIndex[i].key;
+    if(k && k.length >= 2 && norm.indexOf(k) >= 0) return chatTermIndex[i].term;
+  }
+  return null;
+}
+
+// ── 종목 이름/티커 감지 ─────────────────────────────────────────────────────
+function chatBuildAliasTables(items){
+  const aliasList = [];
+  const seen = {};
+  const tickerMap = {};
+  const tagByQuery = {};
+  function addAlias(alias, info, ascii){
+    const a = ascii ? String(alias || '').toUpperCase() : _chatNorm(alias);
+    if(!a) return;
+    if(ascii){ if(!/^[A-Z0-9.=\-^]{2,12}$/.test(a)) return; }
+    else if(a.length < 2) return;
+    const key = (ascii ? 'T:' : 'K:') + a;
+    if(seen[key]) return;
+    seen[key] = true;
+    aliasList.push({ alias: a, ascii: !!ascii, query: info.query, name: info.name, tag: info.tag });
+  }
+  (items || []).forEach(function(it){
+    if(!it || !it.query) return;
+    const q = String(it.query).trim();
+    if(!q) return;
+    const tag = it.tag || '';
+    const lab = String(it.label || q).replace(/\[[^\]]*\]/g, ' ').replace(/🚨\s*유의/g, ' ').replace(/\s+/g, ' ').trim();
+    let name = '', ticker = '';
+    const m = lab.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+    if(m){
+      const a = m[1].trim(), b = m[2].trim();
+      if(/^[A-Za-z0-9.=\-^]{1,12}$/.test(a) && /[\uac00-\ud7a3]/.test(b)){ ticker = a; name = b; }
+      else { name = a; ticker = b; }
+    } else { name = lab; ticker = (tag === '코인') ? q : ''; }
+    if(!name) name = lab || q;
+    const info = { query: q, name: name, tag: tag, label: it.label || q };
+    const qKey = q.toUpperCase();
+    if(!tagByQuery[qKey]) tagByQuery[qKey] = info;
+    addAlias(q, info, true);
+    if(ticker && ticker.toUpperCase() !== qKey) addAlias(ticker, info, true);
+    if(tag === '한국주식' && /^\d{6}/.test(q)) addAlias(q.slice(0, 6), info, true);
+    addAlias(name, info, false);
+    const inner = name.match(/\(([^()]+)\)/);
+    if(inner) addAlias(inner[1], info, false);
+    const noParen = name.replace(/\([^()]*\)/g, ' ').trim();
+    if(noParen && noParen !== name) addAlias(noParen, info, false);
+    if(noParen && /코인$/.test(noParen) && _chatNorm(noParen).length >= 3) addAlias(noParen.replace(/코인$/, ''), info, false);
+    if(noParen && /지수$/.test(noParen)) addAlias(noParen.replace(/지수$/, ''), info, false);
+    if(ticker && /[\uac00-\ud7a3]/.test(ticker)) addAlias(ticker, info, false);
+  });
+  aliasList.sort(function(x, y){ return y.alias.length - x.alias.length; });
+  chatAliasList = aliasList;
+  chatTickerMap = {};
+  aliasList.forEach(function(a){ if(a.ascii && !chatTickerMap[a.alias]) chatTickerMap[a.alias] = a; });
+  chatQueryTag = tagByQuery;
+}
+function chatEnsureAliases(){
+  if(chatAliasLoaded) return Promise.resolve();
+  if(chatAliasPromise) return chatAliasPromise;
+  chatAliasPromise = (function(){
+    return (async function(){
+      let items = [];
+      try{ items = items.concat(LOCAL_SEARCH_POOL || []); }catch(_){}
+      let cached = null;
+      try{ cached = JSON.parse(localStorage.getItem('hyodo_symbol_pool') || 'null'); }catch(_){}
+      if(Array.isArray(cached) && cached.length >= 50){
+        items = items.concat(cached);
+      } else {
+        try{
+          const res = await fetch('api/symbols');
+          const js = await res.json();
+          if(js && js.items && js.items.length){
+            items = items.concat(js.items);
+            try{ localStorage.setItem('hyodo_symbol_pool', JSON.stringify(js.items)); }catch(_){}
+          }
+        }catch(_){}
+      }
+      chatBuildAliasTables(items);
+      chatAliasLoaded = true;
+    })();
+  })();
+  return chatAliasPromise;
+}
+function chatFindStockInText(text){
+  const raw = String(text || '');
+  const norm = _chatNorm(raw);
+  let best = null;
+  for(let i = 0; i < chatAliasList.length; i++){
+    const a = chatAliasList[i];
+    if(a.ascii) continue;
+    if(norm.indexOf(a.alias) >= 0){
+      if(!best || a.alias.length > best.alias.length) best = a;
+    }
+  }
+  if(best) return best;
+  const up = raw.toUpperCase();
+  const tokens = up.split(/[^A-Z0-9.=\-^]+/).filter(Boolean);
+  for(let i = 0; i < tokens.length; i++){
+    const hit = chatTickerMap[tokens[i]];
+    if(hit) return hit;
+  }
+  return null;
+}
+const CHAT_STOP_WORDS = ['지금','사도','돼요','돼','될까요','얼마','얼마에','사서','팔아요','팔아','위험한','위험','없나요','평단가','어떻게','해요','단타','스윙','추천','뭐가','좋아요','보여줘요','보여줘','손절','익절','피보','뭐야','무슨','알려줘','알려줘요','어때','어때요','괜찮아','괜찮아요','살까','매수','매도','목표가','타점','종목','있어','있나요','계산','근데','그거','이거','저거','그리고','혹시','대해','대한','설명','설명해','뭔데','이게','그게','어떄','사요','있어요','기준','다시','볼까','전망','분석','조심','안전','괜찮','상폐','유의','김치','저시총','보유','내보유','내종목','가진종목','어떻게해요','좀','더','잘'];
+async function chatSearchStockFallback(text, direct){
+  if(direct){
+    const q0 = String(text || '').trim();
+    if(q0.length < 2) return null;
+    try{
+      const res0 = await fetch('api/search?q=' + encodeURIComponent(q0));
+      const js0 = await res0.json();
+      const items0 = (js0 && js0.items) || [];
+      if(items0.length){
+        const h0 = items0.find(function(it){ return String(it.label || '').replace(/\s/g, '').indexOf(q0.replace(/\s/g, '')) >= 0; }) || items0[0];
+        if(h0 && h0.query){
+          let nm0 = String(h0.label || h0.query).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/🚨\s*유의/g, ' ').trim();
+          const mm0 = nm0.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+          if(mm0) nm0 = mm0[1].trim();
+          return { query: String(h0.query).trim(), name: nm0, tag: h0.tag || '' };
+        }
+      }
+    }catch(_){}
+    return null;
+  }
+  const words = String(text || '').replace(/[^\uac00-\ud7a3A-Za-z0-9]+/g, ' ').split(/\s+/).filter(function(w){ return w.length >= 2; });
+  const stop = {};
+  CHAT_STOP_WORDS.forEach(function(w){ stop[w] = true; });
+  const cands = words.filter(function(w){ return !stop[w]; });
+  for(let i = 0; i < Math.min(cands.length, 3); i++){
+    const w = cands[i];
+    try{
+      const res = await fetch('api/search?q=' + encodeURIComponent(w));
+      const js = await res.json();
+      const items = (js && js.items) || [];
+      if(items.length){
+        const hit = items.find(function(it){ return String(it.label || '').replace(/\s/g, '').indexOf(w) >= 0; }) || items[0];
+        if(hit && hit.query){
+          let nm = String(hit.label || hit.query).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/🚨\s*유의/g, ' ').trim();
+          const mm = nm.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+          if(mm) nm = mm[1].trim();
+          return { query: String(hit.query).trim(), name: nm, tag: hit.tag || '' };
+        }
+      }
+    }catch(_){}
+  }
+  return null;
+}
+
+// ── 의도 · 모드 · 데이터 조회 ───────────────────────────────────────────────
+function chatDetectIntent(raw){
+  const n = _chatNorm(raw);
+  if(/평단|물타|본전|손익|평가손익|내돈|내수익|손해|수익중/.test(n)) return 'avg';
+  if(/위험|김치|저시총|조심|괜찮|안전|상폐|유의|망할|위태/.test(n)) return 'risk';
+  if(/얼마|가격|타점|매수존|손절가|목표가|팔아|팔면|익절가|어디에|어디서|몇원|사서|매매계획|계획/.test(n)) return 'plan';
+  if(/사도|살까|사야|매수할|들어가|진입|지금사|사면돼|매수해도|매수괜찮/.test(n)) return 'buy';
+  return 'overview';
+}
+function chatDetectMode(raw, q){
+  const n = _chatNorm(raw || '');
+  if(n.indexOf('초단타') >= 0 || n.indexOf('스캘핑') >= 0) return 'scalp';
+  if(n.indexOf('단타') >= 0) return 'day';
+  if(n.indexOf('장기') >= 0) return 'long';
+  if(n.indexOf('스윙') >= 0) return 'swing';
+  const qUp = String(q || '').toUpperCase();
+  if(lastData && currentQuery && String(currentQuery).toUpperCase() === qUp) return (currentMode === 'swing_long') ? 'long' : (currentMode || 'swing');
+  if(chatLastStock && chatLastStock.q && chatLastStock.q.toUpperCase() === qUp && chatLastStock.mode) return chatLastStock.mode;
+  return 'swing';
+}
+function chatCatFromTag(tag){ return tag === '코인' ? 'coins' : (tag === '한국주식' ? 'kr_stocks' : (tag === '미국주식' ? 'us_stocks' : '')); }
+function chatTargetCat(q, d, hint){
+  if(hint && (hint === 'coins' || hint === 'kr_stocks' || hint === 'us_stocks')) return hint;
+  if(d && d.kind === 'coin') return 'coins';
+  const qq = String(q || '').toUpperCase();
+  if(qq.endsWith('.KS') || qq.endsWith('.KQ')) return 'kr_stocks';
+  const info = chatQueryTag[qq];
+  if(info){ const c = chatCatFromTag(info.tag); if(c) return c; }
+  if(qq.indexOf('^') === 0) return 'us_stocks';
+  return /^[A-Z]{1,5}$/.test(qq) ? 'us_stocks' : 'coins';
+}
+function chatCacheData(q, d){ chatDataCache[String(q || '').toUpperCase()] = { ts: Date.now(), data: d }; }
+function chatLookupKnownData(q){
+  const key = String(q || '').toUpperCase();
+  if(lastData && currentQuery && String(currentQuery).toUpperCase() === key) return lastData;
+  const c = chatDataCache[key];
+  if(c && c.data && (Date.now() - c.ts) < 180000) return c.data;
+  try{
+    const cc = clientAnalyzeCache[key];
+    if(cc && cc.data && (Date.now() - cc.ts) < 120000) return cc.data;
+  }catch(_){}
+  return null;
+}
+async function chatFetchAnalyze(q){
+  const res = await fetch('api/analyze?q=' + encodeURIComponent(q));
+  const js = await res.json();
+  if(!js || !js.ok || !js.data) throw new Error((js && js.error) || 'analyze error');
+  chatCacheData(q, js.data);
+  try{ clientAnalyzeCache[String(q).toUpperCase()] = { ts: Date.now(), data: js.data }; }catch(_){}
+  return js.data;
+}
+function chatCurrentTarget(){
+  if(chatLastStock && chatLastStock.q && chatLastStock.d && chatLastStock.screenQuery === currentQuery) return { q: chatLastStock.q, d: chatLastStock.d, mode: chatLastStock.mode || 'swing', fromChat: true };
+  if(lastData && currentQuery) return { q: currentQuery, d: lastData, mode: (currentMode === 'swing_long') ? 'long' : (currentMode || 'swing'), fromChat: false };
+  if(chatLastStock && chatLastStock.q && chatLastStock.d) return { q: chatLastStock.q, d: chatLastStock.d, mode: chatLastStock.mode || 'swing', fromChat: true };
+  return null;
+}
+
+// ── 화면(채팅창) ────────────────────────────────────────────────────────────
+function chatEnsureDom(){
+  if(chatInited) return;
+  chatInited = true;
+  chatRenderQuick();
+  const inp = document.getElementById('chat-input');
+  if(inp && inp.addEventListener) inp.addEventListener('keydown', function(e){ if(e && e.key === 'Enter' && !e.isComposing){ if(e.preventDefault) e.preventDefault(); chatSend(); } });
+  const ov = document.getElementById('chat-overlay');
+  if(ov && ov.addEventListener) ov.addEventListener('click', function(e){ if(e && e.target === ov) chatClose(); });
+}
+function chatRenderQuick(){
+  const box = document.getElementById('chat-quick');
+  if(!box) return;
+  box.innerHTML = CHAT_QUICK.map(function(q, i){ return '<button class="chat-chip" onclick="chatQuickByIndex(' + i + ')">' + _escHtml(q) + '</button>'; }).join('');
+}
+function chatScrollBottom(){
+  const box = document.getElementById('chat-msgs');
+  if(box){ try{ box.scrollTop = box.scrollHeight + 9999; }catch(_){} }
+}
+function chatRenderMsgs(){
+  const box = document.getElementById('chat-msgs');
+  if(!box) return;
+  box.innerHTML = chatMsgs.map(function(m){
+    if(m.role === 'me') return '<div class="chat-row me"><div class="chat-bubble">' + m.html + '</div></div>';
+    const acts = (m.actIdx && m.actIdx.length)
+      ? '<div class="chat-actions">' + m.actIdx.map(function(i){ const a = chatActionList[i]; return '<button class="chat-act" onclick="chatActClick(' + i + ')">' + _escHtml(a.label) + '</button>'; }).join('') + '</div>'
+      : '';
+    return '<div class="chat-row bot"><div class="chat-col"><div class="chat-bubble">' + mdFormat(m.html) + '</div>' + acts + '</div></div>';
+  }).join('');
+  chatScrollBottom();
+}
+function chatPushMsg(role, html){
+  chatMsgs.push({ role: role, html: html, actIdx: [] });
+  chatRenderMsgs();
+}
+function chatPushBot(html, actions){
+  const idx = [];
+  (actions || []).forEach(function(a){ chatActionList.push(a); idx.push(chatActionList.length - 1); });
+  chatMsgs.push({ role: 'bot', html: html, actIdx: idx });
+  chatRenderMsgs();
+}
+function chatTyping(text){
+  const id = ++chatTypingSeq;
+  chatMsgs.push({ role: 'bot', html: _escHtml(text), actIdx: [], typingId: id });
+  chatRenderMsgs();
+  return id;
+}
+function chatRemoveTyping(id){
+  for(let i = chatMsgs.length - 1; i >= 0; i--){
+    if(chatMsgs[i].typingId === id){ chatMsgs.splice(i, 1); break; }
+  }
+  chatRenderMsgs();
+}
+function chatGreetingHtml(){
+  const tgt = chatCurrentTarget();
+  const curTxt = (tgt && tgt.d) ? ('지금 화면에 열린 **' + _escHtml(chatDisplayName(tgt.d)) + '** 기준으로 바로 대답해드려요. 다른 종목은 이름을 함께 적어 주세요.') : '궁금한 종목 이름을 함께 적어 주세요. 예) "삼성전자 사도 돼?"';
+  return '안녕하세요! 효도타점 도우미예요 😊\n어려운 말 없이, 효도타점이 계산한 숫자 그대로 쉽게 알려드릴게요.\n' + curTxt + '\n\n아래 버튼을 누르거나 **"삼성전자 사도 돼?"**, **"비트코인 얼마에 사?"**처럼 물어봐 주세요.\n\n※ 계산 결과를 쉽게 풀어드린 참고 안내예요. 투자 결정과 책임은 본인에게 있어요.';
+}
+function chatOpen(){
+  chatEnsureDom();
+  const ov = document.getElementById('chat-overlay');
+  if(ov) ov.classList.remove('hidden');
+  const fab = document.getElementById('chat-fab');
+  if(fab) fab.classList.add('hidden');
+  try{ chatEnsureAliases(); }catch(_){}
+  if(!chatMsgs.length) chatPushBot(chatGreetingHtml(), []);
+  chatScrollBottom();
+}
+function chatClose(){
+  const ov = document.getElementById('chat-overlay');
+  if(ov) ov.classList.add('hidden');
+  const fab = document.getElementById('chat-fab');
+  if(fab) fab.classList.remove('hidden');
+}
+function chatOpenStock(q, mode, catHint){
+  q = String(q || '').trim();
+  if(!q) return;
+  let cat = catHint || '';
+  if(!cat){
+    const info = chatQueryTag[q.toUpperCase()];
+    if(info) cat = chatCatFromTag(info.tag);
+  }
+  if(!cat || (cat !== 'coins' && cat !== 'kr_stocks' && cat !== 'us_stocks')){
+    cat = chatTargetCat(q, null, '');
+  }
+  currentCat = cat;
+  if(mode && (mode === 'scalp' || mode === 'day' || mode === 'swing' || mode === 'long')) currentMode = mode;
+  const btns = document.querySelectorAll('.cat-btn');
+  for(let i = 0; i < btns.length; i++){ if(btns[i].classList) btns[i].classList.remove('active'); }
+  const idMap = { coins: 'c-coins', kr_stocks: 'c-kr', us_stocks: 'c-us' };
+  const cbtn = document.getElementById(idMap[cat]);
+  if(cbtn && cbtn.classList) cbtn.classList.add('active');
+  ['main','picks','race','holds','auto','paper','journal','alerts'].forEach(function(v){
+    const el = document.getElementById('view-' + v);
+    if(el) el.classList.add('hidden');
+  });
+  const vm = document.getElementById('view-main');
+  if(vm) vm.classList.remove('hidden');
+  chatClose();
+  runAnalyze(q);
+}
+
+// ── 종목 답변 · 후속 버튼 ───────────────────────────────────────────────────
+function chatStockActions(q, d, mk, intent, cat){
+  const nm = chatDisplayName(d);
+  const acts = [];
+  acts.push({ label: '📱 ' + nm + ' 화면으로 보기', type: 'open', q: q, mode: mk, cat: cat });
+  if(intent === 'buy' || intent === 'plan'){
+    if(mk !== 'day') acts.push({ label: '⚡ 단타 기준으로 보기', type: 'ask', q: q, mode: 'day', intent: intent, cat: cat, text: '단타 기준으로 다시 알려줘' });
+    if(mk !== 'swing') acts.push({ label: '🌊 스윙 기준으로 보기', type: 'ask', q: q, mode: 'swing', intent: intent, cat: cat, text: '스윙 기준으로 다시 알려줘' });
+    if(intent === 'buy') acts.push({ label: '얼마에 사서 얼마에 팔아요?', type: 'send', text: '얼마에 사서 얼마에 팔아요?' });
+    else acts.push({ label: '지금 사도 될까요?', type: 'send', text: '지금 사도 될까요?' });
+    acts.push({ label: '위험한 건 없나요?', type: 'send', text: '위험한 건 없나요?' });
+  } else if(intent === 'risk' || intent === 'avg'){
+    acts.push({ label: '지금 사도 될까요?', type: 'send', text: '지금 사도 될까요?' });
+    acts.push({ label: '얼마에 사서 얼마에 팔아요?', type: 'send', text: '얼마에 사서 얼마에 팔아요?' });
+  } else {
+    acts.push({ label: '지금 사도 될까요?', type: 'send', text: '지금 사도 될까요?' });
+    acts.push({ label: '얼마에 사서 얼마에 팔아요?', type: 'send', text: '얼마에 사서 얼마에 팔아요?' });
+    acts.push({ label: '위험한 건 없나요?', type: 'send', text: '위험한 건 없나요?' });
+  }
+  return acts;
+}
+function chatHandleStock(q, d, mk, intent, catHint){
+  const cat = chatTargetCat(q, d, catHint);
+  let html = '';
+  if(intent === 'avg') html = chatBuildAvg(d, mk, q);
+  else if(intent === 'risk') html = chatBuildRisk(d, mk);
+  else if(intent === 'plan') html = chatBuildPlan(d, mk);
+  else if(intent === 'buy') html = chatBuildBuy(d, mk);
+  else html = chatBuildOverview(d, mk);
+  chatLastStock = { q: q, d: d, mode: mk, screenQuery: currentQuery };
+  chatPushBot(html, chatStockActions(q, d, mk, intent, cat));
+}
+
+// ── 추천 종목 답변 ──────────────────────────────────────────────────────────
+async function chatGetPicks(sub){
+  if(picksCache && typeof picksCache === 'object' && picksCache[sub] && (((picksCache[sub].scalp || []).length) || ((picksCache[sub].swing || []).length))){
+    return picksCache[sub];
+  }
+  const res = await fetch('api/picks?sub=' + encodeURIComponent(sub));
+  const js = await res.json();
+  if(!js || !js.ok) throw new Error((js && js.error) || 'picks error');
+  if(!picksCache || typeof picksCache !== 'object') picksCache = {};
+  picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [] };
+  return picksCache[sub];
+}
+function chatPickSwitchActions(sub, cat){
+  const subs = [['coins', '코인'], ['kr_stocks', '한국주식'], ['us_stocks', '미국주식']];
+  const catName = cat === 'swing' ? '스윙' : '단타';
+  const out = [];
+  subs.forEach(function(x){ if(x[0] !== sub) out.push({ label: x[1] + ' ' + catName + ' 추천', type: 'picks', sub: x[0], cat: cat }); });
+  out.push(cat === 'swing' ? { label: '단타 추천도 보기', type: 'picks', sub: sub, cat: 'scalp' } : { label: '스윙 추천도 보기', type: 'picks', sub: sub, cat: 'swing' });
+  return out;
+}
+function chatLooksLikePicks(norm){
+  if(/추천|뭐가좋|뭐살까|뭐사요|뭐사|종목알려|골라/.test(norm)) return true;
+  if(/(단타|스윙|초단타|장기)/.test(norm) && /좋은|좋아요|좋은거|보여줘|보여줘요|알려줘/.test(norm)) return true;
+  return false;
+}
+function chatPickSubFromText(norm){
+  if(/한국주식|국내주식|코스피|코스닥|국장/.test(norm)) return 'kr_stocks';
+  if(/미국주식|미장|나스닥|뉴욕|미국거/.test(norm)) return 'us_stocks';
+  if(/코인|비트|알트|업비트|빗썸/.test(norm)) return 'coins';
+  if(currentCat === 'kr_stocks') return 'kr_stocks';
+  if(currentCat === 'us_stocks') return 'us_stocks';
+  if(currentCat === 'coins') return 'coins';
+  if(typeof currentPickSub === 'string' && currentPickSub) return currentPickSub;
+  return 'coins';
+}
+async function chatDoPicks(sub, cat, rawText){
+  chatLastStock = null;
+  const marketName = ({ coins: '코인', kr_stocks: '한국주식', us_stocks: '미국주식' })[sub] || '코인';
+  const catName = cat === 'swing' ? '스윙' : '단타';
+  const typ = chatTyping('📊 ' + marketName + ' ' + catName + ' 추천을 찾는 중이에요... (잠깐만요, 10~20초 걸릴 수 있어요)');
+  let pd = null;
+  let failed = false;
+  try{ pd = await chatGetPicks(sub); }catch(e){ failed = true; }
+  chatRemoveTyping(typ);
+  if(failed || !pd){
+    chatPushBot('추천 종목을 불러오지 못했어요. 잠시 후 다시 물어봐 주세요.', chatPickSwitchActions(sub, cat));
+    return;
+  }
+  const list = (pd[cat] || []).slice(0, 5);
+  if(!list.length){
+    chatPushBot('아직 조건에 맞는 **' + marketName + ' ' + catName + ' 추천**이 없어요.\n장이 잠잠할 때는 억지로 안 보여줘요. 잠시 뒤 다시 물어봐 주세요!', chatPickSwitchActions(sub, cat));
+    return;
+  }
+  const lines = list.map(function(it, i){
+    const rk = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '.'));
+    const up = Number(it.chg_pct) >= 0;
+    const badges = [];
+    if(it.is_kimchi) badges.push('🌶️ 김치');
+    if(it.mcap_badge) badges.push(it.mcap_badge);
+    const probTxt = it.prob ? (' · 상승확률 ' + it.prob + '%') : '';
+    const st = it.status_txt ? ('\n   ' + _escHtml(it.status_txt)) : '';
+    const metaRaw = String(it.meta || '');
+    const meta = metaRaw ? ('\n   ' + _escHtml(metaRaw.length > 90 ? metaRaw.slice(0, 90) + '…' : metaRaw)) : '';
+    return rk + ' **' + _escHtml(it.name) + '** — ' + _escHtml(it.price_txt) + ' (' + (up ? '+' : '') + it.chg_pct + '%)' + probTxt
+      + (badges.length ? ('\n   ' + _escHtml(badges.join(' · '))) : '') + st + meta;
+  }).join('\n\n');
+  const html = '📊 **' + marketName + ' ' + catName + ' 추천**이에요. (거래량 활발한 종목 기준)\n\n' + lines + '\n\n👉 아래 버튼으로 그 종목 화면에 바로 가 볼 수 있어요.';
+  const acts = [];
+  list.slice(0, 3).forEach(function(it){
+    acts.push({ label: '📱 ' + it.name + ' 화면 보기', type: 'open', q: it.query, mode: cat === 'swing' ? 'swing' : 'day', cat: sub });
+  });
+  chatPickSwitchActions(sub, cat).forEach(function(a){ acts.push(a); });
+  chatPushBot(html, acts);
+}
+
+// ── 질문 처리 흐름 ──────────────────────────────────────────────────────────
+function chatDoAsk(q, mode, intent, cat){
+  return (async function(){
+    let d = chatLookupKnownData(q);
+    if(!d){
+      const typ = chatTyping('🔎 다시 불러오는 중이에요... 잠깐만요!');
+      try{ d = await chatFetchAnalyze(q); }
+      catch(e){ chatRemoveTyping(typ); chatPushBot('앗, 정보를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.', []); return; }
+      chatRemoveTyping(typ);
+    }
+    chatHandleStock(q, d, mode || 'swing', intent || 'plan', cat || chatTargetCat(q, d, ''));
+  })();
+}
+function chatPushTerm(term){
+  const isRisk = (term.id === 'kimchi' || term.id === 'lowcap' || term.id === 'delisting' || term.id === 'kimp');
+  const acts = isRisk
+    ? [{ label: '위험한 건 없나요?', type: 'send', text: '위험한 건 없나요?' }, { label: '지금 사도 될까요?', type: 'send', text: '지금 사도 될까요?' }]
+    : [{ label: '지금 사도 될까요?', type: 'send', text: '지금 사도 될까요?' }, { label: '얼마에 사서 얼마에 팔아요?', type: 'send', text: '얼마에 사서 얼마에 팔아요?' }];
+  chatPushBot('📖 **' + term.title + '** 쉽게 말하면\n\n' + term.ans, acts);
+}
+function chatAnswerHoldingsList(){
+  const hs = (typeof getAllHoldings === 'function') ? getAllHoldings() : [];
+  if(!hs.length){
+    chatPushBot('💼 아직 저장된 보유 종목이 없어요.\n\n종목 화면의 **💼 내 평단가 점검 (익절·물타기·손절)** 칸에 사신 가격을 넣으면 여기에 자동으로 모여요!', []);
+    return;
+  }
+  const clean = function(h){ return String(h.name || h.query).replace(/\s*\([0-9]{6}\.(?:KS|KQ)\)\s*$/i, ''); };
+  const lines = hs.slice(0, 8).map(function(h){ return '• **' + _escHtml(clean(h)) + '** — 평단가 ' + chatFmtPrice(h.avg, h.currency || 'KRW'); });
+  const acts = hs.slice(0, 4).map(function(h){ const nm = clean(h); return { label: nm + ' 평단가 알려줘', type: 'ask', q: h.query, mode: 'swing', intent: 'avg', cat: chatTargetCat(h.query, null, ''), text: nm + ' 평단가 알려줘' }; });
+  chatPushBot('💼 지금 저장된 내 보유 종목이에요.\n\n' + lines.join('\n') + '\n\n궁금한 종목 버튼을 누르면 평단가 기준으로 어떻게 할지 알려드릴게요.', acts);
+}
+function chatLooksLikeStockQuestion(norm){
+  return /사도|살까|사야|매수|얼마|가격|타점|매수존|손절|목표가|팔아|익절|위험|조심|괜찮|안전|평단|물타|본전|손익|어때|지금|어떄|분석|전망|김치|저시총|상폐|유의|기준|볼까|알려/.test(norm);
+}
+async function chatProcess(text){
+  const raw = String(text || '').trim();
+  const norm = _chatNorm(raw);
+  if(!norm) return;
+  await chatEnsureAliases();
+
+  // 1) 종목 감지 (이름·티커)
+  let found = chatFindStockInText(raw);
+  // 별칭이 더 긴 이름의 일부일 때(예: '퀀텀레일' 속 '퀀텀') 서버 검색으로 정확한 이름을 우선 확인
+  if(found && found.alias && !found.ascii){
+    const toks = raw.split(/[\s.,!?~'"`()\[\]{}<>·:;\-–—…]+/).filter(Boolean);
+    let ptok = '';
+    for(let ti = 0; ti < toks.length; ti++){
+      const nt = _chatNorm(toks[ti]);
+      if(nt.length > found.alias.length && nt.indexOf(found.alias) >= 0){
+        const rem = nt.replace(found.alias, '');
+        const tail = CHAT_STOP_WORDS.some(function(w){ return w.length >= 2 && rem.indexOf(w) >= 0; });
+        if(!tail){ ptok = toks[ti]; break; }
+      }
+    }
+    if(ptok){
+      let hit2 = null;
+      try{ hit2 = await chatSearchStockFallback(ptok, true); }catch(_){}
+      if(hit2 && hit2.query) found = hit2;
+    }
+  }
+  const isDefQ = /뭐야|뭔데|무슨|뜻|설명|이해|알려줘|뭐예요|뭐에요|뭐임|뭐지|의미/.test(norm);
+  const picksLike = chatLooksLikePicks(norm);
+  const term0 = chatFindTerm(norm);
+  const stockQLike = chatLooksLikeStockQuestion(norm);
+
+  const holdLike = /보유|내종목|가진종목/.test(norm);
+  const greetLike = /^(안녕|하이|헬로|반가|뭐할수있|뭐물어|도움말|사용법)/.test(norm);
+
+  // 1) 추천 질문 (예: '단타 추천 뭐가 좋아요?' · '미국주식 스윙 추천 보여줘')
+  if(picksLike){
+    const sub0 = chatPickSubFromText(norm);
+    const cat0 = (/스윙|장기/.test(norm)) ? 'swing' : 'scalp';
+    await chatDoPicks(sub0, cat0, raw);
+    return;
+  }
+
+  // 2) 종목을 못 찾았고, 용어/추천/보유 질문도 아니면 서버 검색으로 종목명 찾아보기
+  if(!found && !picksLike && !term0 && !holdLike && !greetLike){
+    const hint = chatTyping('🔎 종목을 찾아보는 중이에요...');
+    let hit = null;
+    try{ hit = await chatSearchStockFallback(raw); }catch(_){}
+    chatRemoveTyping(hint);
+    if(hit) found = hit;
+  }
+
+  // 3) 종목이 있으면 → 그 종목 분석 결과로 답변
+  if(found){
+    const q = found.query;
+    let d = chatLookupKnownData(q);
+    if(!d){
+      const typ = chatTyping('🔎 ' + (found.name || q) + ' 지금 상태를 불러오는 중이에요... 잠깐만요!');
+      try{ d = await chatFetchAnalyze(q); }
+      catch(e){ chatRemoveTyping(typ); chatPushBot('앗, ' + _escHtml(found.name || q) + ' 정보를 불러오지 못했어요. 잠시 후 다시 물어봐 주세요.', []); return; }
+      chatRemoveTyping(typ);
+    }
+    const mk = chatDetectMode(raw, q);
+    const intent = chatDetectIntent(raw);
+    const catHint = chatCatFromTag(found.tag || '') || chatTargetCat(q, d, chatCatFromTag((chatQueryTag[q.toUpperCase()] || {}).tag || ''));
+    chatHandleStock(q, d, mk, intent, catHint);
+    return;
+  }
+
+  // 5) 용어 질문
+  if(term0 && (isDefQ || !stockQLike)){
+    chatPushTerm(term0);
+    return;
+  }
+
+  // 6) 화면에 열린 종목(또는 방금 물어본 종목) 기준 질문
+  if(stockQLike){
+    const tgt = chatCurrentTarget();
+    if(tgt){
+      const mk2 = chatDetectMode(raw, tgt.q);
+      const intent2 = chatDetectIntent(raw);
+      chatHandleStock(tgt.q, tgt.d, mk2, intent2, chatTargetCat(tgt.q, tgt.d, ''));
+      return;
+    }
+    chatPushBot('지금 화면에 열린 종목이 없어요 😅\n**삼성전자**, **비트코인**처럼 종목 이름을 함께 적어 주세요.\n예) "삼성전자 사도 돼?"', [
+      { label: '삼성전자 지금 어때?', type: 'send', text: '삼성전자 지금 어때?' },
+      { label: '비트코인 얼마에 사?', type: 'send', text: '비트코인 얼마에 사?' }
+    ]);
+    return;
+  }
+
+  // 7) 보유 종목 나열
+  if(holdLike){
+    chatAnswerHoldingsList();
+    return;
+  }
+
+  // 8) 인사말 · 도움말
+  if(greetLike){
+    chatPushBot(chatGreetingHtml(), []);
+    return;
+  }
+
+  // 9) 못 알아들음
+  chatPushBot('어떤 종목인지 아직 잘 못 알아들었어요 😅\n**삼성전자**, **비트코인**처럼 종목 이름을 넣어 다시 물어봐 주세요.\n예) "삼성전자 사도 돼?", "비트코인 얼마에 사?"', [
+    { label: '삼성전자 사도 돼?', type: 'send', text: '삼성전자 사도 돼?' },
+    { label: '비트코인 얼마에 사?', type: 'send', text: '비트코인 얼마에 사?' }
+  ]);
+}
+function chatAsk(text){
+  const t = String(text || '').trim();
+  if(!t) return Promise.resolve();
+  chatEnsureDom();
+  chatPushMsg('me', _escHtml(t));
+  chatChain = chatChain.then(function(){ return chatProcess(t); }).catch(function(){});
+  return chatChain;
+}
+function chatQuickByIndex(i){
+  return chatAsk(CHAT_QUICK[i]);
+}
+function chatSend(){
+  const inp = document.getElementById('chat-input');
+  if(!inp) return Promise.resolve();
+  const v = String(inp.value || '').trim();
+  if(!v) return Promise.resolve();
+  inp.value = '';
+  return chatAsk(v);
+}
+function chatActClick(i){
+  const a = chatActionList[i];
+  if(!a) return Promise.resolve();
+  if(a.type === 'open'){ chatOpenStock(a.q, a.mode, a.cat); return Promise.resolve(); }
+  if(a.type === 'close'){ chatClose(); return Promise.resolve(); }
+  if(a.type === 'send'){ return chatAsk(a.text || a.label); }
+  if(a.type === 'picks'){
+    chatPushMsg('me', _escHtml(a.text || a.label));
+    chatChain = chatChain.then(function(){ return chatDoPicks(a.sub, a.cat); }).catch(function(){});
+    return chatChain;
+  }
+  if(a.type === 'ask'){
+    chatPushMsg('me', _escHtml(a.text || a.label));
+    chatChain = chatChain.then(function(){ return chatDoAsk(a.q, a.mode, a.intent, a.cat); }).catch(function(){});
+    return chatChain;
+  }
+  return Promise.resolve();
 }
 </script>
 </body>

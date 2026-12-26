@@ -1,6 +1,7 @@
 import concurrent.futures
 import copy
 import datetime
+import gc
 import json
 import math
 import os
@@ -140,6 +141,27 @@ _MACRO_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 _UPBIT_LIST_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
 _MCAP_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}}
 
+# ── 캐시 상한 (Render 무료 512MB 서버 메모리 보호) ────────────────────────────
+# 장시간 켜 둬도 캐시가 계속 불어나지 않도록 항목 수 상한과 나이 제한을 둔다.
+_MAX_FUTURES = 200      # OKX 선물 심리 캐시
+_MAX_LIQ = 200          # CoinBoss 청산 자석 캐시
+_MAX_CG_SYM = 300       # CoinGecko 티커별 시총 캐시
+_MAX_KR_EXTRA = 300     # 네이버 종목 시총 보충 캐시
+_MAX_PICK_ITEMS = 60    # 추천 후보 저장소(분류별)
+_MAX_ANALYZE = 60       # 분석 결과 캐시(항목당 약 170KB)
+
+
+def _prune_ts_cache(cache: Dict[str, Any], max_items: int, max_age: Optional[float] = None) -> None:
+    """{"키": {"ts": 저장시각, ...}} 캐시에서 오래된 항목부터 지운다(나이 제한 → 항목 수 상한 순)."""
+    now = time.time()
+    if max_age is not None:
+        for k in [k for k, v in list(cache.items()) if now - float((v or {}).get("ts") or 0.0) > max_age]:
+            cache.pop(k, None)
+    over = len(cache) - max_items
+    if over > 0:
+        for k in sorted(cache, key=lambda x: float((cache.get(x) or {}).get("ts") or 0.0))[:over]:
+            cache.pop(k, None)
+
 
 def get_coin_mcap_map() -> Dict[str, float]:
     """CoinLore 시총 상위 1,000개(symbol → USD 시총). 10분 캐시."""
@@ -209,7 +231,7 @@ def get_coin_mcap_map() -> Dict[str, float]:
 # ── 시총 상세(CoinGecko 우선 → CoinLore 폴백) ────────────────────────────────
 # CoinGecko는 무료 API라 요청이 몰리면 429가 날 수 있어, 429가 나면 2분간 쉬고
 # 이미 받아 둔 맵(CoinGecko 상위 1,000 · CoinLore 상위 1,000)으로 계속 동작한다.
-_CG_SYM_CACHE: Dict[str, Any] = {"ts": {}, "data": {}, "fail_until": 0.0}
+_CG_SYM_CACHE: Dict[str, Any] = {"data": {}, "fail_until": 0.0}
 
 
 def _cg_markets(params: Dict[str, Any], timeout: float = 4.5) -> Optional[List[Dict[str, Any]]]:
@@ -254,7 +276,7 @@ def get_coingecko_symbols(symbols: List[str], max_age: float = 600.0) -> Dict[st
     need: List[str] = []
     for u in want:
         ent = _CG_SYM_CACHE["data"].get(u)
-        if ent and now - float(_CG_SYM_CACHE["ts"].get(u) or 0.0) < max_age:
+        if ent and now - float(ent.get("ts") or 0.0) < max_age:
             out[u] = ent
         elif u not in need:
             need.append(u)
@@ -274,8 +296,8 @@ def get_coingecko_symbols(symbols: List[str], max_age: float = 600.0) -> Dict[st
                 if row["mcap_usd"] > 0:
                     got[sym] = row
         for u, ent in got.items():
-            _CG_SYM_CACHE["data"][u] = ent
-            _CG_SYM_CACHE["ts"][u] = now
+            _CG_SYM_CACHE["data"][u] = {**ent, "ts": now}
+        _prune_ts_cache(_CG_SYM_CACHE["data"], _MAX_CG_SYM, 1800.0)
         for u in need:
             if u in got:
                 out[u] = got[u]
@@ -286,7 +308,7 @@ def _lookup_coin_mcap_cached(coin: str) -> Dict[str, Any]:
     """네트워크 없이 캐시만으로 코인 시총 조회: CoinGecko 티커별 → CoinLore 상위 1,000."""
     c = str(coin or "").upper()
     ent = _CG_SYM_CACHE["data"].get(c)
-    if ent and time.time() - float(_CG_SYM_CACHE["ts"].get(c) or 0.0) < 600:
+    if ent and time.time() - float(ent.get("ts") or 0.0) < 600:
         return {"mcap_usd": ent["mcap_usd"], "rank": ent.get("rank"), "src": "coingecko"}
     cl = _MCAP_CACHE.get("map") or {}
     if c in cl:
@@ -1091,6 +1113,8 @@ def fetch_okx_futures_sentiment(coin: str, meta: Optional[Dict[str, Any]] = None
     except Exception:
         data = None
     _FUTURES_CACHE[key] = {"ts": now, "data": data}
+    if len(_FUTURES_CACHE) > _MAX_FUTURES:
+        _prune_ts_cache(_FUTURES_CACHE, _MAX_FUTURES, 1800.0)
     return data
 
 
@@ -1189,6 +1213,8 @@ def fetch_coinboss_liq_heatmap(coin: str, meta: Optional[Dict[str, Any]] = None)
     except Exception:
         data = None
     _LIQ_CACHE[key] = {"ts": now, "data": data}
+    if len(_LIQ_CACHE) > _MAX_LIQ:
+        _prune_ts_cache(_LIQ_CACHE, _MAX_LIQ, 1800.0)
     return data
 
 
@@ -1510,6 +1536,8 @@ def get_kr_stock_mcap_eok(symbol: str) -> Optional[float]:
                 eok = _parse_krw_cap_text(it.get("value"))
                 if eok:
                     _KR_EXTRA_MCAP[code] = {"ts": time.time(), "eok": eok}
+                    if len(_KR_EXTRA_MCAP) > _MAX_KR_EXTRA:
+                        _prune_ts_cache(_KR_EXTRA_MCAP, _MAX_KR_EXTRA, 3600.0)
                     return eok
     except Exception:
         pass
@@ -3552,14 +3580,6 @@ def _fib_overlap_hits(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL,
     return hits
 
 
-def _fib_overlap_tag(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "buy") -> str:
-    """매수존·목표가 라벨에 붙는 피보 겹침 문구. 1개면 📐 피보 겹침, 2개 이상이면 📐 피보 2중 겹침."""
-    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
-    if not hits:
-        return ""
-    return " · 📐 피보 2중 겹침" if len(hits) >= 2 else " · 📐 피보 겹침"
-
-
 def _fib_overlap_paren(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "buy") -> str:
     """타점 이름 뒤 괄호: ' (📐 피보 겹침)' / ' (📐 피보 2중 겹침)' / ''."""
     hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
@@ -3571,22 +3591,6 @@ def _fib_overlap_paren(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL
 def _fib_ratio_txt(rt: float) -> str:
     """피보 비율을 보기 좋게: 1.0·0.5·0.618·1.272·1.618."""
     return f"{rt:.1f}" if abs(rt - round(rt)) < 1e-9 else f"{rt:g}"
-
-
-def _fib_overlap_note(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "target") -> str:
-    """목표가 설명에 자연스럽게 녹이는 문구. 예: ' · 📐 피보 겹침 (3점 확장 1.0배)'."""
-    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
-    if not hits:
-        return ""
-    parts = []
-    for h in hits:
-        rt = _fib_ratio_txt(h["ratio"])
-        if h["kind"] == "ext":
-            parts.append(f"3점 확장 {rt}배")
-        else:
-            parts.append(("눌림 지지 " if h["role"] == "support" else "반등 저항 ") + rt)
-    head = "📐 피보 2중 겹침" if len(hits) >= 2 else "📐 피보 겹침"
-    return f" · {head} ({' · '.join(parts)})"
 
 
 def _fib_support_below(fib_ref: Any):
@@ -5724,8 +5728,8 @@ def _merge_pick_store(sub: str, pairs: List[tuple]) -> Dict[str, Any]:
         if not q:
             continue
         items[q] = {"ts": now, "scalp": sc_i, "swing": sw_i}
-    for q in [k for k, v in list(items.items()) if now - float(v.get("ts") or 0.0) > _PICKS_ITEM_TTL]:
-        items.pop(q, None)
+    for st_ in _PICKS_ITEM_STORE.values():
+        _prune_ts_cache(st_["items"], _MAX_PICK_ITEMS, _PICKS_ITEM_TTL)
     vals = list(items.values())
     if sub == "coins":
         key_fn = lambda x: (x["score"], x.get("vol_krw") or 0)
@@ -5875,6 +5879,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 ei = _calc_pick_entry(c15, c1d, cur_p, fmt_krw_str)
                 mult = usdkrw_p if sym == "BTC" else 1.0
                 wi = _calc_swing_entry(c1d, cur_p, fmt_krw_str, is_coin=True, is_btc=(sym == "BTC"), mult=mult)
+                del c15, c1d   # 종목 처리 끝 → 캔들 목록 즉시 해제
                 listing_badge = coin_listing_badge(t)
                 # 김치코인 · 저시총 위험 배지 + 스윙 감점·상승확률 상한
                 mdet = _lookup_coin_mcap_cached(sym)
@@ -5909,7 +5914,10 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             c_res = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
-        return _merge_pick_store("coins", c_res)
+        out = _merge_pick_store("coins", c_res)
+        del futs, c_res, top_coins, top_only, pool_items, ranked, filtered
+        gc.collect()
+        return out
 
     if sub == "kr_stocks":
         # 대형 우량주 6개 + 코스닥·코스피 거래대금 상위 중소형주(quantTop)를 평소 스캔에도 섞는다
@@ -6009,6 +6017,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                         wi = {"status_code": "low", "status_txt": f"🟡 1차 매수존 아래 · {b1_range} 확인", "score_adj": 5}
             except Exception:
                 pass
+            del c15, c1d   # 종목 처리 끝 → 캔들 목록 즉시 해제
             base = {
                 "query": sym, "name": nm,
                 "price_txt": fmt_fn(last),
@@ -6050,7 +6059,10 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
-    return _merge_pick_store(sub, rows)
+    out = _merge_pick_store(sub, rows)
+    del futs, rows, cands
+    gc.collect()
+    return out
 
 
 @app.get("/api/picks")
@@ -6102,6 +6114,9 @@ def _warm_picks_bg():
             except Exception:
                 pass
             time.sleep(1.5)
+        for st_ in _PICKS_ITEM_STORE.values():
+            _prune_ts_cache(st_["items"], _MAX_PICK_ITEMS, _PICKS_ITEM_TTL)
+        gc.collect()   # 딥 스캔 한 사이클 끝 → 임시 객체 정리
         time.sleep(180)
 
 
@@ -6719,9 +6734,7 @@ def api_analyze():
             return jsonify(ok=True, data=ent["data"])
         data = analyze_for_parents(q)
         _ANALYZE_CACHE[key] = {"ts": now, "data": data}
-        if len(_ANALYZE_CACHE) > 150:
-            oldest = min(_ANALYZE_CACHE.keys(), key=lambda k: _ANALYZE_CACHE[k]["ts"])
-            _ANALYZE_CACHE.pop(oldest, None)
+        _prune_ts_cache(_ANALYZE_CACHE, _MAX_ANALYZE, 180.0)
         return jsonify(ok=True, data=data)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400

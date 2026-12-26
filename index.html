@@ -802,15 +802,9 @@ function setMode(m){
       wkl.innerHTML = h;
       wkl.style.display = h ? '' : 'none';
     }
-    const fh = flowKeyLineHtml(lastData, currentMode);
-    const fkl = document.getElementById('flow-key-line');
-    if(fkl){
-      fkl.innerHTML = fh;
-      fkl.style.display = fh ? '' : 'none';
-    }
     const fsb = document.getElementById('final-summary-box');
     if(fsb && fsb.dataset.hasSummary !== '1'){
-      fsb.style.display = (h || fh) ? '' : 'none';
+      fsb.style.display = h ? '' : 'none';
     }
   }
 }
@@ -1350,70 +1344,16 @@ function _patternEasyLines(d){
   const items = rows.map(r => `<div style="display:flex;align-items:flex-start;gap:5px;line-height:1.5"><span>${iconOf(r.bias)}</span><span style="color:${toneOf(r.bias)};font-weight:700">${r.desc}${r.tfs.length ? ` <span style="color:var(--faint);font-weight:600">(${r.tfs.join('·')})</span>` : ''}</span></div>`).join('');
   return `<div style="font-weight:800;color:var(--text)">📐 차트 모양</div><div style="display:flex;flex-direction:column;gap:3px;margin-top:3px">${items}</div>`;
 }
-// ── 💧 수급·힘·변동성 (2026-12-26): VWAP·OBV·큰손봉 / ADX·MACD 막대 / ATR — 어른 눈높이 요약 ──
+// ── 수급·힘·변동성 (2026-12-26): VWAP·OBV·큰손봉 / ADX·MACD 막대 / ATR — 흐름 노드·톤 헬퍼
+//    (별도 수급·힘·변동성 박스는 중복이라 제거. 매수존·목표가 카드의 흔들림·큰 손 한 줄 참고에만 사용)
 function _flowNode(d, mode){
   const fm = d && d.flow;
   if(!fm) return null;
   const k = _tlModeKey(mode);
   return fm[k] || fm.day || null;
 }
-function _flowModeTfLabel(mode){
-  const k = _tlModeKey(mode);
-  return k === 'scalp' ? '5분봉' : (k === 'day' ? '15분봉' : (k === 'swing' ? '일봉' : '주봉'));
-}
-function _flowBitsHtml(bits){
-  return bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
-}
 function _flowTone(t){
   return t === 'bull' ? 'var(--green)' : (t === 'bear' ? 'var(--red)' : (t === 'warn' ? 'var(--amber)' : 'var(--quiet)'));
-}
-function _easyPx(v, cur){
-  const n = Number(v);
-  if(!(n > 0)) return '-';
-  if(cur === 'USD') return fmtHoldPrice(n, cur);
-  if(n >= 1000000) return Math.round(n/10000).toLocaleString('ko-KR') + '만 원';
-  if(n >= 100000){ const m = Math.round(n/100) / 100; return m.toLocaleString('ko-KR', {maximumFractionDigits:2}) + '만 원'; }
-  return fmtHoldPrice(n, cur);
-}
-function flowKeyLineHtml(d, mode){
-  const f = _flowNode(d, mode);
-  if(!f) return '';
-  const e = f.easy || {};
-  const cur = (d && d.currency) || 'KRW';
-  const rows = [];
-  // 💧 수급 — 돈 들어온 평균선·큰 손 매집을 쉬운 한 문장으로
-  const sup = e.supply || {};
-  let supTxt = sup.text || '';
-  if(!supTxt){
-    const vwap = f.vwap || {}, obv = f.obv || {};
-    supTxt = [vwap.text, obv.text].filter(Boolean).join(' · ');
-  }
-  if(supTxt) rows.push({icon:'💧', label:'수급', tone:_flowTone(sup.type || ((f.vwap && f.vwap.above != null) ? (f.vwap.above ? 'bull' : 'bear') : 'neu')), text:supTxt});
-  // 🐋 큰 손 자리 — 최근 세력봉 기준선·바닥선
-  const wh = e.whale || null;
-  const w = f.whale;
-  if(wh && wh.text) rows.push({icon:'🐋', label:'큰 손 자리', tone:_flowTone(wh.type), text:wh.text});
-  else if(w && w.mid != null){
-    const ago = Number(w.ago || 0);
-    rows.push({icon:'🐋', label:'큰 손 자리', tone:'var(--quiet)', text:`큰 손 들어온 봉은 ${ago === 0 ? '지금 봉' : ago + '봉 전'}이에요 (기준선 ${_easyPx(w.mid, cur)}, 바닥 ${_easyPx(w.low, cur)})`});
-  }
-  // 🧭 힘 — ADX(횡보/추세힘) + MACD 막대
-  const st = e.strength || {};
-  let stTxt = st.text || '';
-  let stTone = st.type || (f.adx || {}).type;
-  if(!stTxt){
-    const adx = f.adx || {}, bar = f.macd_bar || {};
-    stTxt = [adx.text, bar.text].filter(Boolean).join(' · ');
-  }
-  if(stTxt) rows.push({icon:'🧭', label:'힘', tone:_flowTone(stTone), text:stTxt});
-  // 🌡️ 흔들림 — 평소 흔들림(ATR) 대비 손절 폭
-  const m = (d && d.modes && (d.modes[mode] || d.modes[_tlModeKey(mode)])) || {};
-  const ac = m.atr_check || {};
-  if(ac.text) rows.push({icon:'🌡️', label:'흔들림', tone:_flowTone(ac.type), text:ac.text});
-  else if(f.atr && f.atr.text) rows.push({icon:'🌡️', label:'흔들림', tone:'var(--quiet)', text:f.atr.text});
-  if(!rows.length) return '';
-  const rowHtml = rows.map(r => `<div style="display:flex;align-items:flex-start;gap:7px;line-height:1.55"><span style="flex-shrink:0;font-weight:800;color:var(--text)">${r.icon} ${r.label}</span><span style="color:${r.tone};font-weight:700">${r.text}</span></div>`).join('');
-  return `<div style="font-weight:800;color:var(--text);margin-top:4px">📊 수급 · 힘 · 변동성 <span style="font-weight:600;color:var(--quiet);font-size:12px">(${_flowModeTfLabel(mode)})</span></div><div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px">${rowHtml}</div>`;
 }
 // 📌 최종 지표 종합 정리 — 모드별 종합을 읽기 쉬운 문장 카드로
 function _sumBlocksHtml(es){
@@ -1429,11 +1369,11 @@ function _sumBlocksHtml(es){
     const tone = _flowTone(s.type);
     const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const body = s.desc || (s.title ? '' : (s.text || ''));
-    const pctTxt = (s.pct != null) ? `약 ${s.pct}%` : '';
+    const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     return `<div style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13.5px;font-weight:800;color:var(--text)">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px">${tf}</span></span>
-        ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0">${pctTxt}</span>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
+        ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0;white-space:nowrap;font-size:12px;padding:4px 9px">${pctTxt}</span>` : ''}
       </div>
       <div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${body}</div>
     </div>`;
@@ -1659,8 +1599,6 @@ function renderResult(d){
   const hasFinalSummary = !!(es.summary_scalp || es.summary_short || es.summary_swing || es.summary_long);
   const hasWaveKeyAny = _hasWaveKeyData(d);
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
-  const flowKeyNow = flowKeyLineHtml(d, currentMode);
-  const hasFlowAny = !!(d.flow && Object.keys(d.flow).length);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
@@ -1736,11 +1674,10 @@ function renderResult(d){
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
-      ${(hasFinalSummary || hasWaveKeyAny || hasFlowAny) ? `
-        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow && !flowKeyNow) ? 'display:none;' : ''}">
+      ${(hasFinalSummary || hasWaveKeyAny) ? `
+        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
           <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
           ${hasFinalSummary ? _sumBlocksHtml(es) : ''}
-          <div id="flow-key-line" style="font-size:13px;color:var(--text);line-height:1.65;margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.12);${flowKeyNow ? '' : 'display:none'}">${flowKeyNow}</div>
           ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 

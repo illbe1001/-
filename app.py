@@ -2604,7 +2604,8 @@ def _summarize_tf_group_core(
 
         tf_upper_txt = "1·5분" if is_scalp_grp else "5·15분"
         tf_all_txt = "1·5분" if is_scalp_grp else "1·5·15·60분"
-        pos_ref = f"위 진입 범위({entry_hint})" if entry_hint else "위 초단타·단타 진입 범위"
+        pos_name = "초단타" if is_scalp_grp else "단타"
+        pos_ref = f"{pos_name} 매수할 자리({entry_hint})" if entry_hint else "초단타·단타 매수할 자리"
 
         if upper_pct >= 56 and e_bull >= 2 and cdl_delta >= 0 and green_ok:
             return _mk_summary(
@@ -4402,7 +4403,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
                 "summary_scalp": summarize_tf_group(s_tfs[:2], "초단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["scalp"], atr_check=modes["scalp"].get("atr_check")),
-                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
+                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
                 "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
                 "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
                 **({"futures_sentiment": futures_sentiment} if futures_sentiment else {}),
@@ -4582,7 +4583,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
             "daily_candle": cdl_d,
             "summary_scalp": summarize_tf_group(s_tfs[:2], "초단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["scalp"], atr_check=modes["scalp"].get("atr_check")),
-            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
+            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
             "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
             "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
         },

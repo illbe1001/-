@@ -1647,17 +1647,6 @@ function renderResult(d){
     </div>
 
     <div class="card">
-      <h3 class="sec-title">지금 파동 위치 (월·주·일·15분)</h3>
-      <div class="row-list">
-        ${renderWaveRow('초장기 · 월봉', d.waves.monthly)}
-        ${renderWaveRow('큰 흐름 · 주봉', d.waves.weekly)}
-        ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
-        ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
-      </div>
-      ${renderGapsCard(d)}
-    </div>
-
-    <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
       ${(hasFinalSummary || hasWaveKeyAny) ? `
         <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
@@ -1692,6 +1681,17 @@ function renderResult(d){
         ${es.overlap_long && es.overlap_long.tags ? `<div style="font-size:13px;color:var(--quiet);margin:4px 0 8px;line-height:1.4">겹친 신호: ${es.overlap_long.tags.join(' · ')}</div>` : ''}
         ${renderTfGroup(es.long_tfs, 'tf-long', 0)}
       </details>
+    </div>
+
+    <div class="card">
+      <h3 class="sec-title">지금 파동 위치 (월·주·일·15분)</h3>
+      <div class="row-list">
+        ${renderWaveRow('초장기 · 월봉', d.waves.monthly)}
+        ${renderWaveRow('큰 흐름 · 주봉', d.waves.weekly)}
+        ${renderWaveRow('중기 흐름 · 일봉', d.waves.daily)}
+        ${renderWaveRow('단타 추세 · 15분봉', d.waves.m15)}
+      </div>
+      ${renderGapsCard(d)}
     </div>
   `;
 

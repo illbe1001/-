@@ -3978,8 +3978,12 @@ def calc_trendlines(
 ) -> Dict[str, Any]:
     """모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉) 상승 추세선(지지)·하락 추세선(저항).
     기존 피벗 고점(hs)·저점(ls) 2개 이상을 직선으로 이어 현재 봉까지 연장한 가격을 계산한다.
-    - 상승 추세선(지지): 최근 저점 2개 이상이 높아질 때(l2 > l1) — 현재가가 선 위면 '위에서 버티는 중', 아래면 '이탈 주의'
-    - 하락 추세선(저항): 최근 고점 2개 이상이 낮아질 때(h2 < h1) — 현재가가 선 위면 '돌파', 아래면 '아래 저항'
+    - 상승 추세선(지지): 최근 저점 2개 이상이 높아질 때(l2 > l1) — 선 위 'holding'(위에서 버팀/눌렸다가 지지 확인),
+      최근 1~5봉 안에 잠깐 이탈했다가 다시 위로 회복하면 state 'recovered', 선 아래면 'broken'(이탈 주의)
+    - 하락 추세선(저항): 최근 고점 2개 이상이 낮아질 때(h2 < h1) — 최근 1~5봉 안에 돌파 후 위에서 버티거나
+      눌림 지지를 확인하면 state 'breakout_hold'(돌파 후 지지 안착), 최근 1~5봉 안에 꼬리·종가로 뚫었다가 다시 선 아래로
+      내려오면 state 'fakeout'(가짜 돌파 · 추격 주의), 선 아래면 state 'near'(돌파 도전) 또는 'below'(아직 못 뚫음)
+    - status 필드는 기존 호환 값(상승: holding/broken, 하락: broken/below)을 그대로 유지하고, 세분화 상태는 state에 담는다.
     가격은 표시 통화 기준(코인은 KRW 환산 mult 적용). cur는 캔들 원 통화 기준 현재가.
     """
     specs: List[tuple] = [
@@ -4004,8 +4008,9 @@ def calc_trendlines(
 
     def _empty_line(kind: str) -> Dict[str, Any]:
         return {
-            "kind": kind, "valid": False, "price": None, "price_text": "", "status": "", "status_text": "",
+            "kind": kind, "valid": False, "price": None, "price_text": "", "status": "", "state": "", "status_text": "",
             "gap_pct": None, "just_broken": False, "bars_since_break": None, "label": "", "desc": "",
+            "breakout": False, "fakeout": False, "support_broken": False, "recovered": False, "retested": False,
         }
 
     result: Dict[str, Any] = {}
@@ -4034,28 +4039,58 @@ def calc_trendlines(
             line = float(p2["price"]) + slope * max(1, n - 1 - i2)
             if line > 0 and slope > 0:
                 below = price < line
-                bars_since = None
-                for back in range(0, min(5, n - 1)):
-                    idx = n - 1 - back
-                    ln = float(p2["price"]) + slope * (idx - i2)
-                    if float(sub[idx]["c"]) < ln:
-                        bars_since = back
+                look = min(6, n - 1)  # 최근 6봉(현재 봉 포함)의 선 대비 위치
+                ln_at = [float(p2["price"]) + slope * max(1, (n - 1 - b) - i2) for b in range(look)]
+                c_at = [float(sub[n - 1 - b]["c"]) for b in range(look)]
+                l_at = [float(sub[n - 1 - b]["l"]) for b in range(look)]
+                # 선 아래로 연속 종가 마감한 봉 수 (0 = 현재 종가가 선 위)
+                consec_below = 0
+                for b in range(look):
+                    if c_at[b] < ln_at[b]:
+                        consec_below += 1
                     else:
                         break
+                bars_since = (consec_below - 1) if below else None
                 disp = _disp(line)
-                st = "broken" if below else "holding"
+                # 최근 1~5봉 안에 선 아래로 내려갔다가 다시 위로 회복 (종가 기준)
+                recent_dip = any(c_at[b] < ln_at[b] for b in range(1, min(6, look)))
+                # 현재·직전 봉 저가가 선 부근(위 0.6% 이내)까지 눌렸다가 종가가 위에서 마감(지지 확인)
+                retested = bool((not below) and any(l_at[b] <= ln_at[b] * 1.006 for b in range(0, min(2, look))))
+                if below:
+                    st, state = "broken", "broken"
+                    just = bool(consec_below > 0 and (consec_below - 1) <= 3)
+                    status_text = "이탈 직후 주의" if just else "이탈 주의"
+                    desc_tail = "지금은 이 선 아래라 이탈 주의"
+                elif recent_dip:
+                    st, state = "holding", "recovered"
+                    just = False
+                    status_text = "잠깐 이탈했다가 다시 회복"
+                    desc_tail = "최근에 잠깐 선 아래로 내려갔다가 다시 위로 회복했어요"
+                elif retested:
+                    st, state = "holding", "holding"
+                    just = False
+                    status_text = "눌렸다가 지지 확인"
+                    desc_tail = "선 부근까지 눌렸다가 다시 위에서 지지를 받았어요"
+                else:
+                    st, state = "holding", "holding"
+                    just = False
+                    status_text = "위에서 버팀"
+                    desc_tail = "지금은 이 선 위에서 버팀"
                 up.update({
                     "valid": True,
                     "price": disp,
                     "price_text": _price_text(disp),
                     "status": st,
-                    "status_text": "이탈 주의" if below else "위에서 버티는 중",
+                    "state": state,
+                    "status_text": status_text,
+                    "support_broken": bool(below),
+                    "recovered": bool(state == "recovered"),
+                    "retested": bool(retested),
                     "gap_pct": round((price - line) / line * 100.0, 2),
-                    "just_broken": bool(below and bars_since is not None and bars_since <= 3),
-                    "bars_since_break": bars_since if below else None,
+                    "just_broken": just,
+                    "bars_since_break": bars_since,
                     "label": f"{tf_label} 상승 추세선",
-                    "desc": (f"{tf_label} 저점 2개 이상이 높아지며 올라온 지지선 {_price_text(disp)} · "
-                             + ("지금은 이 선 아래라 이탈 주의" if below else "지금은 이 선 위에서 버티는 중")),
+                    "desc": (f"{tf_label} 저점 2개 이상이 높아지며 올라온 지지선 {_price_text(disp)} · " + desc_tail),
                 })
 
         # ── 하락 추세선 (저항): 뒤 고점 < 앞 고점 ──
@@ -4068,27 +4103,67 @@ def calc_trendlines(
             line = float(p2["price"]) + slope * max(1, n - 1 - i2)
             if line > 0 and slope < 0:
                 above = price > line
-                bars_since_up = None
-                for back in range(0, min(5, n - 1)):
-                    idx = n - 1 - back
-                    ln = float(p2["price"]) + slope * (idx - i2)
-                    if float(sub[idx]["c"]) > ln:
-                        bars_since_up = back
+                look = min(6, n - 1)  # 최근 6봉(현재 봉 포함)
+                ln_at = [float(p2["price"]) + slope * max(1, (n - 1 - b) - i2) for b in range(look)]
+                c_at = [float(sub[n - 1 - b]["c"]) for b in range(look)]
+                h_at = [float(sub[n - 1 - b]["h"]) for b in range(look)]
+                l_at = [float(sub[n - 1 - b]["l"]) for b in range(look)]
+                # 선 위 종가로 연속 마감한 봉 수 (0 = 현재 종가가 선 아래)
+                consec_above = 0
+                for b in range(look):
+                    if c_at[b] > ln_at[b]:
+                        consec_above += 1
                     else:
                         break
+                bars_since_up = (consec_above - 1) if above else None
                 disp = _disp(line)
+                gap_to_line = ((line - price) / price * 100.0) if price > 0 else None
+                # 최근 1~5봉 안에 고가 꼬리 또는 종가로 선을 뚫으려 한 흔적
+                recent_attempt = any(h_at[b] > ln_at[b] or c_at[b] > ln_at[b] for b in range(0, min(5, look)))
+                # 현재·직전 봉 저가가 선 부근까지 눌렸다가 종가가 위에서 마감(리테스트 지지)
+                retested = bool(above and any(l_at[b] <= ln_at[b] * 1.006 for b in range(0, min(2, look))))
+                if above:
+                    st = "broken"
+                    # 최근 1~5봉 안에 종가로 돌파(연속 5봉 이하)했거나, 눌림 지지를 확인 = 돌파 후 지지 안착
+                    if consec_above <= 5 or retested:
+                        state = "breakout_hold"
+                        status_text = "돌파 후 지지 안착"
+                        desc_tail = "최근에 이 선을 뚫고 올라간 뒤 그 위에서 지지를 받고 있어요"
+                    else:
+                        state = "broken"
+                        status_text = "돌파 후 위에서 유지"
+                        desc_tail = "이미 이 선 위로 올라가 위에서 유지 중이에요"
+                    just = bool(consec_above > 0 and (consec_above - 1) <= 3)
+                elif recent_attempt:
+                    st, state = "below", "fakeout"
+                    status_text = "가짜 돌파 (다시 밀림 · 추격 주의)"
+                    desc_tail = "최근에 잠깐 뚫는 듯했지만 다시 선 아래로 밀렸어요 (추격 주의)"
+                    just = False
+                elif gap_to_line is not None and gap_to_line <= 1.0:
+                    st, state = "below", "near"
+                    status_text = "돌파 도전 중 (뚫으면 상승 전환)"
+                    desc_tail = "아직 이 선 아래지만 바로 아래까지 올라와 뚫을지 지켜보는 중"
+                    just = False
+                else:
+                    st, state = "below", "below"
+                    status_text = "아직 못 뚫음 (뚫으면 상승 전환)"
+                    desc_tail = "아직 못 뚫고 아래 저항으로 막는 중 (뚫으면 상승 전환)"
+                    just = False
                 down.update({
                     "valid": True,
                     "price": disp,
                     "price_text": _price_text(disp),
-                    "status": "broken" if above else "below",
-                    "status_text": "돌파" if above else "아래 저항",
-                    "gap_pct": round((line - price) / price * 100.0, 2) if price > 0 else None,
-                    "just_broken": bool(above and bars_since_up is not None and bars_since_up <= 3),
-                    "bars_since_break": bars_since_up if above else None,
+                    "status": st,
+                    "state": state,
+                    "status_text": status_text,
+                    "breakout": bool(above),
+                    "fakeout": bool(state == "fakeout"),
+                    "retested": bool(retested),
+                    "gap_pct": round(gap_to_line, 2) if gap_to_line is not None else None,
+                    "just_broken": just,
+                    "bars_since_break": bars_since_up,
                     "label": f"{tf_label} 하락 추세선",
-                    "desc": (f"{tf_label} 고점 2개 이상이 낮아지며 내려온 저항선 {_price_text(disp)} · "
-                             + ("지금은 이 선 위로 돌파" if above else "아직 못 뚫고 아래 저항으로 막는 중 (뚫으면 상승 전환)")),
+                    "desc": (f"{tf_label} 고점 2개 이상이 낮아지며 내려온 저항선 {_price_text(disp)} · " + desc_tail),
                 })
 
         bits = []

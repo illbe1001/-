@@ -1262,7 +1262,7 @@ function _fibNode(d, mode){
   return fl[_tlModeKey(mode)] || fl.day || null;
 }
 function _tlEasyBits(d, mode){
-  // 추세선을 어른들이 바로 알아듣는 말로: 지지선/저항선 + 버팀·이탈·돌파
+  // 추세선을 어른들이 바로 알아듣는 말로: 지지선/저항선 + 버팀·이탈·돌파·지지 안착·가짜 돌파
   const node = _tlNode(d, mode);
   if(!node) return [];
   const cur = (d && d.currency) || 'KRW';
@@ -1270,12 +1270,19 @@ function _tlEasyBits(d, mode){
   const up = node.up, down = node.down;
   if(up && up.valid && up.price != null){
     const px = fmtHoldPrice(up.price, cur);
-    if(up.status === 'broken') out.push({tone:'var(--red)', text:`지지선 ${px} ${up.just_broken ? '이탈 직후 주의' : '이탈 주의'}`});
+    const st = up.state || (up.status === 'broken' ? 'broken' : 'holding');
+    if(st === 'broken') out.push({tone:'var(--red)', text:`지지선 ${px} ${up.just_broken ? '이탈 직후 주의' : '이탈 주의'}`});
+    else if(st === 'recovered') out.push({tone:'var(--green)', text:`지지선 ${px} 잠깐 이탈 후 다시 회복`});
+    else if(st === 'holding' && up.retested) out.push({tone:'var(--green)', text:`지지선 ${px} 눌렸다가 지지 확인`});
     else out.push({tone:'var(--green)', text:`지지선 ${px} 위에서 버팀`});
   }
   if(down && down.valid && down.price != null){
     const px = fmtHoldPrice(down.price, cur);
-    if(down.status === 'broken') out.push({tone:'var(--green)', text:`저항선 ${px} 돌파!`});
+    const st = down.state || (down.status === 'broken' ? 'broken' : 'below');
+    if(st === 'breakout_hold') out.push({tone:'var(--green)', text:`저항선 ${px} 돌파 후 지지 안착`});
+    else if(st === 'broken') out.push({tone:'var(--green)', text:`저항선 ${px} 돌파 후 위에서 유지`});
+    else if(st === 'fakeout') out.push({tone:'var(--red)', text:`저항선 ${px} 가짜 돌파 (다시 밀림 · 추격 주의)`});
+    else if(st === 'near') out.push({tone:'var(--amber)', text:`저항선 ${px} 돌파 도전 중 (뚫으면 상승 전환)`});
     else out.push({tone:'var(--red)', text:`저항선 ${px} 아직 못 뚫음 (뚫으면 상승 전환)`});
   }
   return out;
@@ -1405,7 +1412,7 @@ function renderWaveKeyLine(d, withTop){
   const top = withTop ? 'margin-top:10px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);' : '';
   return `<div id="wave-key-line" style="${top}font-size:13px;color:var(--text);line-height:1.65;${inner ? '' : 'display:none'}">${inner}</div>`;
 }
-// 매수존·목표가 카드: 기준 줄에 추세선 근거를 자연스럽게 녹이고, 매수/목표 라벨에도 표시
+// 매수존·목표가 카드: 기준 줄은 기본 풀이만 — 추세선은 아래 `📌 최종 지표 종합 정리` 한 줄에만 표시(중복 제거)
 function _appendInParen(lbl, extra){
   const s = String(lbl || '');
   const i = s.lastIndexOf(')');
@@ -1432,14 +1439,7 @@ function _tlDownObj(d, mode){
   return down;
 }
 function buildPlanBasisHtml(m){
-  const d = lastData || {};
-  const tlBits = _tlEasyBits(d, currentMode);
-  const tlNode = _tlNode(d, currentMode);
-  let tlTxt = '';
-  if(tlBits.length){
-    tlTxt = ` · <span style="font-weight:700">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ` + tlBits.map(b => `<span style="color:${b.tone};font-weight:700">${b.text}</span>`).join(' · ');
-  }
-  return `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:8px;line-height:1.55">기준: ${m.basis || ''}${tlTxt}</div>`;
+  return `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:8px;line-height:1.55">기준: ${(m && m.basis) || ''}</div>`;
 }
 function renderGapsCard(d){
   const g = d.gaps;
@@ -1805,7 +1805,7 @@ const AUTO_FILTER_INFO = [
   { key: 'block_countertrend_wave', label: '역추세(하락 파동) 진입 금지', hint: '상승 파동(정배열)일 때만 들어가요.' },
   { key: 'check_wave_price', label: '파동 지지·저항 가격 대조', hint: '파동 깨짐선·위 저항 가격까지 보고 진입해요.' },
   { key: 'block_bear_pattern', label: '하락 차트 도형 패턴 차단', hint: '삼중천정·헤드앤숄더 같은 하락 패턴이 보이면 쉬어요.' },
-  { key: 'check_trendline', label: '추세선 저항·이탈 체크', hint: '하락 추세선 저항이 바로 위에 있거나 목표가 앞에서 가로막으면 쉬어요. 상승 추세선 지지가 깨진 직후에도 쉬어요.' },
+  { key: 'check_trendline', label: '추세선 저항·이탈 체크', hint: '하락 추세선 저항이 바로 위에 있거나 목표가 앞에서 가로막으면 쉬어요. 가짜 돌파로 다시 밀리거나 상승 추세선 지지가 깨진 직후에도 쉬어요.' },
   { key: 'check_orderbook', label: '호가창 체크 (코인 스프레드·잔량·매도벽)', hint: '스프레드가 넓거나 잔량이 얇거나 매도벽이 두꺼우면 건너뛰어요.' },
   { key: 'check_stock_liquidity_vix_gap', label: '주식 거래대금·VIX·급등 갭 체크', hint: '거래대금이 얇거나 VIX 28 이상, +8% 급등 갭은 건너뛰어요.' },
   { key: 'check_adx_trend', label: '추세 힘 체크 (횡보장은 쉬기)', hint: '추세 힘(ADX)이 약한 횡보장이면 방향이 잡힐 때까지 건너뛰어요.' },

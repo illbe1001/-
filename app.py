@@ -158,24 +158,33 @@ def get_coin_mcap_map() -> Dict[str, float]:
         return []
 
     mp, rk = {}, {}
+
+    def _take(rows: List[Dict[str, Any]]) -> None:
+        for it in rows or []:
+            sym = (it.get("symbol") or "").upper()
+            try:
+                mc = float(it.get("market_cap_usd") or 0)
+            except Exception:
+                mc = 0.0
+            if sym and mc > 0 and sym not in mp:
+                mp[sym] = mc
+                try:
+                    if it.get("rank"):
+                        rk[sym] = int(it["rank"])
+                except Exception:
+                    pass
+
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             for rows in ex.map(_one, pages):
-                for it in rows or []:
-                    sym = (it.get("symbol") or "").upper()
-                    try:
-                        mc = float(it.get("market_cap_usd") or 0)
-                    except Exception:
-                        mc = 0.0
-                    if sym and mc > 0 and sym not in mp:
-                        mp[sym] = mc
-                        try:
-                            if it.get("rank"):
-                                rk[sym] = int(it["rank"])
-                        except Exception:
-                            pass
+                _take(rows)
     except Exception:
         pass
+    if len(mp) < 100:
+        # 동시 요청이 막히면(로컬·공유 IP 제한) 앞쪽 페이지라도 천천히 순차로 받는다
+        for st in (0, 100, 200, 300, 400, 500):
+            _take(_one(st))
+            time.sleep(0.15)
     if mp:
         _MCAP_CACHE["ts"] = now
         _MCAP_CACHE["map"] = mp
@@ -6066,7 +6075,7 @@ def _warm_picks_bg():
     time.sleep(25)
     while True:
         # 김치코인 판별용 해외 상장 목록 · 시총 맵을 미리 데워 둔다(추천·분석 응답 지연 방지)
-        for _warm in (get_global_spot_coins, get_coin_mcap_map):
+        for _warm in (get_coin_mcap_map, get_global_spot_coins):
             try:
                 _warm()
             except Exception:

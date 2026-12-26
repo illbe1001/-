@@ -2502,22 +2502,19 @@ def _mk_summary(title: str, desc: str, pct: int, typ: str, adj: Dict[str, Any]) 
             "atr_caution": bool(adj.get("atr_caution")), "atr_ratio": adj.get("atr_ratio")}
 
 
-def _liq_cluster_meta(c: Any) -> Optional[Dict[str, float]]:
+def _liq_cluster_meta(c):
     """CoinBoss 청산 자석 클러스터 1개 → 거리·크기 요약(쓸 수 없으면 None)."""
-    if not isinstance(c, dict):
-        return None
+    if not isinstance(c, dict): return None
     try:
-        dist = abs(float(c.get("dist_pct")))
-        usd = float(c.get("usd") or 0.0)
-    except Exception:
-        return None
+        dist, usd = abs(float(c.get("dist_pct"))), float(c.get("usd") or 0.0)
+    except Exception: return None
     return {"dist": dist, "usd": usd} if (dist > 0 and usd > 0) else None
 
 
-def _futures_heat_adjust(futures: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _futures_heat_adjust(futures):
     """선물 과열(펀딩비·롱/숏 쏠림) + 가까운 대량 청산 자석 → 뒤쪽 종합 점수 보수 보정(2026-12-26).
     화면에 어려운 용어는 쓰지 않고 쉬운 한 줄(note)만 돌려준다. futures 없으면 보정 0(fail-open)."""
-    out: Dict[str, Any] = {"delta_short": 0, "delta_swing": 0, "downgrade_bull": False, "hot": False, "squeeze": False, "liq_below": False, "liq_above": False, "note": ""}
+    out = {"delta_short": 0, "delta_swing": 0, "downgrade_bull": False, "hot": False, "squeeze": False, "liq_below": False, "liq_above": False, "note": ""}
     if not isinstance(futures, dict) or not futures:
         return out
     state = futures.get("state")
@@ -2538,7 +2535,7 @@ def _futures_heat_adjust(futures: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     out["delta_short"] = max(-8, min(6, d_short - p_short))
     out["delta_swing"] = max(-7, min(5, d_swing - p_swing))
     out["downgrade_bull"] = bool(hot or (out["liq_below"] and below and below["dist"] <= 1.5))
-    parts: List[str] = []
+    parts = []
     if hot: parts.append("단기 매수 과열이 있어 추격 매수는 조심하세요")
     elif squeeze: parts.append("최근 하락 베팅이 많이 몰려 있어 반등이 크게 튈 수 있어요")
     if out["liq_below"]: parts.append("아래쪽에 큰 손절 물량이 몰려 있어 흔들리면 털릴 수 있어요")
@@ -2546,13 +2543,23 @@ def _futures_heat_adjust(futures: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return out
 
 
-def _attach_liq_to_futures(futures: Optional[Dict[str, Any]], liq: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _attach_liq_to_futures(futures, liq):
     """OKX 선물 심리와 CoinBoss 청산 자석(클러스터)을 하나로 합친다(둘 다 없으면 None)."""
     if not liq or not (liq.get("liq_above") or liq.get("liq_below")):
         return futures
     fs = dict(futures) if futures else {"state": "neutral", "prob_delta_short": 0, "prob_delta_swing": 0}
     fs.update({"liq_above": liq.get("liq_above"), "liq_below": liq.get("liq_below")})
     return fs
+
+
+def _cached_futures_heat(coin, max_age=600.0):
+    """네트워크 호출 없이 최근에 받아둔 OKX 선물 심리·CoinBoss 청산 자석을 합쳐 돌려준다(빠른 추천 스캔용)."""
+    key = re.sub(r"[^A-Z0-9]", "", str(coin or "").upper())
+    now = time.time()
+    fh, lh = _FUTURES_CACHE.get(key), _LIQ_CACHE.get(key)
+    fs = fh["data"] if fh and fh.get("data") and (now - fh["ts"]) < max_age else None
+    liq = lh["data"] if lh and lh.get("data") and (now - lh["ts"]) < max_age else None
+    return _attach_liq_to_futures(fs, liq)
 
 
 def summarize_tf_group(
@@ -4949,9 +4956,7 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
     if wh is not None:
         if wh >= 0.9: score += 8; tags.append("큰 손 봉 지지")
         elif wh <= 0.1: score -= 10; tags.append("큰 손 봉 이탈 주의")
-    if f_flags.get("chop"):
-        score -= 12  # ADX<20 횡보장 → 추천 순위 뒤로 + 상승확률 보수화
-        tags.append("횡보장 주의(추격 금지)")
+    if f_flags.get("chop"): score -= 12; tags.append("횡보장 주의(추격 금지)")
     elif f_slots.get("adx") is not None:
         if f_slots["adx"] >= 0.95: score += 10; tags.append("추세 힘 강함")
         elif f_slots["adx"] >= 0.7: score += 6; tags.append("추세 힘 붙는 중")
@@ -4965,8 +4970,7 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
         else: score -= 8; tags.append("하락 막대 커지는 중 주의")
     atr_pct = (flow.get("atr") or {}).get("pct")
     if atr_pct is not None:
-        wide_lim = {"단타": 1.2, "스윙": 9.0, "장기": 18.0}.get(tf_label, 5.0)
-        calm_lim = {"단타": 0.15, "스윙": 2.5, "장기": 6.0}.get(tf_label, 1.0)
+        wide_lim, calm_lim = {"단타": (1.2, 0.15), "스윙": (9.0, 2.5), "장기": (18.0, 6.0)}.get(tf_label, (5.0, 1.0))
         if float(atr_pct) >= wide_lim: score -= 6; tags.append("평소 흔들림 큼 주의")
         elif float(atr_pct) <= calm_lim: score += 3; tags.append("변동성 눌림")
 
@@ -5151,23 +5155,24 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 m = t["market"]
                 sym = m.replace("KRW-", "")
                 ex_name = t.get("exchange", "upbit")
-                # 선물 과열(OKX)·청산 자석(CoinBoss)은 캔들과 '동시에' 시작해 두고, 캔들이 끝난 뒤 남은 시간만 짧게 기다린다
-                # (캔들 조회 속도는 기존과 동일 유지 · 선물 데이터가 늦거나 없으면 그대로 통과)
-                fut_okx, fut_liq = None, None
-                ex_in = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+                ex_in = None
+                fut_futs = []
+                if deep:
+                    # 백그라운드 deep 스캔만 선물 과열(OKX)·청산 자석(CoinBoss)을 캔들과 동시에 새로 받아 짧게 기다린다
+                    ex_in = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+                    fut_futs = [ex_in.submit(fetch_okx_futures_sentiment, sym), ex_in.submit(fetch_coinboss_liq_heatmap, sym)]
                 try:
-                    f_okx = ex_in.submit(fetch_okx_futures_sentiment, sym)
-                    f_liq = ex_in.submit(fetch_coinboss_liq_heatmap, sym)
                     c15 = fetch_krw_candles(sym, "15m", 100, exchange=ex_name)
                     c1d = fetch_krw_candles(sym, "1d", 100, exchange=ex_name)
-                    # 빠른 스캔은 이미 캐시된 선물 데이터만 사용(기다리지 않음) · 백그라운드 deep 스캔만 짧게 기다려 반영
-                    if deep:
-                        concurrent.futures.wait([f_okx, f_liq], timeout=2.0)
-                    fut_okx = f_okx.result() if (f_okx.done() and not f_okx.exception()) else None
-                    fut_liq = f_liq.result() if (f_liq.done() and not f_liq.exception()) else None
+                    if deep: concurrent.futures.wait(fut_futs, timeout=2.0)
                 finally:
-                    ex_in.shutdown(wait=False, cancel_futures=True)
-                fut_heat = _attach_liq_to_futures(fut_okx, fut_liq)
+                    if ex_in is not None: ex_in.shutdown(wait=False, cancel_futures=True)
+                if deep:
+                    fut_okx = fut_futs[0].result(timeout=0) if (fut_futs[0].done() and not fut_futs[0].exception()) else None
+                    fut_liq = fut_futs[1].result(timeout=0) if (fut_futs[1].done() and not fut_futs[1].exception()) else None
+                    fut_heat = _attach_liq_to_futures(fut_okx, fut_liq)
+                else:
+                    fut_heat = _cached_futures_heat(sym)  # 빠른 스캔은 캐시된 선물 데이터만(없으면 그대로 통과)
                 sc_s = score_pick_signals(c15, "단타", daily_cs=c1d, futures=fut_heat)
                 sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d, futures=fut_heat)
                 cur_p = float(t["trade_price"])

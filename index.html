@@ -131,6 +131,14 @@ body{
   background:var(--amber-bg);color:var(--amber);border-radius:16px;
   padding:14px 16px;font-size:14px;font-weight:700;line-height:1.45;margin-bottom:12px;
 }
+.risk-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font:800 11.5px/1.25 Pretendard,sans-serif;vertical-align:middle;margin-left:4px;white-space:normal;text-align:left}
+.risk-badge.kimchi{background:rgba(239,68,68,.95);color:#fff}
+.risk-badge.low{background:var(--amber);color:#1f1300}
+.risk-badge.ultra{background:var(--red);color:#fff}
+.risk-box{margin-bottom:12px;border-radius:16px;padding:13px 15px;font-size:14px;font-weight:700;line-height:1.45;border:1.5px solid transparent}
+.risk-box.kimchi{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,158,11,.5)}
+.risk-box.low{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,158,11,.5)}
+.risk-box.ultra{background:var(--red-bg);color:var(--red);border-color:rgba(225,29,72,.5)}
 
 .sec-title{font-size:17px;font-weight:800;margin:0 0 12px}
 .mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
@@ -1533,6 +1541,12 @@ function renderResult(d){
 
   const mcapLine = d.mcap_info ? `<div class="hero-sub" style="color:rgba(255,255,255,.92);font-weight:700">${d.mcap_info}</div>` : '';
   const mcapHtml = d.small_cap_warn ? `<div class="mcap-warn">⚠️ ${d.small_cap_warn}</div>` : '';
+  // 🌶️ 김치코인 · 🚨 초저시총/⚠️ 소형·저시총 위험 배지·상단 경고 박스
+  const kimchiNote = d.kimchi_note || '국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요';
+  const kimchiBadgeHero = (isCoin && d.is_kimchi) ? ` <span class="risk-badge kimchi" title="${kimchiNote}">🌶️ 김치</span>` : '';
+  const mcapBadgeHero = d.mcap_badge ? ` <span class="risk-badge ${d.mcap_level==='ultra'?'ultra':'low'}">${d.mcap_badge}</span>` : '';
+  const kimchiBoxHtml = (isCoin && d.is_kimchi) ? `<div class="risk-box kimchi">🌶️ 김치코인 — ${kimchiNote}</div>` : '';
+  const mcapBoxHtml = d.mcap_warn_text ? `<div class="risk-box ${d.mcap_level==='ultra'?'ultra':'low'}">${d.mcap_warn_title ? d.mcap_warn_title + ' — ' : ''}${d.mcap_warn_text}</div>` : '';
 
   const macro = d.macro || {};
   let moodHtml = '';
@@ -1589,9 +1603,11 @@ function renderResult(d){
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
   body.innerHTML = `
     ${mktWarnHtml}
+    ${mcapBoxHtml}
+    ${kimchiBoxHtml}
     <div class="hero">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <div class="hero-name" style="margin:0">${d.name}${exBadgeHtml}</div>
+        <div class="hero-name" style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0">${d.name}${exBadgeHtml}${kimchiBadgeHero}${mcapBadgeHero}</div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
@@ -4112,12 +4128,16 @@ function renderPicks(){
   const [title, kind] = meta;
   const pref = loadAlertPref();
   const pickOn = !!pref.pickStrong;
+  const hasKimchiPick = (items||[]).some(it => it.is_kimchi);
+  const hasLowPick = (items||[]).some(it => it.mcap_level === 'ultra' || it.mcap_level === 'low');
+  const pickRiskLegend = (hasKimchiPick || hasLowPick) ? `<div style="font-size:12.5px;color:var(--quiet);line-height:1.45;margin:-2px 0 8px">${hasKimchiPick ? '🌶️ 김치 = 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요.' : ''}${hasKimchiPick && hasLowPick ? '<br>' : ''}${hasLowPick ? '🚨 초저시총·⚠️ 저시총 = 시총이 작아 크게 꺾이거나 상장폐지 위험이 있어요. 소액으로만 조심하세요!' : ''}</div>` : '';
   body.innerHTML = `
     <div style="margin-top:4px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
         <div style="font-size:15px;font-weight:800">${title}</div>
         <button class="chip" onclick="togglePickStrongAlert()" style="font-size:12px;font-weight:800;${pickOn?'border:1.5px solid var(--green);color:var(--green)':''}">${pickOn?'🔔 눌림·바닥 알림 켜짐':'🔕 눌림·바닥 알림 받기'}</button>
       </div>
+      ${pickRiskLegend}
       <div class="row-list">
         ${(items||[]).length ? (items||[]).map((it, idx) => {
           const up = it.chg_pct >= 0;
@@ -4125,12 +4145,19 @@ function renderPicks(){
           const probBadge = it.prob ? `<span class="badge ${it.prob>=70?'b-bull':'b-warn'}" style="margin-left:6px">상승확률 ${it.prob}%</span>` : '';
           const pickExBadge = (it.exchange_badge !== undefined && it.exchange_badge !== null) ? it.exchange_badge : (it.exclusive_exchange === 'bithumb' ? '[빗썸]' : (it.exclusive_exchange === 'upbit' ? '[업비트]' : ''));
           const pickExBadgeHtml = pickExBadge ? `<span class="race-badge ${pickExBadge.indexOf('빗썸')>=0?'ex-bt':'ex'}" style="margin-left:2px">${pickExBadge}</span>` : '';
+          const pickKimchiHtml = it.is_kimchi ? `<span class="risk-badge kimchi" title="${it.kimchi_note || '국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요'}">🌶️ 김치</span>` : '';
+          const pickMcapHtml = it.mcap_level ? `<span class="risk-badge ${it.mcap_level==='ultra'?'ultra':'low'}" title="${it.mcap_badge || ''}">${it.mcap_level==='ultra' ? '🚨 초저시총' : '⚠️ 저시총'}</span>` : '';
+          const pickRiskLineParts = [];
+          if(it.is_kimchi) pickRiskLineParts.push('🌶️ 김치: 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요');
+          if(it.mcap_badge) pickRiskLineParts.push((it.mcap_level==='ultra' ? '🚨 ' : '⚠️ ') + it.mcap_badge);
+          const pickRiskLine = pickRiskLineParts.length ? `<div style="font-size:12.5px;font-weight:800;color:${it.mcap_level==='ultra'?'var(--red)':'var(--amber)'};margin-top:4px;line-height:1.4">${pickRiskLineParts.join('<br>')}</div>` : '';
           const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
           const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
           return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
-              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${pickExBadgeHtml}${probBadge}</div>
+              <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${pickExBadgeHtml}${pickKimchiHtml}${pickMcapHtml}${probBadge}</div>
               ${statusLine}
+              ${pickRiskLine}
               <div style="font-size:13px;color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
             </div>
             <div style="text-align:right;flex-shrink:0">

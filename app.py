@@ -142,29 +142,188 @@ _MCAP_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}}
 
 
 def get_coin_mcap_map() -> Dict[str, float]:
+    """CoinLore 시총 상위 1,000개(symbol → USD 시총). 10분 캐시."""
     now = time.time()
     if _MCAP_CACHE["map"] and now - _MCAP_CACHE["ts"] < 600:
         return _MCAP_CACHE["map"]
-    mp, rk = {}, {}
-    for st in (0, 100):
+    pages = list(range(0, 1000, 100))
+
+    def _one(st: int) -> List[Dict[str, Any]]:
         try:
             r = requests.get(f"https://api.coinlore.net/api/tickers/?start={st}&limit=100", timeout=4)
             if r.status_code == 200:
-                for it in r.json().get("data") or []:
-                    sym = (it.get("symbol") or "").upper()
-                    mc = float(it.get("market_cap_usd") or 0)
-                    if sym and mc > 0 and sym not in mp:
-                        mp[sym] = mc
-                        if it.get("rank"):
-                            rk[sym] = int(it["rank"])
+                return r.json().get("data") or []
         except Exception:
             pass
+        return []
+
+    mp, rk = {}, {}
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+            for rows in ex.map(_one, pages):
+                for it in rows or []:
+                    sym = (it.get("symbol") or "").upper()
+                    try:
+                        mc = float(it.get("market_cap_usd") or 0)
+                    except Exception:
+                        mc = 0.0
+                    if sym and mc > 0 and sym not in mp:
+                        mp[sym] = mc
+                        try:
+                            if it.get("rank"):
+                                rk[sym] = int(it["rank"])
+                        except Exception:
+                            pass
+    except Exception:
+        pass
     if mp:
         _MCAP_CACHE["ts"] = now
         _MCAP_CACHE["map"] = mp
         _MCAP_CACHE["rank"] = rk
         return mp
     return _MCAP_CACHE["map"]
+
+
+# ── 시총 상세(CoinGecko 우선 → CoinLore 폴백) ────────────────────────────────
+# CoinGecko는 무료 API라 요청이 몰리면 429가 날 수 있어, 429가 나면 2분간 쉬고
+# 이미 받아 둔 맵(CoinGecko 상위 1,000 · CoinLore 상위 1,000)으로 계속 동작한다.
+_CG_TOP_CACHE: Dict[str, Any] = {"ts": 0.0, "map": {}, "fail_until": 0.0}
+_CG_SYM_CACHE: Dict[str, Any] = {"ts": {}, "data": {}, "fail_until": 0.0}
+
+
+def _cg_markets(params: Dict[str, Any], timeout: float = 4.5) -> Optional[List[Dict[str, Any]]]:
+    try:
+        r = requests.get("https://api.coingecko.com/api/v3/coins/markets", params=params, headers=HEADERS, timeout=timeout)
+        if r.status_code == 429:
+            until = time.time() + 120.0
+            _CG_TOP_CACHE["fail_until"] = until
+            _CG_SYM_CACHE["fail_until"] = until
+            return None
+        if r.status_code == 200 and isinstance(r.json(), list):
+            return r.json()
+    except Exception:
+        pass
+    return None
+
+
+def _cg_row_to_mcap(it: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        mc = float(it.get("market_cap") or 0.0)
+    except Exception:
+        mc = 0.0
+    try:
+        vol = float(it.get("total_volume") or 0.0)
+    except Exception:
+        vol = 0.0
+    rk = it.get("market_cap_rank")
+    try:
+        rk = int(rk) if rk is not None else None
+    except Exception:
+        rk = None
+    return {"mcap_usd": mc, "rank": rk, "vol_usd": vol, "id": it.get("id"), "name": it.get("name")}
+
+
+def get_coingecko_top_map() -> Dict[str, Dict[str, Any]]:
+    """CoinGecko 시총 상위 1,000개(symbol → 시총·순위). 10분 캐시, 실패·429면 기존 캐시 반환."""
+    now = time.time()
+    if _CG_TOP_CACHE["map"] and now - _CG_TOP_CACHE["ts"] < 600:
+        return _CG_TOP_CACHE["map"]
+    if now < float(_CG_TOP_CACHE.get("fail_until") or 0.0):
+        return _CG_TOP_CACHE["map"]
+
+    def _one(pg: int):
+        return _cg_markets({"vs_currency": "usd", "per_page": 250, "page": pg,
+                            "order": "market_cap_desc", "sparkline": "false"}, timeout=4.5)
+
+    mp: Dict[str, Dict[str, Any]] = {}
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            for js in ex.map(_one, (1, 2, 3, 4)):
+                for it in (js or []):
+                    sym = str(it.get("symbol") or "").upper()
+                    if not sym or sym in mp:
+                        continue
+                    row = _cg_row_to_mcap(it)
+                    if row["mcap_usd"] > 0:
+                        mp[sym] = row
+    except Exception:
+        pass
+    if len(mp) >= 200:
+        _CG_TOP_CACHE["ts"] = now
+        _CG_TOP_CACHE["map"] = mp
+        return mp
+    return _CG_TOP_CACHE["map"]
+
+
+def get_coingecko_symbols(symbols: List[str], max_age: float = 600.0) -> Dict[str, Dict[str, Any]]:
+    """티커 목록으로 CoinGecko 시총·거래량 조회(최대 50개씩 1회 요청 · 티커별 10분 캐시)."""
+    now = time.time()
+    want: List[str] = []
+    for s in symbols or []:
+        u = str(s or "").upper()
+        if u and u not in want:
+            want.append(u)
+    out: Dict[str, Dict[str, Any]] = {}
+    need: List[str] = []
+    for u in want:
+        ent = _CG_SYM_CACHE["data"].get(u)
+        if ent and now - float(_CG_SYM_CACHE["ts"].get(u) or 0.0) < max_age:
+            out[u] = ent
+        elif u not in need:
+            need.append(u)
+    if need and now >= float(_CG_SYM_CACHE.get("fail_until") or 0.0):
+        got: Dict[str, Dict[str, Any]] = {}
+        for i in range(0, len(need), 50):
+            chunk = need[i:i + 50]
+            js = _cg_markets({"vs_currency": "usd", "symbols": ",".join(x.lower() for x in chunk),
+                              "per_page": 250, "page": 1}, timeout=4.5)
+            if js is None:
+                break
+            for it in js:
+                sym = str(it.get("symbol") or "").upper()
+                if not sym or sym in got:
+                    continue
+                row = _cg_row_to_mcap(it)
+                if row["mcap_usd"] > 0:
+                    got[sym] = row
+        for u, ent in got.items():
+            _CG_SYM_CACHE["data"][u] = ent
+            _CG_SYM_CACHE["ts"][u] = now
+        for u in need:
+            if u in got:
+                out[u] = got[u]
+    return out
+
+
+def _lookup_coin_mcap_cached(coin: str) -> Dict[str, Any]:
+    """네트워크 없이 캐시만으로 코인 시총 조회: CoinGecko 티커 → CoinGecko 상위 → CoinLore 순."""
+    c = str(coin or "").upper()
+    ent = _CG_SYM_CACHE["data"].get(c)
+    if ent and time.time() - float(_CG_SYM_CACHE["ts"].get(c) or 0.0) < 600:
+        return {"mcap_usd": ent["mcap_usd"], "rank": ent.get("rank"), "src": "coingecko"}
+    top = _CG_TOP_CACHE.get("map") or {}
+    if c in top:
+        return {"mcap_usd": top[c]["mcap_usd"], "rank": top[c].get("rank"), "src": "coingecko"}
+    cl = _MCAP_CACHE.get("map") or {}
+    if c in cl:
+        return {"mcap_usd": float(cl[c]), "rank": (_MCAP_CACHE.get("rank") or {}).get(c), "src": "coinlore"}
+    return {"mcap_usd": None, "rank": None, "src": ""}
+
+
+def get_coin_mcap_detail(coin: str, allow_net: bool = True) -> Dict[str, Any]:
+    """코인 시총(USD) 조회. 캐시에 없으면 CoinLore 상위 맵 → CoinGecko 티커 1회 조회."""
+    c = str(coin or "").upper()
+    d = _lookup_coin_mcap_cached(c)
+    if d.get("mcap_usd"):
+        return d
+    cl = get_coin_mcap_map().get(c)
+    if cl:
+        return {"mcap_usd": float(cl), "rank": (_MCAP_CACHE.get("rank") or {}).get(c), "src": "coinlore"}
+    if allow_net:
+        got = get_coingecko_symbols([c]).get(c)
+        if got:
+            return {"mcap_usd": got["mcap_usd"], "rank": got.get("rank"), "src": "coingecko"}
+    return d
 
 
 def get_upbit_krw_list() -> List[Dict[str, str]]:
@@ -569,6 +728,155 @@ def get_okx_usdt_coins() -> set:
     except Exception:
         pass
     return _OKX_COINS_CACHE["coins"]
+
+
+# ── 김치코인 판별 · 저시총 위험 경고 (2026-12-26) ────────────────────────────
+# 김치코인 = 업비트·빗썸 원화에만 주로 상장된 한국 중심 코인.
+#   1) 대표 김치코인 정적 목록 + 2) 해외 주요 현물 거래소(OKX·바이낸스·코인베이스) 상장 여부 조합.
+#   해외 상장 목록을 못 받으면 정적 목록 + 거래량(시총 대비 국내 거래대금) 기반 폴백.
+KIMCHI_STATIC = {
+    "AHT", "BORA", "MBX", "MEV", "XPLA", "FCT2", "TOKAMAK", "WNCG", "MVL", "MVC",
+    "CBK", "MOC", "MED", "PCI", "ARDR", "HUNT", "HP", "GRND", "TDROP", "BSB",
+    "BOUNTY", "QUID", "IN", "SANC", "GAME2", "META2", "MEME2", "UP2", "CASHCAT",
+    "PYBOBO", "PIEVERSE", "ORDER", "SOON", "CARV", "DKA", "FOLD", "POKT", "ELF",
+    "XPR", "MAPO",
+}
+KIMCHI_NOTE = "국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요"
+
+LOW_MCAP_ULTRA_EOK = 500.0     # 시총 500억 원 미만 → 🚨 초저시총 위험
+LOW_MCAP_WARN_EOK = 1000.0     # 시총 1,000억 원 미만 → ⚠️ 소형·저시총 주의
+COIN_MCAP_WARN_TEXT = {
+    "ultra": "시가총액이 아주 작은 코인이라 한 번에 크게 꺾이거나 상장폐지 위험이 있어요. 소액으로만 조심하세요!",
+    "low": "시가총액이 1,000억 원 아래로 작은 코인이에요. 거래가 줄면 크게 출렁이고 상장폐지 위험도 있어요. 소액으로만 조심하세요!",
+}
+STOCK_MCAP_WARN_TEXT = {
+    "ultra": "시가총액이 아주 작은 초소형주라 한 번에 크게 꺾이거나 관리종목·상장폐지 위험이 있어요. 소액으로만 조심하세요!",
+    "low": "시가총액이 1,000억 원 아래인 소형주예요. 거래가 적을 때 크게 흔들리고 상장폐지 위험도 있어요. 소액으로만 조심하세요!",
+}
+
+_GLOBAL_SPOT_CACHE: Dict[str, Any] = {"ts": 0.0, "coins": set()}
+_BINANCE_QUOTES = ("USDT", "USDC", "FDUSD", "BTC", "ETH", "BNB", "EUR", "TRY", "JPY", "USD1")
+
+
+def _fetch_global_spot_list() -> set:
+    """해외 주요 현물 거래소(OKX·바이낸스·코인베이스) 상장 코인 티커 집합."""
+    out: set = set()
+    try:
+        out |= set(get_okx_usdt_coins() or ())
+    except Exception:
+        pass
+    try:
+        r = requests.get("https://data-api.binance.vision/api/v3/ticker/price", headers=HEADERS, timeout=4.5)
+        if r.status_code == 200 and isinstance(r.json(), list):
+            for it in r.json():
+                s = str(it.get("symbol") or "").upper()
+                for q in _BINANCE_QUOTES:
+                    if s.endswith(q) and len(s) > len(q):
+                        out.add(s[: -len(q)])
+                        break
+    except Exception:
+        pass
+    try:
+        r = requests.get("https://api.exchange.coinbase.com/products", headers=HEADERS, timeout=4.5)
+        if r.status_code == 200 and isinstance(r.json(), list):
+            for it in r.json():
+                if str(it.get("quote_currency") or "").upper() in ("USD", "USDT", "USDC"):
+                    b = str(it.get("base_currency") or "").upper()
+                    if b:
+                        out.add(b)
+    except Exception:
+        pass
+    return out
+
+
+def get_global_spot_coins() -> set:
+    now = time.time()
+    if _GLOBAL_SPOT_CACHE["coins"] and now - _GLOBAL_SPOT_CACHE["ts"] < 3600:
+        return _GLOBAL_SPOT_CACHE["coins"]
+    coins = _fetch_global_spot_list()
+    if len(coins) >= 50:
+        _GLOBAL_SPOT_CACHE["coins"] = coins
+        _GLOBAL_SPOT_CACHE["ts"] = now
+        return coins
+    return _GLOBAL_SPOT_CACHE["coins"]
+
+
+def _kimchi_ticker_candidates(coin: str, meta: Optional[Dict[str, Any]] = None) -> List[str]:
+    out: List[str] = []
+
+    def _add(v: Any) -> None:
+        t = re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+        if t and t not in out:
+            out.append(t)
+
+    meta = meta or {}
+    _add(coin); _add(meta.get("coin")); _add(meta.get("bithumb_coin"))
+    for t in list(out):
+        if re.fullmatch(r"[A-Z][A-Z0-9]*\d+", t):   # MEME2·META2·UP2 같은 중복 티커 → 원 티커도 확인
+            _add(re.sub(r"\d+$", "", t))
+    return out
+
+
+def classify_kimchi_coin(coin: str, meta: Optional[Dict[str, Any]] = None,
+                         vol_krw: Optional[float] = None, mcap_usd: Optional[float] = None,
+                         usdkrw: Optional[float] = None) -> Dict[str, Any]:
+    """김치코인(국내 거래소 중심 코인) 판별 → {is_kimchi, kimchi_kind, kimchi_reason}."""
+    cands = _kimchi_ticker_candidates(coin, meta)
+    if any(t in KIMCHI_STATIC for t in cands):
+        return {"is_kimchi": True, "kimchi_kind": "static", "kimchi_reason": "대표 한국 중심 코인"}
+    glob = get_global_spot_coins()
+    if glob:
+        if not any(t in glob for t in cands):
+            return {"is_kimchi": True, "kimchi_kind": "listing",
+                    "kimchi_reason": "해외 주요 거래소(바이낸스·OKX·코인베이스) 미상장"}
+        return {"is_kimchi": False, "kimchi_kind": "", "kimchi_reason": ""}
+    # 폴백(해외 상장 목록을 못 받았을 때): 정적 목록 + 거래량 기반
+    fx = usdkrw or 1430.0
+    if vol_krw and mcap_usd and mcap_usd > 0:
+        try:
+            if float(vol_krw) / (float(mcap_usd) * fx) >= 0.3:
+                return {"is_kimchi": True, "kimchi_kind": "volume", "kimchi_reason": "국내 거래대금 비중이 높은 코인"}
+        except Exception:
+            pass
+    return {"is_kimchi": False, "kimchi_kind": "", "kimchi_reason": ""}
+
+
+def _fmt_eok_short(eok: float) -> str:
+    try:
+        v = float(eok)
+    except Exception:
+        return "?"
+    if v >= 10000:
+        return _fmt_krw_cap(v)
+    return f"{max(1, round(v)):,}억"
+
+
+def classify_mcap_level(mcap_krw_eok: Optional[float]) -> Optional[str]:
+    try:
+        v = float(mcap_krw_eok) if mcap_krw_eok is not None else 0.0
+    except Exception:
+        return None
+    if v <= 0:
+        return None
+    if v < LOW_MCAP_ULTRA_EOK:
+        return "ultra"
+    if v < LOW_MCAP_WARN_EOK:
+        return "low"
+    return None
+
+
+def build_mcap_risk(kind: str, mcap_krw_eok: Optional[float]) -> Dict[str, Any]:
+    """저시총 위험 배지·경고 문구. kind: 'coin' | 'stock'."""
+    level = classify_mcap_level(mcap_krw_eok)
+    if not level:
+        return {"mcap_level": None, "mcap_badge": "", "mcap_warn_title": "", "mcap_warn_text": ""}
+    texts = COIN_MCAP_WARN_TEXT if kind == "coin" else STOCK_MCAP_WARN_TEXT
+    amt = _fmt_eok_short(mcap_krw_eok)
+    if level == "ultra":
+        badge, title = f"🚨 초저시총 위험 (시총 약 {amt})", "🚨 초저시총 위험"
+    else:
+        badge, title = f"⚠️ 소형·저시총 주의 (시총 약 {amt})", "⚠️ 소형·저시총 주의"
+    return {"mcap_level": level, "mcap_badge": badge, "mcap_warn_title": title, "mcap_warn_text": texts[level]}
 
 
 # ── OKX 선물 심리 (펀딩비 · 미결제약정 OI 변화 · 롱/숏 계정 비율) ─────────────
@@ -1123,6 +1431,9 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "up
 
 _KR_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
 _US_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
+# 네이버 quantTop(거래대금 상위) 후보 캐시 — {ts, kosdaq, kospi, mcap(code→억원)}
+_KR_QUANT_CACHE: Dict[str, Any] = {"ts": 0.0, "kosdaq": [], "kospi": [], "mcap": {}}
+_KR_EXTRA_MCAP: Dict[str, Any] = {}
 
 
 def _fmt_krw_cap(krw_eok: float) -> str:
@@ -1143,8 +1454,27 @@ def _fmt_usd_cap(usd_val: float) -> str:
     return f"${usd_val:,.0f}"
 
 
-def get_kr_stock_mcap(symbol: str) -> Optional[str]:
-    code = symbol.split(".")[0]
+def _parse_krw_cap_text(txt: Any) -> Optional[float]:
+    """'1,075조 1,306억' · '3,370억' · '12조' 같은 네이버 시총 문자열 → 억원 숫자."""
+    s = str(txt or "").replace(",", "").strip()
+    if not s:
+        return None
+    jo = re.search(r"([\d.]+)\s*조", s)
+    eok = re.search(r"([\d.]+)\s*억", s)
+    val = 0.0
+    if jo:
+        val += float(jo.group(1)) * 10000.0
+    if eok:
+        val += float(eok.group(1))
+    if not jo and not eok:
+        try:
+            val = float(re.sub(r"[^\d.]", "", s)) / 1e8   # 원 단위 숫자
+        except Exception:
+            return None
+    return val if val > 0 else None
+
+
+def _ensure_kr_rank_cache() -> Dict[str, Any]:
     now = time.time()
     if now - _KR_RANK_CACHE["ts"] > 1800 or not _KR_RANK_CACHE["data"]:
         mp: Dict[str, Any] = {}
@@ -1161,38 +1491,107 @@ def get_kr_stock_mcap(symbol: str) -> Optional[str]:
         if mp:
             _KR_RANK_CACHE["data"] = mp
             _KR_RANK_CACHE["ts"] = now
-    hit = _KR_RANK_CACHE["data"].get(code)
-    if hit and hit.get("val"):
-        eok = float(str(hit["val"]).replace(",", ""))
-        return f"시가총액 {_fmt_krw_cap(eok)} · {hit['mkt']} {hit['rank']}위"
+    return _KR_RANK_CACHE["data"]
+
+
+def get_kr_stock_mcap_eok(symbol: str) -> Optional[float]:
+    """한국주식 시총(억 원). 상위 200 → quantTop 시총 → 네이버 종목 정보 순으로 찾는다."""
+    code = str(symbol or "").split(".")[0]
+    hit = _ensure_kr_rank_cache().get(code)
+    if hit and hit.get("val") is not None:
+        try:
+            v = float(str(hit["val"]).replace(",", ""))
+            if v > 0:
+                return v
+        except Exception:
+            pass
+    qv = (_KR_QUANT_CACHE.get("mcap") or {}).get(code)
+    if qv:
+        try:
+            if float(qv) > 0:
+                return float(qv)
+        except Exception:
+            pass
+    ent = _KR_EXTRA_MCAP.get(code)
+    if ent and time.time() - float(ent.get("ts") or 0.0) < 1800:
+        return ent.get("eok")
     try:
         r = requests.get(f"https://m.stock.naver.com/api/stock/{code}/integration", headers=HEADERS, timeout=3).json()
         for it in r.get("totalInfos") or []:
-            if it.get("code") == "marketValue" and it.get("value"):
-                mkt_lbl = "코스닥" if symbol.endswith(".KQ") else "코스피"
-                return f"시가총액 {it['value']}원 · {mkt_lbl} 200위 밖"
+            if it.get("code") == "marketValue":
+                eok = _parse_krw_cap_text(it.get("value"))
+                if eok:
+                    _KR_EXTRA_MCAP[code] = {"ts": time.time(), "eok": eok}
+                    return eok
     except Exception:
         pass
     return None
 
 
-def get_us_stock_mcap(symbol: str, usdkrw: float) -> Optional[str]:
+def get_kr_stock_mcap(symbol: str) -> Optional[str]:
+    code = symbol.split(".")[0]
+    hit = _ensure_kr_rank_cache().get(code)
+    if hit and hit.get("val"):
+        eok = float(str(hit["val"]).replace(",", ""))
+        return f"시가총액 {_fmt_krw_cap(eok)} · {hit['mkt']} {hit['rank']}위"
+    qv = (_KR_QUANT_CACHE.get("mcap") or {}).get(code)
+    if qv:
+        try:
+            eok_q = float(qv)
+            if eok_q > 0:
+                mkt_lbl = "코스닥" if symbol.endswith(".KQ") else "코스피"
+                return f"시가총액 {_fmt_krw_cap(eok_q)} · {mkt_lbl} 200위 밖"
+        except Exception:
+            pass
+    eok = get_kr_stock_mcap_eok(symbol)
+    if eok:
+        mkt_lbl = "코스닥" if symbol.endswith(".KQ") else "코스피"
+        return f"시가총액 {_fmt_krw_cap(eok)} · {mkt_lbl} 200위 밖"
+    return None
+
+
+def _ensure_us_rank_cache() -> Dict[str, Any]:
     now = time.time()
     if now - _US_RANK_CACHE["ts"] > 1800 or not _US_RANK_CACHE["data"]:
-        mp: Dict[str, Any] = {}
-        for exch, label in (("NASDAQ", "나스닥"), ("NYSE", "뉴욕증시")):
+        def _one(args):
+            exch, label, page = args
             try:
-                r = requests.get(f"https://api.stock.naver.com/stock/exchange/{exch}/marketValue?page=1&pageSize=100", headers=HEADERS, timeout=3.5).json()
-                for idx, x in enumerate(r.get("stocks") or []):
-                    sc = x.get("symbolCode")
-                    if sc:
-                        mp[sc.upper()] = {"rank": idx + 1, "mkt": label, "val_k": x.get("marketValue")}
+                r = requests.get(f"https://api.stock.naver.com/stock/exchange/{exch}/marketValue?page={page}&pageSize=100", headers=HEADERS, timeout=3.5).json()
+                return exch, label, page, (r.get("stocks") or [])
             except Exception:
-                pass
+                return exch, label, page, []
+
+        jobs = [(ex, lab, pg) for ex, lab in (("NASDAQ", "나스닥"), ("NYSE", "뉴욕증시")) for pg in range(1, 11)]
+        mp: Dict[str, Any] = {}
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+                for _exch, label, page, stocks in ex.map(_one, jobs):
+                    for idx, x in enumerate(stocks or []):
+                        sc = x.get("symbolCode")
+                        if sc and sc.upper() not in mp:
+                            mp[sc.upper()] = {"rank": (page - 1) * 100 + idx + 1, "mkt": label, "val_k": x.get("marketValue")}
+        except Exception:
+            pass
         if mp:
             _US_RANK_CACHE["data"] = mp
             _US_RANK_CACHE["ts"] = now
-    hit = _US_RANK_CACHE["data"].get(symbol.upper())
+    return _US_RANK_CACHE["data"]
+
+
+def get_us_stock_mcap_usd(symbol: str) -> Optional[float]:
+    hit = _ensure_us_rank_cache().get(str(symbol or "").upper())
+    if hit and hit.get("val_k") is not None:
+        try:
+            v = float(str(hit["val_k"]).replace(",", "")) * 1000.0
+            if v > 0:
+                return v
+        except Exception:
+            pass
+    return None
+
+
+def get_us_stock_mcap(symbol: str, usdkrw: float) -> Optional[str]:
+    hit = _ensure_us_rank_cache().get(symbol.upper())
     if hit and hit.get("val_k"):
         usd_val = float(str(hit["val_k"]).replace(",", "")) * 1000.0
         krw_eok = (usd_val * (usdkrw or 1360.0)) / 1e8
@@ -4335,8 +4734,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         coin_meta = get_coin_universe().get(coin) or {}
         upbit_krw = fetch_coin_krw_price(coin, exchange)
         usdkrw = fetch_usdkrw()
-        mcap_map = get_coin_mcap_map()
-        mcap_usd = mcap_map.get(coin)
+        mcap_detail = get_coin_mcap_detail(coin)
+        mcap_usd = mcap_detail.get("mcap_usd")
+        mcap_rank = mcap_detail.get("rank")
+        mcap_krw_eok = (float(mcap_usd) * (usdkrw or 1360.0)) / 1e8 if mcap_usd else None
+        kimchi = classify_kimchi_coin(coin, coin_meta, mcap_usd=mcap_usd, usdkrw=usdkrw)
+        mcap_risk = build_mcap_risk("coin", mcap_krw_eok)
         small_cap_warn = None
         if (mcap_usd is not None and mcap_usd < 500_000_000) or (mcap_usd is None and coin not in UPBIT_NAME_MAP):
             small_cap_warn = "시가총액이 작은 소형 코인이에요. 세력 수급에 따라 위아래 변동폭이 매우 크니 단타든 스윙이든 소액으로만 천천히 접근하세요."
@@ -4535,7 +4938,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         ]
         mcap_info = None
         if mcap_usd and mcap_usd > 0:
-            rk = (_MCAP_CACHE.get("rank") or {}).get(coin)
+            rk = mcap_rank if mcap_rank else (_MCAP_CACHE.get("rank") or {}).get(coin)
             krw_eok = (float(mcap_usd) * (usdkrw or 1360.0)) / 1e8
             mcap_info = f"시가총액 약 {_fmt_krw_cap(krw_eok)} ({_fmt_usd_cap(float(mcap_usd))})" + (f" · 코인 시총 {rk}위" if rk else "")
 
@@ -4550,6 +4953,13 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "kimp_pct": kimp_pct, "chg_pct": round(chg_pct, 2), "currency": "KRW",
             "mcap_info": mcap_info,
             "small_cap_warn": small_cap_warn,
+            "is_kimchi": bool(kimchi["is_kimchi"]), "kimchi_kind": kimchi["kimchi_kind"],
+            "kimchi_reason": kimchi["kimchi_reason"],
+            "kimchi_note": KIMCHI_NOTE if kimchi["is_kimchi"] else "",
+            "mcap_usd": round(float(mcap_usd), 2) if mcap_usd else None,
+            "mcap_krw_eok": round(float(mcap_krw_eok), 1) if mcap_krw_eok else None,
+            "mcap_level": mcap_risk["mcap_level"], "mcap_badge": mcap_risk["mcap_badge"],
+            "mcap_warn_title": mcap_risk["mcap_warn_title"], "mcap_warn_text": mcap_risk["mcap_warn_text"],
             "macro": {"usdt_d": macro["usdt_d"], "btc_d": macro["btc_d"], "vix": macro["vix"]},
             "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
             "rule_note": rule_note, "modes": modes, "is_down": is_down,
@@ -4699,7 +5109,18 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         build_tf_signals(c1w, "주봉", cur_label=cur),
         build_tf_signals(c1M, "월봉", cur_label=cur),
     ]
-    mcap_info = get_kr_stock_mcap(sym) if cur == "KRW" else get_us_stock_mcap(sym, fetch_usdkrw() or 1360.0)
+    _usdkrw_s = fetch_usdkrw() or 1360.0
+    mcap_info = get_kr_stock_mcap(sym) if cur == "KRW" else get_us_stock_mcap(sym, _usdkrw_s)
+    _usd_mc = None
+    try:
+        if cur == "KRW":
+            _mcap_eok = get_kr_stock_mcap_eok(sym)
+        else:
+            _usd_mc = get_us_stock_mcap_usd(sym)
+            _mcap_eok = (_usd_mc * _usdkrw_s / 1e8) if _usd_mc else None
+    except Exception:
+        _mcap_eok = None
+    _mcap_risk = build_mcap_risk("stock", _mcap_eok)
     try:
         trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, price, 1.0)
     except Exception:
@@ -4729,6 +5150,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "chg_pct": round(chg_pct, 2), "currency": cur,
         "mcap_info": mcap_info,
         "small_cap_warn": small_cap_warn,
+        "is_kimchi": False, "kimchi_kind": "", "kimchi_reason": "", "kimchi_note": "",
+        "mcap_usd": round(float(_usd_mc), 2) if _usd_mc else None,
+        "mcap_krw_eok": round(float(_mcap_eok), 1) if _mcap_eok else None,
+        "mcap_level": _mcap_risk["mcap_level"], "mcap_badge": _mcap_risk["mcap_badge"],
+        "mcap_warn_title": _mcap_risk["mcap_warn_title"], "mcap_warn_text": _mcap_risk["mcap_warn_text"],
         "macro": {"nas100": macro["nas100"], "vix": macro["vix"], "dxy": macro.get("dxy") or {"val": None, "chg": None, "msg": "달러인덱스 조회 중", "tone": "neu"}},
         "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
         "rule_note": "큰 파동 기준, 1·2·3차로 나눠서 천천히 모아가는 자리예요.",
@@ -5182,6 +5608,115 @@ def _pick_primary_venue(meta: Dict[str, Any]) -> str:
     return "bithumb" if b else "upbit"
 
 
+def _is_common_stock_item(x: Dict[str, Any]) -> bool:
+    """quantTop 항목 중 ETF·ETN·스팩·리츠·레버리지·인버스·우선주를 걸러낸다."""
+    if str(x.get("stockEndType") or "stock").lower() != "stock":
+        return False
+    nm = str(x.get("stockName") or "").strip()
+    if not nm:
+        return False
+    if any(k in nm for k in ("스팩", "리츠", "ETF", "ETN", "레버리지", "인버스", "선물")):
+        return False
+    if re.search(r"(우B?|[0-9]우B?)$", nm):   # 우선주(삼성전자우 등)
+        return False
+    return True
+
+
+def get_kr_quant_top_candidates(limit: int = 10) -> List[tuple]:
+    """네이버 증권 quantTop(코스닥·코스피 거래량·거래대금 상위) 보통주 후보.
+    짧은 타임아웃(2.5초) + 5분 캐시로 추천 스캔 지연을 막는다. (코스닥 2 : 코스피 1 비율로 섞음)"""
+    now = time.time()
+    if (not _KR_QUANT_CACHE["kosdaq"] and not _KR_QUANT_CACHE["kospi"]) or now - _KR_QUANT_CACHE["ts"] > 300:
+        def _get(mkt: str, size: int):
+            try:
+                r = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize={size}", headers=HEADERS, timeout=2.5)
+                if r.status_code == 200:
+                    return mkt, (r.json().get("stocks") or [])
+            except Exception:
+                pass
+            return mkt, []
+
+        res: Dict[str, Any] = {}
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+                for mkt, rows in ex.map(lambda a: _get(*a), (("KOSDAQ", 40), ("KOSPI", 60))):
+                    res[mkt] = rows
+        except Exception:
+            res = {}
+        kos: List[tuple] = []
+        kosp: List[tuple] = []
+        mcap: Dict[str, float] = {}
+        for mkt, suf, dst in (("KOSDAQ", ".KQ", kos), ("KOSPI", ".KS", kosp)):
+            for x in res.get(mkt) or []:
+                if not _is_common_stock_item(x):
+                    continue
+                code = str(x.get("itemCode") or "").strip().upper()
+                if not re.fullmatch(r"[0-9A-Z]{6}", code):
+                    continue
+                nm = str(x.get("stockName") or code).strip()
+                dst.append((f"{code}{suf}", nm, "KRW"))
+                try:
+                    mv = float(str(x.get("marketValue") or "").replace(",", ""))
+                    if mv > 0:
+                        mcap[code] = mv   # 억원
+                except Exception:
+                    pass
+        if kos or kosp:
+            _KR_QUANT_CACHE.update({"ts": now, "kosdaq": kos, "kospi": kosp, "mcap": mcap})
+    kos = [x for x in _KR_QUANT_CACHE["kosdaq"] if x[0] not in ("005930.KS", "000660.KS")]
+    kosp = [x for x in _KR_QUANT_CACHE["kospi"] if x[0] not in ("005930.KS", "000660.KS")]
+    out: List[tuple] = []
+    i = j = 0
+    while len(out) < limit and (i < len(kos) or j < len(kosp)):
+        for _ in range(2):
+            if i < len(kos) and len(out) < limit:
+                out.append(kos[i]); i += 1
+        if j < len(kosp) and len(out) < limit:
+            out.append(kosp[j]); j += 1
+    return out
+
+
+def _risk_pick_adjust(sc: Dict[str, Any], is_kimchi: bool, mcap_level: Optional[str], tf_label: str) -> Dict[str, Any]:
+    """김치코인·저시총 종목은 추천 점수를 보수화하고 주의 태그·상승확률 상한을 붙인다.
+    (스윙 추천은 안정성 위주라 감점을 더 크게, 단타는 배지·상한 정도만)"""
+    out = dict(sc)
+    tags = list(out.get("tags") or [])
+    score = float(out.get("score") or 0)
+    prob = int(out.get("prob") or 0)
+    is_swing = tf_label == "스윙"
+    if is_kimchi:
+        if is_swing:
+            score -= 10
+        tags.append("🌶️ 김치코인 주의")
+    if mcap_level == "ultra":
+        score -= 18 if is_swing else 5
+        prob = min(prob, 60 if is_swing else 72)
+        tags.append("🚨 초저시총 위험")
+    elif mcap_level == "low":
+        score -= 8 if is_swing else 0
+        prob = min(prob, 68 if is_swing else 82)
+        tags.append("⚠️ 소형·저시총 주의")
+    out["score"] = score
+    out["prob"] = prob
+    out["tags"] = tags
+    return out
+
+
+def _pick_risk_fields(kind: str, is_kimchi: bool, kimchi_reason: str, mcap_krw_eok: Optional[float]) -> Dict[str, Any]:
+    risk = build_mcap_risk(kind, mcap_krw_eok)
+    return {
+        "is_kimchi": bool(is_kimchi),
+        "kimchi_badge": "🌶️ 김치" if is_kimchi else "",
+        "kimchi_note": KIMCHI_NOTE if is_kimchi else "",
+        "kimchi_reason": kimchi_reason or "",
+        "mcap_krw_eok": round(float(mcap_krw_eok), 1) if mcap_krw_eok else None,
+        "mcap_level": risk["mcap_level"],
+        "mcap_badge": risk["mcap_badge"],
+        "mcap_warn_title": risk["mcap_warn_title"],
+        "mcap_warn_text": risk["mcap_warn_text"],
+    }
+
+
 def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
     if sub == "coins":
         tickers = fetch_merged_coin_tickers(max_age=15.0)
@@ -5206,8 +5741,36 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                     "trade_price": cur, "signed_change_rate": row.get("signed_change_rate", 0),
                     "acc_trade_price_24h": vol_krw,
                 }))
-        lim = 25 if deep else 6
-        top_coins = [x[1] for x in sorted(filtered, key=lambda x: x[0], reverse=True)[:lim]]
+        ranked = sorted(filtered, key=lambda x: x[0], reverse=True)
+        # 거래대금 최상위 메이저만 보지 않고 중형 알트까지 섞는다:
+        #   빠른 스캔 = 상위 10 + 11~45위 중 8개 순환 · deep = 상위 12 + 13~60위 중 12개 순환
+        lim_top, rot_n, pool_hi = (12, 12, 60) if deep else (10, 8, 45)
+        top_coins = [x[1] for x in ranked[:lim_top]]
+        pool_items = [x[1] for x in ranked[lim_top:pool_hi]]
+        if pool_items and rot_n > 0:
+            bucket = int(time.time() // 600)   # 10분마다 순환 지점이 바뀐다(같은 10분 안에서는 동일)
+            start = (bucket * rot_n) % len(pool_items)
+            rot = (pool_items + pool_items)[start:start + rot_n]
+            seen_c = {t["coin"] for t in top_coins}
+            for t in rot:
+                if t["coin"] not in seen_c:
+                    top_coins.append(t); seen_c.add(t["coin"])
+        # 후보 코인들의 시총·거래량을 CoinGecko에서 한 번에(최대 50개 1회 요청) 미리 받아 둔다
+        usdkrw_p = fetch_usdkrw() or 1360.0
+        try:
+            get_coingecko_symbols([t["coin"] for t in top_coins])
+        except Exception:
+            pass
+        try:
+            if not _CG_TOP_CACHE.get("map"):
+                get_coingecko_top_map()
+        except Exception:
+            pass
+        try:
+            get_coin_mcap_map()
+        except Exception:
+            pass
+        univ_c = get_coin_universe()
 
         def _calc_pick_entry(c15_cs, c1d_cs, cur_p, fmt_fn):
             try:
@@ -5279,9 +5842,19 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d, futures=fut_heat)
                 cur_p = float(t["trade_price"])
                 ei = _calc_pick_entry(c15, c1d, cur_p, fmt_krw_str)
-                mult = (fetch_usdkrw() or 1360.0) if sym == "BTC" else 1.0
+                mult = usdkrw_p if sym == "BTC" else 1.0
                 wi = _calc_swing_entry(c1d, cur_p, fmt_krw_str, is_coin=True, is_btc=(sym == "BTC"), mult=mult)
                 listing_badge = coin_listing_badge(t)
+                # 김치코인 · 저시총 위험 배지 + 스윙 감점·상승확률 상한
+                mdet = _lookup_coin_mcap_cached(sym)
+                mcap_usd_c = mdet.get("mcap_usd")
+                mcap_eok_c = (float(mcap_usd_c) * usdkrw_p / 1e8) if mcap_usd_c else None
+                km = classify_kimchi_coin(sym, univ_c.get(sym) or t, vol_krw=float(t.get("acc_trade_price_24h") or 0),
+                                          mcap_usd=mcap_usd_c, usdkrw=usdkrw_p)
+                is_kimchi_c = bool(km.get("is_kimchi"))
+                risk_fields = _pick_risk_fields("coin", is_kimchi_c, km.get("kimchi_reason") or "", mcap_eok_c)
+                sc_s = _risk_pick_adjust(sc_s, is_kimchi_c, risk_fields["mcap_level"], "단타")
+                sc_w = _risk_pick_adjust(sc_w, is_kimchi_c, risk_fields["mcap_level"], "스윙")
                 base = {
                     "query": sym, "name": krw_coins.get(m, sym),
                     "exchange": ex_name, "badge": listing_badge, "exchange_badge": listing_badge,
@@ -5289,6 +5862,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                     "price_txt": fmt_krw_str(cur_p),
                     "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
                     "vol_krw": float(t.get("acc_trade_price_24h", 0)),
+                    **risk_fields,
                 }
                 return (
                     {**base, "score": sc_s["score"] + ei["score_adj"], "prob": sc_s["prob"], "status_code": ei["status_code"], "status_txt": ei["status_txt"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
@@ -5297,7 +5871,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             except Exception:
                 return None
 
-        ex = concurrent.futures.ThreadPoolExecutor(max_workers=5)
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=8 if not deep else 6)
         try:
             futs = [ex.submit(_scan_coin, t) for t in top_coins]
             concurrent.futures.wait(futs, timeout=32.0 if deep else 9.5)
@@ -5310,53 +5884,47 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         }
 
     if sub == "kr_stocks":
+        # 대형 우량주 6개 + 코스닥·코스피 거래대금 상위 중소형주(quantTop)를 평소 스캔에도 섞는다
         cands = [
             ("005930.KS", "삼성전자", "KRW"), ("000660.KS", "SK하이닉스", "KRW"),
-            ("373220.KS", "LG에너지솔루션", "KRW"), ("005380.KS", "현대차", "KRW"),
-            ("035420.KS", "NAVER", "KRW"), ("068270.KS", "셀트리온", "KRW"),
-            ("105560.KS", "KB금융", "KRW"), ("000270.KS", "기아", "KRW"),
-            ("035720.KS", "카카오", "KRW"), ("005490.KS", "POSCO홀딩스", "KRW"),
+            ("005380.KS", "현대차", "KRW"), ("035420.KS", "NAVER", "KRW"),
+            ("068270.KS", "셀트리온", "KRW"), ("000270.KS", "기아", "KRW"),
         ]
-        if deep:
-            seen_kr = {x[0].split(".")[0] for x in cands}
-            for mkt, suf in (("KOSDAQ", ".KQ"), ("KOSPI", ".KS")):
-                try:
-                    qr = requests.get(f"https://m.stock.naver.com/api/stocks/quantTop/{mkt}?page=1&pageSize=12", headers=HEADERS, timeout=3.0).json()
-                    added = 0
-                    for x in qr.get("stocks") or []:
-                        code = x.get("itemCode") or ""
-                        nm = x.get("stockName") or ""
-                        if not code or code in seen_kr or not code.isdigit():
-                            continue
-                        if any(etf in nm for etf in ("KODEX", "TIGER", "KBSTAR", "ACE", "SOL ", "RISE", "PLUS", "인버스", "레버리지", "선물", "ETN")):
-                            continue
-                        seen_kr.add(code)
-                        cands.append((f"{code}{suf}", nm, "KRW"))
-                        added += 1
-                        if added >= 5:
-                            break
-                except Exception:
-                    pass
+        try:
+            quant = get_kr_quant_top_candidates(limit=16 if deep else 10)
+        except Exception:
+            quant = []
+        seen_kr = {x[0].split(".")[0] for x in cands}
+        for q_it in quant:
+            code_q = q_it[0].split(".")[0]
+            if code_q not in seen_kr:
+                cands.append(q_it); seen_kr.add(code_q)
     else:
+        # 대형주 8개 + AI·양자·우주·크립토·반도체 중소형 주도주 8개를 기본 풀에 포함
         cands = [
             ("NVDA", "NVDA (엔비디아)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"),
             ("PLTR", "PLTR (팔란티어)", "USD"), ("MSTR", "MSTR (마이크로스트래티지)", "USD"),
             ("COIN", "COIN (코인베이스)", "USD"), ("AMD", "AMD", "USD"),
-            ("SOXL", "SOXL (반도체 3배)", "USD"), ("AAPL", "AAPL (애플)", "USD"),
-            ("MSFT", "MSFT (마이크로소프트)", "USD"), ("META", "META (메타)", "USD"),
+            ("AAPL", "AAPL (애플)", "USD"), ("MSFT", "MSFT (마이크로소프트)", "USD"),
+            ("IONQ", "IONQ (아이온큐)", "USD"), ("RKLB", "RKLB (로켓랩)", "USD"),
+            ("SMCI", "SMCI (슈퍼마이크로)", "USD"), ("MARA", "MARA (마라홀딩스)", "USD"),
+            ("RIOT", "RIOT (라이엇)", "USD"), ("SOUN", "SOUN (사운드하운드)", "USD"),
+            ("ARM", "ARM", "USD"), ("TQQQ", "TQQQ (나스닥 3배)", "USD"),
         ]
         if deep:
             cands.extend([
-                ("IONQ", "IONQ (아이온큐)", "USD"), ("RKLB", "RKLB (로켓랩)", "USD"),
-                ("SMCI", "SMCI (슈퍼마이크로)", "USD"), ("TQQQ", "TQQQ (나스닥 3배)", "USD"),
-                ("MARA", "MARA (마라홀딩스)", "USD"), ("RIOT", "RIOT (라이엇)", "USD"),
-                ("SOUN", "SOUN (사운드하운드)", "USD"), ("ARM", "ARM", "USD"),
+                ("META", "META (메타)", "USD"), ("SOXL", "SOXL (반도체 3배)", "USD"),
+                ("HOOD", "HOOD (로빈후드)", "USD"), ("MU", "MU (마이크론)", "USD"),
             ])
 
     try:
         dxy_tone = ((fetch_macro_mood().get("dxy") or {}).get("tone")) or "neu"
     except Exception:
         dxy_tone = "neu"
+    try:
+        usdkrw_s = fetch_usdkrw() or 1360.0
+    except Exception:
+        usdkrw_s = 1360.0
 
     def _st(it):
         sym, nm, cur = it
@@ -5415,6 +5983,19 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 "price_txt": fmt_fn(last),
                 "chg_pct": chg,
             }
+            # 저시총(초소형주) 위험 배지 + 스윙 감점·상승확률 상한
+            try:
+                if cur == "KRW":
+                    _eok_s = get_kr_stock_mcap_eok(sym)
+                else:
+                    _usd_s = get_us_stock_mcap_usd(sym)
+                    _eok_s = (_usd_s * usdkrw_s / 1e8) if _usd_s else None
+            except Exception:
+                _eok_s = None
+            risk_fields = _pick_risk_fields("stock", False, "", _eok_s)
+            sc_s = _risk_pick_adjust(sc_s, False, risk_fields["mcap_level"], "단타")
+            sc_w = _risk_pick_adjust(sc_w, False, risk_fields["mcap_level"], "스윙")
+            base.update(risk_fields)
             return (
                 {**base, "score": sc_s["score"] + ei["score_adj"], "prob": sc_s["prob"], "status_code": ei["status_code"], "status_txt": ei["status_txt"], "meta": f"[{sc_s['count']}개 겹침] " + " · ".join(sc_s["tags"])},
                 {**base, "score": sc_w["score"] + wi["score_adj"], "prob": sc_w["prob"], "status_code": wi["status_code"], "status_txt": wi["status_txt"], "meta": f"[{sc_w['count']}개 겹침] " + " · ".join(sc_w["tags"])},
@@ -5422,12 +6003,11 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         except Exception:
             return None
 
-    if not deep:
-        cands = cands[:6]
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=5)
+    # 평소 스캔에도 중소형주·중형 알트가 함께 나오도록 후보 전체를 스레드풀로 처리
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
     try:
         futs = [ex.submit(_st, it) for it in cands]
-        concurrent.futures.wait(futs, timeout=25.0 if deep else 8.0)
+        concurrent.futures.wait(futs, timeout=28.0 if deep else 13.0)
         rows = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
@@ -5472,6 +6052,12 @@ def api_picks():
 def _warm_picks_bg():
     time.sleep(25)
     while True:
+        # 김치코인 판별용 해외 상장 목록 · 시총 맵을 미리 데워 둔다(추천·분석 응답 지연 방지)
+        for _warm in (get_global_spot_coins, get_coingecko_top_map, get_coin_mcap_map):
+            try:
+                _warm()
+            except Exception:
+                pass
         for k in ("coins", "kr_stocks", "us_stocks"):
             try:
                 d = _scan_picks_sub(k, deep=True)

@@ -1431,6 +1431,7 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "up
 
 _KR_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
 _US_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
+_RANK_CACHE_LOCK = _th_lock.Lock()   # 스레드풀에서 동시에 갱신하지 않도록(요청 폭주 방지)
 # 네이버 quantTop(거래대금 상위) 후보 캐시 — {ts, kosdaq, kospi, mcap(code→억원)}
 _KR_QUANT_CACHE: Dict[str, Any] = {"ts": 0.0, "kosdaq": [], "kospi": [], "mcap": {}}
 _KR_EXTRA_MCAP: Dict[str, Any] = {}
@@ -1477,20 +1478,23 @@ def _parse_krw_cap_text(txt: Any) -> Optional[float]:
 def _ensure_kr_rank_cache() -> Dict[str, Any]:
     now = time.time()
     if now - _KR_RANK_CACHE["ts"] > 1800 or not _KR_RANK_CACHE["data"]:
-        mp: Dict[str, Any] = {}
-        for mkt, label in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
-            for page in (1, 2):
-                try:
-                    r = requests.get(f"https://m.stock.naver.com/api/stocks/marketValue/{mkt}?page={page}&pageSize=100", headers=HEADERS, timeout=3.5).json()
-                    for idx, x in enumerate(r.get("stocks") or []):
-                        c = x.get("itemCode")
-                        if c:
-                            mp[c] = {"rank": (page - 1) * 100 + idx + 1, "mkt": label, "val": x.get("marketValue")}
-                except Exception:
-                    pass
-        if mp:
-            _KR_RANK_CACHE["data"] = mp
-            _KR_RANK_CACHE["ts"] = now
+        with _RANK_CACHE_LOCK:
+            now = time.time()
+            if now - _KR_RANK_CACHE["ts"] > 1800 or not _KR_RANK_CACHE["data"]:
+                mp: Dict[str, Any] = {}
+                for mkt, label in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
+                    for page in (1, 2):
+                        try:
+                            r = requests.get(f"https://m.stock.naver.com/api/stocks/marketValue/{mkt}?page={page}&pageSize=100", headers=HEADERS, timeout=3.5).json()
+                            for idx, x in enumerate(r.get("stocks") or []):
+                                c = x.get("itemCode")
+                                if c:
+                                    mp[c] = {"rank": (page - 1) * 100 + idx + 1, "mkt": label, "val": x.get("marketValue")}
+                        except Exception:
+                            pass
+                if mp:
+                    _KR_RANK_CACHE["data"] = mp
+                    _KR_RANK_CACHE["ts"] = now
     return _KR_RANK_CACHE["data"]
 
 
@@ -1553,28 +1557,31 @@ def get_kr_stock_mcap(symbol: str) -> Optional[str]:
 def _ensure_us_rank_cache() -> Dict[str, Any]:
     now = time.time()
     if now - _US_RANK_CACHE["ts"] > 1800 or not _US_RANK_CACHE["data"]:
-        def _one(args):
-            exch, label, page = args
-            try:
-                r = requests.get(f"https://api.stock.naver.com/stock/exchange/{exch}/marketValue?page={page}&pageSize=100", headers=HEADERS, timeout=3.5).json()
-                return exch, label, page, (r.get("stocks") or [])
-            except Exception:
-                return exch, label, page, []
+        with _RANK_CACHE_LOCK:
+            now = time.time()
+            if now - _US_RANK_CACHE["ts"] > 1800 or not _US_RANK_CACHE["data"]:
+                def _one(args):
+                    exch, label, page = args
+                    try:
+                        r = requests.get(f"https://api.stock.naver.com/stock/exchange/{exch}/marketValue?page={page}&pageSize=100", headers=HEADERS, timeout=3.5).json()
+                        return exch, label, page, (r.get("stocks") or [])
+                    except Exception:
+                        return exch, label, page, []
 
-        jobs = [(ex, lab, pg) for ex, lab in (("NASDAQ", "나스닥"), ("NYSE", "뉴욕증시")) for pg in range(1, 11)]
-        mp: Dict[str, Any] = {}
-        try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
-                for _exch, label, page, stocks in ex.map(_one, jobs):
-                    for idx, x in enumerate(stocks or []):
-                        sc = x.get("symbolCode")
-                        if sc and sc.upper() not in mp:
-                            mp[sc.upper()] = {"rank": (page - 1) * 100 + idx + 1, "mkt": label, "val_k": x.get("marketValue")}
-        except Exception:
-            pass
-        if mp:
-            _US_RANK_CACHE["data"] = mp
-            _US_RANK_CACHE["ts"] = now
+                jobs = [(ex, lab, pg) for ex, lab in (("NASDAQ", "나스닥"), ("NYSE", "뉴욕증시")) for pg in range(1, 11)]
+                mp: Dict[str, Any] = {}
+                try:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+                        for _exch, label, page, stocks in ex.map(_one, jobs):
+                            for idx, x in enumerate(stocks or []):
+                                sc = x.get("symbolCode")
+                                if sc and sc.upper() not in mp:
+                                    mp[sc.upper()] = {"rank": (page - 1) * 100 + idx + 1, "mkt": label, "val_k": x.get("marketValue")}
+                except Exception:
+                    pass
+                if mp:
+                    _US_RANK_CACHE["data"] = mp
+                    _US_RANK_CACHE["ts"] = now
     return _US_RANK_CACHE["data"]
 
 
@@ -5743,8 +5750,8 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 }))
         ranked = sorted(filtered, key=lambda x: x[0], reverse=True)
         # 거래대금 최상위 메이저만 보지 않고 중형 알트까지 섞는다:
-        #   빠른 스캔 = 상위 10 + 11~45위 중 8개 순환 · deep = 상위 12 + 13~60위 중 12개 순환
-        lim_top, rot_n, pool_hi = (12, 12, 60) if deep else (10, 8, 45)
+        #   빠른 스캔 = 상위 10 + 11~45위 중 8개 순환 · deep = 상위 10 + 11~55위 중 10개 순환
+        lim_top, rot_n, pool_hi = (10, 10, 55) if deep else (10, 8, 45)
         top_coins = [x[1] for x in ranked[:lim_top]]
         pool_items = [x[1] for x in ranked[lim_top:pool_hi]]
         if pool_items and rot_n > 0:
@@ -5761,15 +5768,14 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             get_coingecko_symbols([t["coin"] for t in top_coins])
         except Exception:
             pass
-        try:
-            if not _CG_TOP_CACHE.get("map"):
-                get_coingecko_top_map()
-        except Exception:
-            pass
-        try:
-            get_coin_mcap_map()
-        except Exception:
-            pass
+        if deep:
+            try:
+                if not _CG_TOP_CACHE.get("map"):
+                    get_coingecko_top_map()
+                if not _MCAP_CACHE.get("map"):
+                    get_coin_mcap_map()
+            except Exception:
+                pass
         univ_c = get_coin_universe()
 
         def _calc_pick_entry(c15_cs, c1d_cs, cur_p, fmt_fn):
@@ -5891,7 +5897,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             ("068270.KS", "셀트리온", "KRW"), ("000270.KS", "기아", "KRW"),
         ]
         try:
-            quant = get_kr_quant_top_candidates(limit=16 if deep else 10)
+            quant = get_kr_quant_top_candidates(limit=14 if deep else 10)
         except Exception:
             quant = []
         seen_kr = {x[0].split(".")[0] for x in cands}
@@ -6004,6 +6010,14 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
             return None
 
     # 평소 스캔에도 중소형주·중형 알트가 함께 나오도록 후보 전체를 스레드풀로 처리
+    # (시총 캐시는 스레드풀 밖에서 미리 한 번만 채워 요청이 몰리지 않게 한다)
+    try:
+        if sub == "kr_stocks":
+            _ensure_kr_rank_cache()
+        else:
+            _ensure_us_rank_cache()
+    except Exception:
+        pass
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
     try:
         futs = [ex.submit(_st, it) for it in cands]

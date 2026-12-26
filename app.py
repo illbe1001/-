@@ -5793,15 +5793,14 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         # 후보 코인들의 시총·거래량을 CoinGecko에서 한 번에(최대 50개 1회 요청) 미리 받아 둔다
         usdkrw_p = fetch_usdkrw() or 1360.0
         try:
+            if not _MCAP_CACHE.get("map") or time.time() - float(_MCAP_CACHE.get("ts") or 0) > 600:
+                get_coin_mcap_map()
+        except Exception:
+            pass
+        try:
             get_coingecko_symbols([t["coin"] for t in top_coins])
         except Exception:
             pass
-        if deep:
-            try:
-                if not _MCAP_CACHE.get("map"):
-                    get_coin_mcap_map()
-            except Exception:
-                pass
         univ_c = get_coin_universe()
 
         def _calc_pick_entry(c15_cs, c1d_cs, cur_p, fmt_fn):

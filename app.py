@@ -3294,10 +3294,10 @@ def build_tight_short_plan(
     if is_counter_ma:
         fib_res = fib382 if fib382 > entry_u * 1.008 else hi_u
         tp_u = min(rr_tp, fib_res) if fib_res > entry_u + sl_dist * 1.1 else rr_tp
-        tp_lbl = "반등 저항 자리 · 손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
+        tp_lbl = "손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
     else:
         tp_u = max(rr_tp, min(hi_u, entry_u + sl_dist * (rr + 0.3)))
-        tp_lbl = "파동 저항 · 손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
+        tp_lbl = "손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
 
     actual_stop_pct = (stop_u - entry_u) / entry_u * 100.0
     actual_tp_pct = (tp_u - entry_u) / entry_u * 100.0
@@ -3314,7 +3314,7 @@ def build_tight_short_plan(
             cand_u = min(e1272_s, cap_u)
             if cand_u > tp_u * 1.03:
                 tp_u = cand_u
-                tp_lbl = "추가 상승 목표 자리 · 손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
+                tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
         tgt_bits = [f"{n_i}차 {_fib_ref_txt(v_f, mult, fmt_fn, is_coin)}" for n_i, v_f in ((1, e10_s), (2, e1272_s)) if v_f > 0]
         if tgt_bits:
             fib_bits.append("추가 상승 목표 " + " · ".join(tgt_bits))
@@ -3324,7 +3324,7 @@ def build_tight_short_plan(
             rn_s = res_cands[0]
             if rn_s > entry_u + sl_dist * 1.1 and tp_u > rn_s:
                 tp_u = rn_s
-                tp_lbl = "반등 저항 자리 · 손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
+                tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
             fib_bits.append(f"1차 반등 저항 {_fib_ref_txt(rn_s, mult, fmt_fn, is_coin)}")
         if fe_s.get(1.0, 0) > 0:
             fib_bits.append(f"아래 목표 {_fib_ref_txt(fe_s[1.0], mult, fmt_fn, is_coin)}")
@@ -3381,7 +3381,6 @@ def build_tight_short_plan(
 
     # 📐 피보나치를 타점 안으로: 1차 진입가·목표가가 일반 되돌림/3점 확장 피보와 겹치는지 표시
     entry_fib_tag = _fib_overlap_paren(fib_ref, entry_u)
-    tgt_fib_note = _fib_overlap_note(fib_ref, tp_u)
     # 1차 진입 아래·손절선 위에 피보 지지가 뚜렷하면 2차 매수 대기 자리로 나눠 보여준다
     buy2_u = None
     buy2_lbl = None
@@ -3398,7 +3397,7 @@ def build_tight_short_plan(
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
         "entry_lbl": f"1차 타점{entry_fib_tag}",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
-        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl}{tgt_fib_note} · +{actual_tp_pct:.1f}%)",
+        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
         "warn": None,
         "zones": {
             "entry": entry_u * mult,
@@ -3538,8 +3537,6 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
     # 📐 피보나치를 타점 안으로: 매수존·목표가가 일반 되돌림/3점 확장 피보와 겹치면 라벨에 표시
     b1_fib_tag = _fib_overlap_paren(fib_ref, b1_v)
     b2_fib_tag = _fib_overlap_paren(fib_ref, b2_v)
-    tg1_fib_note = _fib_overlap_note(fib_ref, tg1)
-    tg2_fib_note = _fib_overlap_note(fib_ref, tg2)
     # 🛡️ 1차 전용 손절가: 1차만 샀을 때 짧게 자르는 선 (1차 매수존 하단 아래 · 2차 매수존 위쪽 · 1차 기준 -2~3%)
     stop1_v = None
     if b2_v * 1.015 < b1_v * 0.985:
@@ -3564,8 +3561,8 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "target1": _fmt_range(tg1 * 0.985, tg1 * 1.015, mult, fmt_fn, is_coin),
         "target2": _fmt_range(tg2 * 0.985, tg2 * 1.015, mult, fmt_fn, is_coin),
         "two_way": True,
-        "sc1": f"{fmt_fn(tg1 * mult)} · 약 +{p1:.0f}%\n1~2주 단기 반등 목표" + (f" ({tg1_src})" if tg1_src else "") + tg1_fib_note + " · 저항 맞으면 절반 먼저 챙기세요.",
-        "sc2": f"{fmt_fn(tg2 * mult)} · 약 +{p2:.0f}%\n추세 이어질 때 2~4주 스윙 최종 목표" + (f" ({tg2_src})" if tg2_src else "") + "예요." + tg2_fib_note,
+        "sc1": f"{fmt_fn(tg1 * mult)}\n(약 +{p1:.0f}%)",
+        "sc2": f"{fmt_fn(tg2 * mult)}\n(약 +{p2:.0f}%)",
         "warn": sw_warn,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult, "buy3": None,
@@ -3622,8 +3619,8 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             "target1": _fmt_range(sc1_lo, sc1_hi, mult, fmt_fn, True),
             "target2": _fmt_range(sc2_u * 0.985, sc2_u * 1.015, mult, fmt_fn, True),
             "two_way": True,
-            "sc1": f"{fmt_krw_str(sc1_lo * mult)} ~ {fmt_krw_str(sc1_hi * mult)}\n({fmt_usd_str(sc1_lo)} ~ {fmt_usd_str(sc1_hi)}) · 약 +{p1:.0f}% · {sc1_mid/b2_mid:.1f}배\n여기서 막히고 C파($24k~$28k) 재조정이 올 수 있으니 절반 먼저 수익 챙기세요." + _fib_overlap_note(fib_ref, sc1_mid),
-            "sc2": f"{fmt_krw_str(sc2_u * mult)}+\n({fmt_usd_str(sc2_u)}+) · 약 +{p2:.0f}% · {sc2_u/b2_mid:.1f}배\n$69k 돌파 안착 시 남은 물량으로 대세 3파 크게 챙기는 자리예요." + _fib_overlap_note(fib_ref, sc2_u),
+            "sc1": f"{fmt_krw_str(sc1_lo * mult)} ~ {fmt_krw_str(sc1_hi * mult)}\n({fmt_usd_str(sc1_lo)} ~ {fmt_usd_str(sc1_hi)})\n(약 +{p1:.0f}%)",
+            "sc2": f"{fmt_krw_str(sc2_u * mult)}+\n({fmt_usd_str(sc2_u)}+)\n(약 +{p2:.0f}%)",
             "warn": None,
             "zones": {
                 "buy1": b1_mid * mult, "buy2": b2_mid * mult, "buy3": b3_mid * mult,
@@ -3782,10 +3779,9 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     tg3, tg3_note = raw_tgs[2] if len(raw_tgs) >= 3 else (None, None)
     tg4, tg4_note = raw_tgs[3] if len(raw_tgs) >= 4 else (None, None)
 
-    def _fmt_tg(tv, note):
+    def _fmt_tg(tv, note=None):
         p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
-        mx = tv / max(1e-9, b1_v)
-        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}% · {mx:.1f}배 · {note}{_fib_overlap_note(fib_ref, tv)} · 근처 오면 절반 먼저 챙기기)"
+        return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}%)"
 
     two_way = (wave_w.get("phase") in ("조정 중 반등", "눌림목", "바닥 다지기"))
     t1_str = _fmt_tg(tg1, tg1_note)

@@ -988,9 +988,6 @@ function renderPlanBox(){
   const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1분봉 반등 신호</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
-  const dnObj = _tlDownObj(lastData, currentMode);
-  const dnPrice = (dnObj && curP > 0 && Number(dnObj.price) > curP) ? Number(dnObj.price) : 0;
-  const dnPxTxt = dnPrice > 0 ? fmtHoldPrice(dnPrice, curD) : '';
   const basisHtml = buildPlanBasisHtml(m);
 
   if(!m.split){
@@ -999,8 +996,6 @@ function renderPlanBox(){
     const entryBase = m.entry_lbl || '1차 타점';
     const entryLbl = entryTl ? _appendInParen(entryBase, ' · 📈 지지선 겹침') : entryBase;
     const hasBuy2 = !!m.buy2;
-    const tgtBlock = (dnPrice > 0 && Number(z.tp || 0) > dnPrice)
-      ? `<br><span style="font-size:12px;color:var(--red);font-weight:700;white-space:normal">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</span>` : '';
     const buy2Row = hasBuy2
       ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 타점'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
@@ -1014,7 +1009,7 @@ function renderPlanBox(){
         <div class="row-item"><span class="row-l">${entryLbl}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
         ${stopRows}
-        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}${tgtBlock}</span></div>
+        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
       </div>
       ${hasBuy2 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}`;
@@ -1027,31 +1022,19 @@ function renderPlanBox(){
     const buy1Lbl = tlTag(m.buy1_lbl || '1차 타점', z.buy1);
     const buy2Lbl = tlTag(m.buy2_lbl || '2차 타점', z.buy2);
     const buy3Lbl = tlTag(m.buy3_lbl || '3차 타점', z.buy3);
-    const tpEntries = m.two_way
-      ? [['sc1', z.sc1 || z.tp1], ['sc2', z.sc2 || z.tp2], ['sc3', z.sc3], ['sc4', z.sc4]]
-      : [['target1', z.tp1], ['target2', z.tp2], ['target3', z.tp3], ['target4', z.tp4]];
-    let blockKey = '';
-    let blockVal = Infinity;
-    if(dnPrice > 0){
-      tpEntries.forEach(pair => {
-        const n = Number(pair[1] || 0);
-        if(n > dnPrice && n < blockVal){ blockVal = n; blockKey = pair[0]; }
-      });
-    }
-    const tlNoteDiv = (key) => (key && key === blockKey) ? `<div style="font-size:12px;color:var(--red);font-weight:700;margin-top:4px;line-height:1.4">📉 내려오는 저항선 ${dnPxTxt}이 앞에서 막아요</div>` : '';
     const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${buy3Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
     const isSwingMode = (currentMode === 'swing');
     const t1Period = isSwingMode ? '1~2주' : (isBtc ? '수개월' : '보통 2주~2개월');
     const t2Period = isSwingMode ? '2~4주' : (isBtc ? '6개월~1년+' : '보통 3~6개월+');
     const scHtml = m.two_way ? `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}${tlNoteDiv('sc1')}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}${tlNoteDiv('sc2')}</div>
-      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}${tlNoteDiv('sc3')}</div>` : ''}
-      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}${tlNoteDiv('sc4')}</div>` : ''}` : `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}${tlNoteDiv('target1')}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}${tlNoteDiv('target2')}</div>
-      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}${tlNoteDiv('target3')}</div>` : ''}
-      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}${tlNoteDiv('target4')}</div>` : ''}`;
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}</div>
+      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
+      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}</div>
+      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
+      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
       ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">

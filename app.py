@@ -3056,18 +3056,28 @@ def _summarize_tf_group_core(
     is_scalp_grp = "초단타" in label
     is_short_grp = is_scalp_grp or ("단타" in label)
     if is_short_grp and len(tfs) >= (2 if is_scalp_grp else 4):
-        t1 = tfs[0]
-        upper = tfs[1:]
+        if is_scalp_grp:
+            quick = tfs[:1]
+            upper = tfs[1:]
+            quick_lbl = "1분봉"
+        else:
+            # 단타: 자리(흐름)는 15·60분봉, 진입 타이밍 신호는 1~5분봉 빠른 반등을 함께 본다
+            quick = tfs[:2]
+            upper = tfs[2:]
+            quick_lbl = "1~5분봉"
         u_vals: List[float] = []
         for t in upper:
             u_vals.extend(_tf_slot_points(t).values())
         upper_pct = (sum(u_vals) / max(1.0, float(len(u_vals)))) * 100.0
 
-        e_bull = sum(1 for k in ("rsi", "stoch", "macd") if (t1.get(k) or {}).get("type") == "bull")
-        e_bear = sum(1 for k in ("rsi", "stoch", "macd") if (t1.get(k) or {}).get("type") == "bear")
-        e_slots: Dict[str, float] = {k: _SIG_PTS.get((t1.get(k) or {}).get("type"), 0.0) for k in ("rsi", "stoch", "macd")}
-        e_slots.update(calc_flow_slots(t1.get("flow") if isinstance(t1.get("flow"), dict) else None)["slots"])
-        entry_pct = (sum(e_slots.values()) / max(1.0, float(len(e_slots)))) * 100.0
+        e_bull = sum(1 for t in quick for k in ("rsi", "stoch", "macd") if (t.get(k) or {}).get("type") == "bull")
+        e_bear = sum(1 for t in quick for k in ("rsi", "stoch", "macd") if (t.get(k) or {}).get("type") == "bear")
+        e_all: List[float] = []
+        for t in quick:
+            e_slots: Dict[str, float] = {k: _SIG_PTS.get((t.get(k) or {}).get("type"), 0.0) for k in ("rsi", "stoch", "macd")}
+            e_slots.update(calc_flow_slots(t.get("flow") if isinstance(t.get("flow"), dict) else None)["slots"])
+            e_all.extend(e_slots.values())
+        entry_pct = (sum(e_all) / max(1.0, float(len(e_all)))) * 100.0
         base_pct = max(12.0, min(90.0, upper_pct * 0.65 + entry_pct * 0.35 + cdl_delta))
 
         adj = _grp_flow_adjust(base_pct, flow, atr_check)
@@ -3083,16 +3093,17 @@ def _summarize_tf_group_core(
             if avg_v > 0 and cur_v >= avg_v * 1.3:
                 vol_txt = " (1분봉 거래량↑)"
 
-        tf_upper_txt = "1·5분" if is_scalp_grp else "5·15분"
+        tf_upper_txt = "1·5분" if is_scalp_grp else "15·60분"
         tf_all_txt = "1·5분" if is_scalp_grp else "1·5·15·60분"
         pos_name = "초단타" if is_scalp_grp else "단타"
         pos_ref = f"{pos_name} 매수할 자리({entry_hint})" if entry_hint else "초단타·단타 매수할 자리"
+        sig_ok = 2 if is_scalp_grp else 3   # 1~5분봉 6칸 중 3개 이상이면 '반등 시작'
 
         def _sig(nb: int, suffix: str = "") -> Dict[str, str]:
-            if nb >= 2:
+            if nb >= sig_ok:
                 return {"text": "🟢 반등 시작!" + suffix, "type": ("warn" if suffix else "bull")}
-            if nb == 1:
-                return {"text": "🟡 반등 시동 (1개)" + suffix, "type": "warn"}
+            if nb >= 1:
+                return {"text": f"🟡 반등 시동 ({nb}개)" + suffix, "type": "warn"}
             return {"text": "⏳ 신호 대기 중" + suffix, "type": "wait"}
 
         def _mk(title: str, desc: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
@@ -3103,19 +3114,19 @@ def _summarize_tf_group_core(
         wait_ref = f"{pos_ref} 안에서 내려오던 가격이 멈추고 다시 올라오기 시작할 때 들어가면 돼요."
 
         def _guide() -> str:
-            if e_bull >= 2:
+            if e_bull >= sig_ok:
                 return f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요."
-            if e_bull == 1:
-                return f"{pos_ref} 안에서 반등 신호가 1개 막 떴어요. 1개 더 겹치면 들어가기 좋아요."
+            if e_bull >= 1:
+                return f"{pos_ref} 안에서 반등 신호가 {e_bull}개 막 떴어요. {sig_ok - e_bull}개 더 겹치면 들어가기 좋아요."
             return f"지금은 기다리세요. {wait_ref}"
 
-        if upper_pct >= 56 and e_bull >= 2 and cdl_delta >= 0 and green_ok:
+        if upper_pct >= 56 and e_bull >= sig_ok and cdl_delta >= 0 and green_ok:
             return _mk(
                 "🟢 지금 진입 유리",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
                       f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
                 "bull", _sig(e_bull))
-        if upper_pct >= 56 and e_bull >= 2 and (cdl_delta < 0 or not green_ok):
+        if upper_pct >= 56 and e_bull >= sig_ok and (cdl_delta < 0 or not green_ok):
             if cdl_delta < 0:
                 return _mk(
                     "🟡 분봉은 좋지만 캔들 주의",
@@ -3124,34 +3135,34 @@ def _summarize_tf_group_core(
                     "warn", _sig(e_bull, " (캔들 주의)"))
             return _mk(
                 "🟡 좋지만 조심",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
                       f"{pos_ref} 부근에서 짧게만 노려보세요!{cdl_suffix}"),
                 "warn", _sig(e_bull, " (조심)"))
-        if upper_pct >= 52 and e_bull == 1:
+        if upper_pct >= 52 and e_bull == sig_ok - 1:
             return _mk(
                 "🟡 조금 더 기다려요",
-                _desc(f"{tf_upper_txt} 흐름은 좋고 1분봉 반등 신호가 1개 막 떴어요{vol_txt}.", flow_sentence,
+                _desc(f"{tf_upper_txt} 자리 흐름은 좋고 {quick_lbl} 반등 신호가 {e_bull}개 막 떴어요{vol_txt}.", flow_sentence,
                       f"{pos_ref} 안에서 1개 더 겹치면 들어가기 좋아요.{cdl_suffix}"),
                 "warn", _sig(e_bull))
         if upper_pct >= 52 and e_bull == 0:
             return _mk(
                 "🟡 자리 대기",
-                _desc(f"{tf_upper_txt} 흐름은 좋은데 1분봉이 아직 쉬는 중이에요.", flow_sentence,
+                _desc(f"{tf_upper_txt} 자리 흐름은 좋은데 {quick_lbl}이 아직 쉬는 중이에요.", flow_sentence,
                       f"지금은 기다리세요. {wait_ref}{cdl_suffix}"),
                 "warn", _sig(e_bull))
-        if upper_pct < 45 and e_bull >= 2:
+        if upper_pct < 45 and e_bull >= sig_ok:
             return _mk(
                 "🟡 역추세 단타 주의",
-                _desc(f"1분봉만 튀고 {tf_all_txt} 힘이 약해요.", flow_sentence,
+                _desc(f"{quick_lbl}만 튀고 {tf_upper_txt} 자리 힘이 약해요.", flow_sentence,
                       f"짧게만 먹고 손절선 칼같이!{cdl_suffix}"),
                 "warn", _sig(e_bull, " (역추세 주의)"))
-        if pct >= 60 and e_bull >= 2:
+        if pct >= 60 and e_bull >= sig_ok:
             return _mk(
                 "🟡 아직 힘은 반반이에요",
-                _desc(f"{tf_upper_txt} 흐름에 1분봉 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
                       f"{pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
                 "warn", _sig(e_bull))
-        if pct < 42 or (upper_pct < 45 and e_bear >= 2):
+        if pct < 42 or (upper_pct < 45 and e_bear >= sig_ok):
             return _mk(
                 "🔴 진입 보류",
                 _desc(f"{tf_all_txt} 모두 하락 힘이 강해요.", flow_sentence,
@@ -3775,15 +3786,37 @@ def build_tight_short_plan(
 
     # 📐 피보나치를 타점 안으로: 1차 진입가·목표가가 일반 되돌림/3점 확장 피보와 겹치는지 표시
     entry_fib_tag = _fib_overlap_paren(fib_ref, entry_u)
-    # 1차 진입 아래·손절선 위에 피보 지지가 뚜렷하면 2차 매수 대기 자리로 나눠 보여준다
+    # 1차 진입 아래·손절선 위에 의미 있는 지지(피보·15분봉 저점·15분 이평선)가 있고
+    # 1차↔2차 중심가 간격이 0.7% 이상 벌어질 때만 1차(50%)·2차(50%) 분할 타점으로 나눈다.
+    # (0.7% 미만으로 붙어 있으면 억지로 쪼개지 않고 1차 한 번으로 깔끔하게 표시)
     buy2_u = None
     buy2_lbl = None
-    b2_cands = [c for c in _fib_support_below(fib_ref)
-                if stop_u * 1.0015 < c["price_raw"] < entry_lo * 0.998]
-    if b2_cands:
-        b2 = b2_cands[0]
-        buy2_u = b2["price_raw"]
-        buy2_lbl = f"2차 타점{_fib_overlap_paren(fib_ref, buy2_u)}"
+    b2_cands = [(c["price_raw"], _fib_overlap_paren(fib_ref, c["price_raw"])) for c in _fib_support_below(fib_ref)]
+    if not is_scalp:
+        try:
+            for pv in zigzag_pivots(trend_cs[-90:], 0.015):
+                if pv.get("type") == "L":
+                    v = float(pv.get("price") or 0)
+                    b2_cands.append((v, _fib_overlap_paren(fib_ref, v) or " (15분봉 저점 지지)"))
+            if trend_cs:
+                v = min(float(c["l"]) for c in trend_cs[-20:])
+                b2_cands.append((v, _fib_overlap_paren(fib_ref, v) or " (15분봉 최근 저점 지지)"))
+        except Exception:
+            pass
+        for v in (ma20, ma60):
+            if v:
+                b2_cands.append((float(v), _fib_overlap_paren(fib_ref, v) or " (15분 이평선 지지)"))
+    b2_ok = []
+    for px, hint in b2_cands:
+        if not (stop_u * 1.0015 < px <= entry_u * (1.0 - 0.007)):
+            continue
+        if any(abs(px - p0) / max(px, 1e-9) < 0.003 for p0, _ in b2_ok):
+            continue
+        b2_ok.append((px, hint))
+    if b2_ok:
+        b2_ok.sort(key=lambda x: x[0], reverse=True)
+        buy2_u, b2_hint = b2_ok[0]
+        buy2_lbl = f"2차 타점(50%){b2_hint}"
     out_plan = {
         "split": False,
         "mode_note": mode_note,
@@ -3802,15 +3835,16 @@ def build_tight_short_plan(
         },
     }
     if buy2_u:
-        # 🛡️ 1차만 샀을 때는 지금 고정 손절가에서 짧게 자르고, 2차까지 나눠 샀을 때는 2차 지지 아래 최종 손절선
+        # 🛡️ 1차만 샀을 때는 고정 손절가에서 짧게 자르고, 1·2차 나눠 샀을 때는 2차 지지 아래 최종 손절선
         b2_lo = max(buy2_u * (1.0 - entry_buf), stop_u * 1.002)
-        b2_hi = buy2_u * (1.0 + entry_buf)
+        b2_hi = min(buy2_u * (1.0 + entry_buf), entry_lo * 0.999)
         stop2_u = buy2_u * (1.0 - min_sl)
         stop2_pct = (stop2_u - entry_u) / entry_u * 100.0
+        out_plan["entry_lbl"] = f"1차 타점(50%){entry_fib_tag}"
         out_plan["buy2"] = _fmt_range(b2_lo, b2_hi, mult, fmt_fn, is_coin)
         out_plan["buy2_lbl"] = buy2_lbl
-        out_plan["stop1"] = f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)"
-        out_plan["stop2"] = f"{_p(stop2_u)}\n(약 {stop2_pct:.1f}% · 2차 지지 이탈 시)"
+        out_plan["stop1"] = f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 1차 타점 이탈 시)"
+        out_plan["stop2"] = f"{_p(stop2_u)}\n(약 {stop2_pct:.1f}% · 2차 지지 이탈 시 · 1차 대비)"
     return out_plan
 
 
@@ -4381,7 +4415,6 @@ def calc_trendlines(
     가격은 표시 통화 기준(코인은 KRW 환산 mult 적용). cur는 캔들 원 통화 기준 현재가.
     """
     specs: List[tuple] = [
-        ("scalp", c5m, 0.012, "5분봉"),
         ("day", c15, 0.015, "15분봉"),
         ("swing", c1d, 0.04, "일봉"),
         ("long", c1w, 0.07, "주봉"),
@@ -4594,7 +4627,6 @@ def calc_fib_extension(
     가격은 표시 통화 기준(코인은 KRW 환산 mult 적용)이고 price_raw 는 캔들 원 통화 기준이다.
     """
     specs: List[tuple] = [
-        ("scalp", c5m, 0.012, "5분봉"),
         ("day", c15, 0.015, "15분봉"),
         ("swing", c1d, 0.04, "일봉"),
         ("long", c1w, 0.07, "주봉"),
@@ -4849,12 +4881,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, ref_last, mult, "KRW")
         except Exception:
             fib_levels = {}
-        scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("scalp"))
-        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, max_entry_u=scalp_plan["zones"]["entry_max"] / mult, fib_ref=fib_levels.get("day"))
+        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("day"))
         swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True, fib_ref=fib_levels.get("swing"))
         long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True, fib_ref=fib_levels.get("long"))
         modes = {
-            "scalp": scalp_plan,
+            "scalp": day_plan,
             "day": day_plan,
             "swing": swing_plan,
             "long": long_plan,
@@ -4867,7 +4898,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         cdl_d = analyze_daily_candle(d_cs)
         cdl_w = analyze_daily_candle(c1w, "주봉")
         if cdl_d["warn"]:
-            for mk in ("scalp", "day"):
+            for mk in ("day",):
                 w_prev = modes[mk].get("warn") or ""
                 modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
         pwr_h = detect_easy_power_signals(c1h)
@@ -4880,9 +4911,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         if pwr_d["type"] == "bull":
             verdict = ("매수 힘 모이는 중 · 분할·단타 대응", "bull", "가격은 버티고 매수 힘이 모이는 신호가 떴어요. 단타는 손절 지켜서, 스윙은 아래 매수존에서 나눠 보세요.")
         elif wave_w["bias"] == "bear" and wave_d["bias"] == "bear":
-            verdict = ("하락 힘 강함 · 짧은 손절선·매수존 엄수", "bear", "주봉·일봉 모두 하락 흐름이에요. 단타·초단타는 손절가를 꼭 지키고, 스윙은 아래 매수존까지 천천히 기다리세요.")
+            verdict = ("하락 힘 강함 · 짧은 손절선·매수존 엄수", "bear", "주봉·일봉 모두 하락 흐름이에요. 단타는 손절가를 꼭 지키고, 스윙은 아래 매수존까지 천천히 기다리세요.")
         elif is_down:
-            verdict = ("큰 흐름은 조정 중 · 짧은 단타만 손절 지켜서 대응", "warn", "큰 파동이 조정·바닥을 다지는 중이에요. 단타·초단타는 손절가를 꼭 지키고, 스윙은 아래 매수존을 기다리세요.")
+            verdict = ("큰 흐름은 조정 중 · 짧은 단타만 손절 지켜서 대응", "warn", "큰 파동이 조정·바닥을 다지는 중이에요. 단타는 손절가를 꼭 지키고, 스윙은 아래 매수존을 기다리세요.")
         elif wave_w["bias"] == "bull":
             verdict = ("큰 흐름 상승 중 · 분할·단타 모두 유리", "bull", "큰 파동이 상승 쪽이에요. 아래 단타 자리나 스윙 매수존에서 편하게 대응하세요.")
         else:
@@ -4901,13 +4932,12 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
         # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
         flow_map = {
-            "scalp": calc_flow_indicators(c5m, mult, "KRW"),
             "day": calc_flow_indicators(c15, mult, "KRW"),
             "swing": calc_flow_indicators(d_cs, mult, "KRW"),
             "long": calc_flow_indicators(c1w, mult, "KRW"),
         }
         _cur_disp = ref_last * mult
-        for _mk, _cs_src in (("scalp", c5m), ("day", c15), ("swing", d_cs), ("long", c1w)):
+        for _mk, _cs_src in (("day", c15), ("swing", d_cs), ("long", c1w)):
             try:
                 _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), _cur_disp, _cs_src)
             except Exception:
@@ -4969,7 +4999,6 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
                 "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
-                "summary_scalp": summarize_tf_group(s_tfs[:2], "초단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["scalp"], atr_check=modes["scalp"].get("atr_check")),
                 "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
                 "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
                 "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
@@ -5052,12 +5081,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, price, 1.0, cur)
     except Exception:
         fib_levels = {}
-    scalp_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("scalp"))
-    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, max_entry_u=scalp_plan["zones"]["entry_max"], fib_ref=fib_levels.get("day"))
+    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("day"))
     swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("swing"))
     long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("long"))
     modes = {
-        "scalp": scalp_plan,
+        "scalp": day_plan,
         "day": day_plan,
         "swing": swing_plan,
         "long": long_plan,
@@ -5068,7 +5096,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     cdl_d = analyze_daily_candle(d_cs)
     cdl_w = analyze_daily_candle(c1w, "주봉")
     if cdl_d["warn"]:
-        for mk in ("scalp", "day"):
+        for mk in ("day",):
             w_prev = modes[mk].get("warn") or ""
             modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
     pwr_h = detect_easy_power_signals(c1h)
@@ -5079,9 +5107,9 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     timing_short = calc_easy_timing(np.array([c["h"] for c in short_src]), np.array([c["l"] for c in short_src]), np.array([c["c"] for c in short_src]))
 
     if wave_w["bias"] == "bear" and wave_d["bias"] == "bear":
-        verdict = ("하락 힘 강함 · 짧은 손절선·매수존 엄수", "bear", "주봉·일봉 모두 하락 흐름이에요. 단타·초단타는 손절가를 꼭 지키고, 스윙은 아래 매수존까지 천천히 기다리세요.")
+        verdict = ("하락 힘 강함 · 짧은 손절선·매수존 엄수", "bear", "주봉·일봉 모두 하락 흐름이에요. 단타는 손절가를 꼭 지키고, 스윙은 아래 매수존까지 천천히 기다리세요.")
     elif is_down:
-        verdict = ("큰 흐름은 조정 중 · 짧은 단타만 손절 지켜서 대응", "warn", "큰 파동이 조정·바닥을 다지는 중이에요. 단타·초단타는 손절가를 꼭 지키고, 스윙은 아래 매수존을 기다리세요.")
+        verdict = ("큰 흐름은 조정 중 · 짧은 단타만 손절 지켜서 대응", "warn", "큰 파동이 조정·바닥을 다지는 중이에요. 단타는 손절가를 꼭 지키고, 스윙은 아래 매수존을 기다리세요.")
     elif wave_w["bias"] == "bull":
         verdict = ("큰 흐름 상승 중 · 분할·단타 모두 유리", "bull", "큰 파동이 상승 추세예요. 아래 단타 자리나 1·2차 매수존에서 편하게 대응하세요.")
     else:
@@ -5127,12 +5155,11 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
 
     # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
     flow_map = {
-        "scalp": calc_flow_indicators(c5m, 1.0, cur),
         "day": calc_flow_indicators(c15, 1.0, cur),
         "swing": calc_flow_indicators(d_cs, 1.0, cur),
         "long": calc_flow_indicators(c1w, 1.0, cur),
     }
-    for _mk, _cs_src in (("scalp", c5m), ("day", c15), ("swing", d_cs), ("long", c1w)):
+    for _mk, _cs_src in (("day", c15), ("swing", d_cs), ("long", c1w)):
         try:
             _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), price, _cs_src)
         except Exception:
@@ -5165,7 +5192,6 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
             "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
             "daily_candle": cdl_d,
-            "summary_scalp": summarize_tf_group(s_tfs[:2], "초단타", entry_hint=modes["scalp"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["scalp"], atr_check=modes["scalp"].get("atr_check")),
             "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
             "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
             "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),

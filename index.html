@@ -444,10 +444,9 @@ body{
       <div id="alerts-fav-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
     </div>
     <div class="card">
-      <h3 class="sec-title">⏳ 초단타·단타·스윙·장기 예상 보유 기간</h3>
+      <h3 class="sec-title">⏳ 단타·스윙·장기 예상 보유 기간</h3>
       <div style="font-size:13px;color:var(--quiet);margin-bottom:8px;line-height:1.45">방식마다 들고 가는 기간이 달라요. 시간이 너무 지나면 힘이 빠진 자리니 본전·목표 근처에서 정리해 주세요.</div>
       <div class="row-list">
-        <div class="row-item"><span class="row-l">⚡ 초단타 <small>(5분봉)</small></span><span class="row-r">보통 15분~1시간 반<br><small>(2시간 넘기면 정리 권장 · 주식은 당일 장 마감 전 정리)</small></span></div>
         <div class="row-item"><span class="row-l">🔥 단타 <small>(15분봉)</small></span><span class="row-r">보통 2시간~당일<br><small>(하루 넘기면 정리 권장)</small></span></div>
         <div class="row-item"><span class="row-l">🌊 스윙 <small>(주봉·일봉)</small></span><span class="row-r">보통 2주~2개월<br><small>(1차 목표가 · 비트코인은 수개월)</small></span></div>
         <div class="row-item"><span class="row-l">🏔️ 장기 <small>(월봉·주봉)</small></span><span class="row-r">보통 3~6개월 이상<br><small>(2차 목표가 · 비트코인은 6개월~1년+)</small></span></div>
@@ -864,6 +863,7 @@ async function runAnalyze(qOverride, silent=false){
 }
 
 function setMode(m){
+  if(m === 'scalp') m = 'day';
   currentMode = m;
   if(lastData){
     renderPlanBox();
@@ -1040,11 +1040,9 @@ function renderPlanBox(){
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
   const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
-  const shortHoldHint = (currentMode === 'scalp')
-    ? '⏱️ <b>권장 보유 시간:</b> 보통 15분~1시간 반 안에 정리 (2시간 넘기면 정리 권장 · 주식은 오늘 장 끝나기 전 꼭 정리)'
-    : (currentMode === 'day'
-        ? '⏱️ <b>권장 보유 시간:</b> 보통 2시간~당일 안에 정리 (하루 넘기면 정리 권장)'
-        : '');
+  const shortHoldHint = (currentMode === 'day' || currentMode === 'scalp')
+    ? '⏱️ <b>권장 보유 시간:</b> 보통 2시간~당일 안에 정리 (하루 넘기면 정리 권장 · 15분봉 자리 기준)'
+    : '';
   const swingHoldHint = (currentMode === 'swing')
     ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가 도달 시 분할 정리'
     : (currentMode === 'long' || currentMode === 'swing_long')
@@ -1055,9 +1053,9 @@ function renderPlanBox(){
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const z = m.zones || {};
-  const sigSummary = (currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_scalp || null) : (currentMode === 'day' ? ((lastData.easy_signals || {}).summary_short || null) : null);
+  const sigSummary = (currentMode === 'day' || currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_short || null) : null;
   const sigPill = (sigSummary && sigSummary.signal) ? _sigPillHtml(sigSummary.signal) : '';
-  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1분봉 반등 신호</span>${sigPill}</div>` : '';
+  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1~5분봉 반등 신호</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
   const basisHtml = buildPlanBasisHtml(m);
@@ -1072,8 +1070,8 @@ function renderPlanBox(){
       ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 타점'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
     const stopRows = hasBuy2
-      ? `<div class="row-item"><span class="row-l">🛡️ 1차 전용 손절가<br><small>(1차만 샀으면 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
-         <div class="row-item"><span class="row-l">최종 손절가<br><small>(2차까지 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
+      ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
       ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
@@ -1113,8 +1111,8 @@ function renderPlanBox(){
         <div class="row-item"><span class="row-l">${buy1Lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
         ${buy3Html}
-        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차 전용 손절가<br><small>(1차만 샀으면 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
-         <div class="row-item"><span class="row-l">최종 손절가<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
+        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
       </div>
       ${m.stop1 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}
@@ -1123,7 +1121,7 @@ function renderPlanBox(){
 
   const lm = getLockedMeta(currentQuery);
   const isLockedHere = !!(lm && lm.locked && lm.mode === currentMode);
-  const modeNames = { scalp: '⚡ 초단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
+  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
   const otherLockedNote = (lm && lm.locked && lm.mode !== currentMode)
     ? `<div style="font-size:12px;color:var(--warn);margin-top:3px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
     : '';
@@ -1178,7 +1176,7 @@ function toggleModePosition(mode, isChecked){
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  const modeNames = { scalp: '초단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
+  const modeNames = { scalp: '단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
   const tp1 = z.tp || z.tp1 || z.sc1 || null;
   const tp2 = z.tp2 || z.sc2 || null;
   const buyAmt = computeBuyAlloc();
@@ -1433,8 +1431,7 @@ function _sigPillHtml(sig){
 function _sumBlocksHtml(es){
   es = es || {};
   const items = [
-    ['⚡ 초단타 종합', '(1·5분)', es.summary_scalp],
-    ['⚡ 단타 종합', '(1·5·15·60분)', es.summary_short],
+    ['⚡ 단타 종합', '(15분봉 자리 · 1~5분봉 신호)', es.summary_short],
     ['🌊 스윙 종합', '(4시간·일·3일봉)', es.summary_swing],
     ['🏦 장기 종합', '(주봉·월봉)', es.summary_long],
   ].filter(x => !!x[2]);
@@ -1487,12 +1484,14 @@ function renderWaveKeyLine(d, withTop){
 // 매수존·목표가 카드: 기준 줄은 기본 풀이만 — 추세선은 아래 `📌 최종 지표 종합 정리` 한 줄에만 표시(중복 제거)
 function _appendInParen(lbl, extra){
   const s = String(lbl || '');
+  const m = s.match(/\(([^()]*)\)\s*$/);
+  if(!m || /^\d+%$/.test(m[1].trim())) return s + extra;   // '(50%)' 같은 비율 괄호는 건드리지 않고 뒤에 붙임
   const i = s.lastIndexOf(')');
-  return i >= 0 ? s.slice(0, i) + extra + s.slice(i) : s + extra;
+  return s.slice(0, i) + extra + s.slice(i);
 }
-// 🛡️ 1차 전용 손절가 · 최종 손절가 두 개를 어른 눈높이로 풀어 주는 한 줄 설명
+// 🛡️ 1차만 샀을 때 손절가 · 1·2차 나눠 샀을 때 손절가 두 개를 어른 눈높이로 풀어 주는 한 줄 설명
 function _twoStopNoteHtml(){
-  return `<div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">🛡️ <b>1차 전용 손절가</b>는 1차만 사고 꺾이면 짧게 자르는 선이에요 · <b>최종 손절가</b>는 2차까지 나눠 살 때 전량 정리하는 기준이에요.<br>같은 시드를 반반 쪼개서 사면 1차에서 잘려도 손실 금액은 같거나 적어요.</div>`;
+  return `<div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">🛡️ <b>1차만 샀을 때 손절가</b>는 1차에만 사고 꺾이면 짧게 자르는 기준이에요 · <b>1·2차 나눠 샀을 때 손절가</b>는 2차까지 나눠 살 때 전량 정리하는 최종 기준이에요.<br>같은 시드를 반반 쪼개서 사면 1차에서 잘려도 손실 금액은 같거나 적어요. (3차가 있으면 3차까지 합친 최종 기준)</div>`;
 }
 function _tlUpInZone(d, mode, lo, hi, tol){
   const node = _tlNode(d, mode);
@@ -1659,7 +1658,7 @@ function renderResult(d){
   }
 
   const es = d.easy_signals;
-  const hasFinalSummary = !!(es.summary_scalp || es.summary_short || es.summary_swing || es.summary_long);
+  const hasFinalSummary = !!(es.summary_short || es.summary_swing || es.summary_long);
   const hasWaveKeyAny = _hasWaveKeyData(d);
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
   const favOn = isFav(currentQuery);
@@ -1717,10 +1716,9 @@ function renderResult(d){
     <div class="card">
       <h3 class="sec-title">매수존 · 목표가 (${isCoin ? ((d.exchange_label || '업비트') + ' 원화') : '주식'})</h3>
       <div class="mode-tabs">
-        <button class="mode-btn ${currentMode==='scalp'?'active':''}" id="m-scalp" onclick="setMode('scalp')">초단타</button>
-        <button class="mode-btn ${currentMode==='day'?'active':''}" id="m-day" onclick="setMode('day')">단타</button>
-        <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">스윙</button>
-        <button class="mode-btn ${(currentMode==='long'||currentMode==='swing_long')?'active':''}" id="m-long" onclick="setMode('long')">장기</button>
+        <button class="mode-btn ${(currentMode==='day'||currentMode==='scalp')?'active':''}" id="m-day" onclick="setMode('day')">⚡ 단타</button>
+        <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">🌊 스윙</button>
+        <button class="mode-btn ${(currentMode==='long'||currentMode==='swing_long')?'active':''}" id="m-long" onclick="setMode('long')">🏦 장기</button>
       </div>
       <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
       <div id="plan-box"></div>
@@ -1735,7 +1733,7 @@ function renderResult(d){
           ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 
-      <details id="det-short" ${(currentMode==='scalp'||currentMode==='day')?'open':''} style="margin:6px 0 10px">
+      <details id="det-short" ${(currentMode==='day'||currentMode==='scalp')?'open':''} style="margin:6px 0 10px">
         <summary style="font-size:14px;font-weight:800;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between">
           <span>⚡ 단타 지표 (1·5·15·60분) ${es.overlap_scalp ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_scalp.count}개 겹침</span>` : ''}</span>
           <span style="font-size:12px;color:var(--quiet);font-weight:600">눌러서 접기/펼치기</span>
@@ -1781,18 +1779,18 @@ function renderResult(d){
   try{
     const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
     const sent1m = sessionStorage.getItem(nkey) || '';
-    if(currentMode === 'scalp' || currentMode === 'day'){
+    if(currentMode === 'day' || currentMode === 'scalp'){
       const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
       const cur = Number(d.price_display || 0);
       const eMax = Number(dz.entry_max || dz.entry || 0);
       if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
         const arrived = cur <= eMax;
-        notifyAlert(`⚡ ${currentMode==='scalp'?'초단타':'단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
+        notifyAlert(`⚡ 단타 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
         sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
       }
       const ss = es.summary_short;
       if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
-        notifyAlert(`⚡ 1분봉 진입 신호 · ${d.name}`, ss.text);
+        notifyAlert(`⚡ 1~5분봉 반등 신호 · ${d.name}`, ss.text);
         sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
       }
     } else if(currentMode === 'swing' || currentMode === 'long' || currentMode === 'swing_long'){
@@ -1814,7 +1812,7 @@ function renderResult(d){
 const STOP_MODES = [
   { id: 'wave', icon: '🌊', name: '파동 따라 올리기 (추천)', short: '파동 따라 올리기', desc: '1차 목표가·+3% 도달 시 최소 본절가로 잠그고, 차트 지지선(파동·이동평균)이 더 높으면 그 선까지 손절선을 끌어올려요. 한 번 올라간 보호선은 다시 내려가지 않아요.' },
   { id: 'near_tp', icon: '🎯', name: '목표 코앞 보호', short: '목표 코앞 보호', desc: '목표가의 75% 이상(목표 수익의 3/4)까지 오르면 손절선을 본전(수수료 포함) ~ 목표 수익의 10% 약익절 자리로 올려 잠가요. 목표가 바로 밑에서 떨어져도 손해를 막아줘요. 한 번 올라간 보호선은 다시 내려가지 않아요.' },
-  { id: 'pct', icon: '📈', name: '고점 대비 % 따라가기', short: '고점 대비 %', desc: '보유 중 최고가를 기억해 두고, 평단 이상 수익 중일 때 고점 대비 일정 %(초단타 2% · 단타 3% · 스윙 5% · 장기 8%) 아래로 손절선을 올려요.' },
+  { id: 'pct', icon: '📈', name: '고점 대비 % 따라가기', short: '고점 대비 %', desc: '보유 중 최고가를 기억해 두고, 평단 이상 수익 중일 때 고점 대비 일정 %(단타 3% · 스윙 5% · 장기 8%) 아래로 손절선을 올려요.' },
   { id: 'breakeven', icon: '🔒', name: '본절만 잠그기', short: '본절만 잠금', desc: '1차 목표가·+3% 도달 시 손절선을 본절가(평단 × 1.002, 왕복 수수료 감안)로만 옮겨요.' },
   { id: 'fixed', icon: '📌', name: '처음 손절가 그대로', short: '처음 손절가 유지', desc: '처음 정한 손절가를 그대로 유지해요. 수익 보호선을 따로 올리지 않아요.' },
 ];
@@ -1863,7 +1861,6 @@ const AUTO_SETTINGS_DEFAULTS = {
   },
 };
 const AUTO_MODE_INFO = [
-  { id: 'scalp', icon: '⚡', name: '초단타 (5분)', desc: '5분봉 잦은 매매로 수수료 부담 큼', rec: 'OFF 추천', recTone: 'off' },
   { id: 'day', icon: '🔥', name: '코인 단타 (15분)', desc: '상승장 +12% · 1차 전량 익절 추천', rec: 'ON 추천', recTone: 'on' },
   { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '승률 80~85% · 분할익절/파동손절 추천', rec: 'ON 추천', recTone: 'on' },
   { id: 'long', icon: '🏔️', name: '장기 (월·주봉)', desc: '직접 고른 뒤 분할·손절만 맡기기 추천', rec: '반자동 추천', recTone: 'semi' },
@@ -1932,7 +1929,7 @@ function autoModeName(id){ return ({ scalp: '초단타', day: '단타', swing: '
 function autoTpShort(id){ return ({ tp1_all: '1차전량', split: '분할익절', hold_trail: '추세홀딩' })[id] || id; }
 function autoSlShort(id){ return ({ fixed: '고정손절', wave: '파동손절', pct: '고점%손절', breakeven: '본절손절', near_tp: '목표코앞보호' })[id] || id; }
 function autoSettingsSummary(cfg){
-  const order = ['day', 'swing', 'scalp', 'long'];
+  const order = ['day', 'swing', 'long'];
   const on = order.filter(m => cfg.modes[m].enabled).map(autoModeName);
   const off = order.filter(m => !cfg.modes[m].enabled).map(autoModeName);
   const parts = [];
@@ -2025,7 +2022,7 @@ function resetAutoSettings(){
   renderAutoSettingsBox();
   postAutoSettings(cfg);
   refreshAfterAutoSettingsChange();
-  if(typeof notifyAlert === 'function') notifyAlert('↩️ 자동매매 설정을 기본값으로 되돌렸어요', '초단타 OFF · 단타·스윙 ON · 단타 🎯목표 코앞 보호 / 스윙 분할익절·파동손절');
+  if(typeof notifyAlert === 'function') notifyAlert('↩️ 자동매매 설정을 기본값으로 되돌렸어요', '단타·스윙 ON · 장기 OFF · 단타 🎯목표 코앞 보호 / 스윙 분할익절·파동손절');
 }
 function focusAutoSettings(){
   const det = document.getElementById('auto-settings-details');
@@ -2092,9 +2089,9 @@ function renderAutoSettingsBox(){
     <div style="font-size:13.5px;font-weight:900;margin:10px 0 6px">1) 어떤 모드를 자동매매할까요?</div>
     <div class="row-list">${modeRows}</div>
     <div style="font-size:13.5px;font-weight:900;margin:14px 0 4px">2) 기본 익절 · 손절 방식</div>
-    ${tpSlBlock('day', '🔥 단타 (⚡ 초단타 포함)', cfg.modes.day.tp, cfg.modes.day.sl)}
+    ${tpSlBlock('day', '🔥 단타', cfg.modes.day.tp, cfg.modes.day.sl)}
     ${tpSlBlock('swing', '🌊 스윙 (🏔️ 장기 포함)', cfg.modes.swing.tp, cfg.modes.swing.sl)}
-    <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가나 보호선(손절선)에서 정리해요.<br>🎯 <strong>목표 코앞 보호</strong>: 목표가의 75% 이상까지 오르면 손절선을 본전 ~ 목표 수익의 10% 약익절 자리로 올려 잠가요 (초단타·단타 기본).<br>🌊 <strong>파동 따라 올리기</strong>: 1차 목표가·+3% 무렵부터 본절가와 차트 지지선까지 손절선을 끌어올려요.</div>
+    <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가나 보호선(손절선)에서 정리해요.<br>🎯 <strong>목표 코앞 보호</strong>: 목표가의 75% 이상까지 오르면 손절선을 본전 ~ 목표 수익의 10% 약익절 자리로 올려 잠가요 (단타 기본).<br>🌊 <strong>파동 따라 올리기</strong>: 1차 목표가·+3% 무렵부터 본절가와 차트 지지선까지 손절선을 끌어올려요.</div>
     <div style="font-size:13.5px;font-weight:900;margin:14px 0 6px">3) 진입 기준 수치</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
       ${numBox('상승확률', 'min_prob', en.min_prob, '% 이상', 1, 30, 99)}
@@ -2263,7 +2260,7 @@ function toggleJournalForm(force){
       <label style="font-size:12px;font-weight:800;color:var(--quiet)">매수가<input id="jf-entry" class="j-input" type="number" inputmode="decimal" step="any" placeholder="0" /></label>
       <label style="font-size:12px;font-weight:800;color:var(--quiet)">청산가 (매도가)<input id="jf-exit" class="j-input" type="number" inputmode="decimal" step="any" placeholder="0" /></label>
       <label style="font-size:12px;font-weight:800;color:var(--quiet)">금액 (원)<input id="jf-alloc" class="j-input" type="number" inputmode="numeric" step="1000" placeholder="1000000" /></label>
-      <label style="font-size:12px;font-weight:800;color:var(--quiet)">모드<select id="jf-mode" class="hsel" style="min-height:44px"><option value="day">🔥 단타</option><option value="swing">🌊 스윙</option><option value="long">🏔️ 장기</option><option value="scalp">⚡ 초단타</option></select></label>
+      <label style="font-size:12px;font-weight:800;color:var(--quiet)">모드<select id="jf-mode" class="hsel" style="min-height:44px"><option value="day">🔥 단타</option><option value="swing">🌊 스윙</option><option value="long">🏔️ 장기</option></select></label>
     </div>
     <label style="display:block;font-size:12px;font-weight:800;color:var(--quiet);margin-top:8px">메모 (선택)<input id="jf-memo" class="j-input" placeholder="예: 뉴스 보고 들어감" /></label>
     <div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.45">금액을 넣으면 손익(원)은 자동으로 계산돼요. (금액 × 수익률, 수수료 미반영)</div>
@@ -3204,7 +3201,7 @@ function renderHoldSettingsBox(){
         <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="switchCat('auto');setTimeout(focusAutoSettings, 80);">⚙️ 자동매매 · 전략 설정에서 바꾸기</button>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);margin-top:6px;line-height:1.5">
-        ⚡초단타·🔥단타: <strong>${stopModeInfo(getDefaultStopModeFor('day')).icon} ${stopModeInfo(getDefaultStopModeFor('day')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('day')).icon} ${tpModeInfo(getDefaultTpModeFor('day')).short}</strong><br>
+        🔥단타: <strong>${stopModeInfo(getDefaultStopModeFor('day')).icon} ${stopModeInfo(getDefaultStopModeFor('day')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('day')).icon} ${tpModeInfo(getDefaultTpModeFor('day')).short}</strong><br>
         🌊스윙·🏔️장기: <strong>${stopModeInfo(getDefaultStopModeFor('swing')).icon} ${stopModeInfo(getDefaultStopModeFor('swing')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('swing')).icon} ${tpModeInfo(getDefaultTpModeFor('swing')).short}</strong><br>
         새로 담는 종목에 위 방식이 자동으로 들어가요. 종목마다 카드 안에서 따로 바꿀 수 있어요.
       </div>
@@ -4464,7 +4461,7 @@ function renderTopAlertBanner(ev){
     return;
   }
 
-  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 초단타 15분~1시간 반 · 단타 2시간~당일 · 스윙 2주~6개월+</div>`;
+  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 단타 2시간~당일 · 스윙 2주~6개월+</div>`;
 
   // 2) 한국주식 움직이는 시간대 (09:05 ~ 15:20)
   if(hhmm >= 905 && hhmm < 1520){
@@ -4474,7 +4471,7 @@ function renderTopAlertBanner(ev){
     if(hhmm < 925) krSub = '개장 초반 첫 눌림 + 거래량 붙을 때만 진입! (추격 금지)';
     else if(hhmm < 1130) krSub = '오전 수급이 가장 활발한 시간대예요. 익절·손절선 지키며 대응하세요.';
     else if(hhmm < 1330){ krIcon = '🍱'; krSub = '점심시간(11:30~13:30)은 거래량이 빠져 횡보·가짜 신호가 잦아요.'; }
-    else if(hhmm >= 1450) krSub = '장 마감 정리 시간대예요. 초단타·단타는 15:20 전까지 정리 권장!';
+    else if(hhmm >= 1450) krSub = '장 마감 정리 시간대예요. 단타는 15:20 전까지 정리 권장!';
     el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.4)" onclick="switchCat('alerts')">${krIcon} <strong>한국주식 장중 시간대 (09:05~15:20)</strong><br><span style="font-weight:500;opacity:.92">${krSub}</span>${holdOneLine}</div>`;
     return;
   }
@@ -4503,7 +4500,7 @@ function renderTopAlertBanner(ev){
     return;
   }
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">⚡ 초단타 15분~1시간 반 · 🔥 단타 2시간~당일 · 🌊 스윙 2주~6개월+ (눌러서 자세히 보기)</span></div>`;
+  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">🔥 단타 2시간~당일 · 🌊 스윙 2주~6개월+ · 🏦 장기 3~6개월+ (눌러서 자세히 보기)</span></div>`;
 }
 
 let _swReg = null;
@@ -5288,7 +5285,7 @@ const CHAT_TERMS = [
   { id: 'prob', keys: ['상승확률'], title: '상승확률', ans: "'상승확률'은 효도타점이 여러 지표를 종합해 **'오를 쪽 힘'을 점수로 계산한 것**이에요.\n높을수록 상승 쪽이 우세하지만 100%는 없어요. 68% 이상 + 여러 신호가 겹칠 때가 좋은 자리예요." },
   { id: 'rr', keys: ['손익비'], title: '손익비', ans: "'손익비'는 내가 감수하는 **손해(손절 폭) 대비 버는 이익(목표 폭)의 비율**이에요.\n1:2면 1만큼 위험을 지고 2를 노린다는 뜻이에요. 1:2 이상이면 좋다고 봐요." },
   { id: 'zone', keys: ['매수존', '타점'], title: '타점 · 매수존', ans: "'타점·매수존'은 **내가 사기 좋은 가격 자리**예요.\n1차·2차로 나눠서 그 가격 범위 안에서 사도록 계산해 둔 거예요. 범위를 벗어나 한참 위에서 사면 '추격'이 돼요." },
-  { id: 'scalp', keys: ['초단타'], title: '초단타', ans: "'초단타'는 5분봉 기준으로 **15분~1시간 반** 안에 짧게 먹고 나오는 매매예요.\n빠른 대신 손절이 -0.8~-1.5%로 짧아요. 주식은 장 마감 전에 끝내세요." },
+  { id: 'scalp', keys: ['초단타'], title: '단타', ans: "효도타점은 이제 **⚡ 단타 · 🌊 스윙 · 🏦 장기** 3개 모드예요.\n'초단타'는 **단타(15분봉 기준)** 로 합쳐졌고, 들어갈 타이밍은 **1~5분봉 반등 신호**로 빠르게 알려드려요." },
   { id: 'day', keys: ['단타'], title: '단타', ans: "'단타'는 15분봉 기준으로 **2시간~당일** 안에 사고파는 거예요.\n손절은 -1.8~-4% 정도고, 하루를 넘기면 힘이 빠지니 정리하는 게 좋아요." },
   { id: 'swing', keys: ['스윙'], title: '스윙', ans: "'스윙'은 **2주~2개월** 정도 며칠~몇 주 들고 가는 매매예요.\n1차·2차·3차로 나눠 사고, 손절은 -8~-16%로 넓어요. 큰 흐름을 보는 방식이에요." },
   { id: 'long', keys: ['장기투자', '장기'], title: '장기', ans: "'장기'는 **3~6개월 이상** 큰 흐름을 보고 들고 가는 매매예요.\n월봉·주봉으로 1~3차 매수존과 1·2차 목표가를 잡아요." },
@@ -5480,7 +5477,7 @@ function chatDetectIntent(raw){
 }
 function chatDetectMode(raw, q){
   const n = _chatNorm(raw || '');
-  if(n.indexOf('초단타') >= 0 || n.indexOf('스캘핑') >= 0) return 'scalp';
+  if(n.indexOf('초단타') >= 0 || n.indexOf('스캘핑') >= 0) return 'day';
   if(n.indexOf('단타') >= 0) return 'day';
   if(n.indexOf('장기') >= 0) return 'long';
   if(n.indexOf('스윙') >= 0) return 'swing';
@@ -5613,7 +5610,8 @@ function chatOpenStock(q, mode, catHint){
     cat = chatTargetCat(q, null, '');
   }
   currentCat = cat;
-  if(mode && (mode === 'scalp' || mode === 'day' || mode === 'swing' || mode === 'long')) currentMode = mode;
+  if(mode === 'scalp') mode = 'day';
+  if(mode && (mode === 'day' || mode === 'swing' || mode === 'long')) currentMode = mode;
   const btns = document.querySelectorAll('.cat-btn');
   for(let i = 0; i < btns.length; i++){ if(btns[i].classList) btns[i].classList.remove('active'); }
   const idMap = { coins: 'c-coins', kr_stocks: 'c-kr', us_stocks: 'c-us' };

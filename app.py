@@ -148,14 +148,14 @@ def get_coin_mcap_map() -> Dict[str, float]:
         return _MCAP_CACHE["map"]
     pages = list(range(0, 1000, 100))
 
-    def _one(st: int) -> List[Dict[str, Any]]:
+    def _one(st: int, to: float = 5.0) -> Optional[List[Dict[str, Any]]]:
         try:
-            r = requests.get(f"https://api.coinlore.net/api/tickers/?start={st}&limit=100", timeout=4)
+            r = requests.get(f"https://api.coinlore.net/api/tickers/?start={st}&limit=100", timeout=to)
             if r.status_code == 200:
                 return r.json().get("data") or []
         except Exception:
             pass
-        return []
+        return None
 
     mp, rk = {}, {}
 
@@ -174,17 +174,30 @@ def get_coin_mcap_map() -> Dict[str, float]:
                 except Exception:
                     pass
 
+    ok_pages = set()
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            for rows in ex.map(_one, pages):
-                _take(rows)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+            futs = {ex.submit(_one, st): st for st in pages}
+            for f in concurrent.futures.as_completed(futs, timeout=12.0):
+                st = futs[f]
+                try:
+                    rows = f.result()
+                except Exception:
+                    rows = None
+                if rows:
+                    ok_pages.add(st)
+                    _take(rows)
     except Exception:
         pass
-    if len(mp) < 100:
-        # 동시 요청이 막히면(로컬·공유 IP 제한) 앞쪽 페이지라도 천천히 순차로 받는다
-        for st in (0, 100, 200, 300, 400, 500):
-            _take(_one(st))
-            time.sleep(0.15)
+    # 빠진 페이지(무료 서버 타임아웃 등)는 순차로 다시 받아 상위 1,000개를 채운다
+    for st in pages:
+        if st in ok_pages:
+            continue
+        rows = _one(st, 6.0)
+        if rows:
+            ok_pages.add(st)
+            _take(rows)
+        time.sleep(0.12)
     if mp:
         _MCAP_CACHE["ts"] = now
         _MCAP_CACHE["map"] = mp

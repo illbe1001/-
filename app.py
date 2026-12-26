@@ -2502,6 +2502,59 @@ def _mk_summary(title: str, desc: str, pct: int, typ: str, adj: Dict[str, Any]) 
             "atr_caution": bool(adj.get("atr_caution")), "atr_ratio": adj.get("atr_ratio")}
 
 
+def _liq_cluster_meta(c: Any) -> Optional[Dict[str, float]]:
+    """CoinBoss 청산 자석 클러스터 1개 → 거리·크기 요약(쓸 수 없으면 None)."""
+    if not isinstance(c, dict):
+        return None
+    try:
+        dist = abs(float(c.get("dist_pct")))
+        usd = float(c.get("usd") or 0.0)
+    except Exception:
+        return None
+    return {"dist": dist, "usd": usd} if (dist > 0 and usd > 0) else None
+
+
+def _futures_heat_adjust(futures: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """선물 과열(펀딩비·롱/숏 쏠림) + 가까운 대량 청산 자석 → 뒤쪽 종합 점수 보수 보정(2026-12-26).
+    화면에 어려운 용어는 쓰지 않고 쉬운 한 줄(note)만 돌려준다. futures 없으면 보정 0(fail-open)."""
+    out: Dict[str, Any] = {"delta_short": 0, "delta_swing": 0, "downgrade_bull": False, "hot": False, "squeeze": False, "liq_below": False, "liq_above": False, "note": ""}
+    if not isinstance(futures, dict) or not futures:
+        return out
+    state = futures.get("state")
+    d_short = int(futures.get("prob_delta_short") or 0)
+    d_swing = int(futures.get("prob_delta_swing") or 0)
+    hot, squeeze = state == "long_hot", state == "short_squeeze"
+    p_short = p_swing = 0
+    below = _liq_cluster_meta(futures.get("liq_below"))
+    above = _liq_cluster_meta(futures.get("liq_above"))
+    if below and below["usd"] >= 3_000_000:
+        if below["dist"] <= 1.5: p_short, p_swing, out["liq_below"] = 2, 1, True
+        elif below["dist"] <= 3.0: p_short, out["liq_below"] = 1, True
+        if out["liq_below"] and hot: p_short += 1; p_swing += 1
+    if above and above["usd"] >= 3_000_000 and above["dist"] <= 2.0:
+        out["liq_above"] = True
+        if hot: p_short += 1
+    out["hot"], out["squeeze"] = hot, squeeze
+    out["delta_short"] = max(-8, min(6, d_short - p_short))
+    out["delta_swing"] = max(-7, min(5, d_swing - p_swing))
+    out["downgrade_bull"] = bool(hot or (out["liq_below"] and below and below["dist"] <= 1.5))
+    parts: List[str] = []
+    if hot: parts.append("단기 매수 과열이 있어 추격 매수는 조심하세요")
+    elif squeeze: parts.append("최근 하락 베팅이 많이 몰려 있어 반등이 크게 튈 수 있어요")
+    if out["liq_below"]: parts.append("아래쪽에 큰 손절 물량이 몰려 있어 흔들리면 털릴 수 있어요")
+    out["note"] = (". ".join(parts) + ".") if parts else ""
+    return out
+
+
+def _attach_liq_to_futures(futures: Optional[Dict[str, Any]], liq: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """OKX 선물 심리와 CoinBoss 청산 자석(클러스터)을 하나로 합친다(둘 다 없으면 None)."""
+    if not liq or not (liq.get("liq_above") or liq.get("liq_below")):
+        return futures
+    fs = dict(futures) if futures else {"state": "neutral", "prob_delta_short": 0, "prob_delta_swing": 0}
+    fs.update({"liq_above": liq.get("liq_above"), "liq_below": liq.get("liq_below")})
+    return fs
+
+
 def summarize_tf_group(
     tfs: List[Dict[str, Any]],
     label: str,
@@ -2521,30 +2574,30 @@ def summarize_tf_group(
     if not futures or "장기" in label:
         return res
     is_swing = "스윙" in label
-    delta = int(futures.get("prob_delta_swing" if is_swing else "prob_delta_short") or 0)
+    fadj = _futures_heat_adjust(futures)
+    delta = int(fadj["delta_swing"] if is_swing else fadj["delta_short"])
     old_pct = int(res.get("pct") or 0)
     new_pct = old_pct if not delta else int(round(max(12.0, min(90.0, old_pct + delta))))
     out = dict(res)
     out["pct"] = new_pct
-    text = res.get("text") or ""
-    if new_pct != old_pct:
-        text = text.replace(f"약 {old_pct}%", f"약 {new_pct}%")
-    state = futures.get("state")
-    tag = futures.get("tag") or ""
-    if state in ("long_hot", "short_squeeze"):
-        detail = []
-        if futures.get("funding_rate") is not None:
-            detail.append(f"펀딩 {futures.get('funding_rate_txt')}")
-        if futures.get("long_pct") is not None:
-            detail.append(f"롱 {futures.get('long_pct')}%")
-        text = text.rstrip() + f" {tag}" + (f" · {' · '.join(detail)}" if detail else "")
-        if state == "long_hot" and out.get("type") == "bull":
-            out["type"] = "warn"
-            text = text.replace("🟢 지금 진입 유리", "🟡 신중 진입", 1)
-            if out.get("title"):
-                out["title"] = str(out["title"]).replace("🟢 지금 진입 유리", "🟡 신중 진입", 1)
-    # 선물 심리가 중립이면 종합 문구 끝에 아무것도 붙이지 않는다(롱 과열·숏 쏠림일 때만 표시)
-    out["text"] = text
+    typ = res.get("type")
+    title = str(res.get("title") or "")
+    desc = str(res.get("desc") or "")
+    # 과열·가까운 아래쪽 청산 자석이면 상승 쪽 판정을 과신하지 않도록 '신중 진입'으로 낮춘다(보수)
+    if fadj["downgrade_bull"] and typ == "bull":
+        typ = "warn"
+        if title.startswith("🟢"):
+            title = "🟡 신중 진입"
+    note = str(fadj.get("note") or "").strip()
+    if note and note not in desc:
+        base_d = desc.rstrip()
+        if base_d and base_d[-1] not in ".!?":
+            base_d += "."
+        desc = (base_d + " " + note).strip()
+    out["type"] = typ
+    out["title"] = title
+    out["desc"] = desc
+    out["text"] = (f"{title} (약 {new_pct}%) · {desc}" if desc else f"{title} (약 {new_pct}%)")
     return out
 
 
@@ -4397,8 +4450,8 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                 "power_daily": pwr_d, "power_hourly": pwr_h,
                 "trend": trend_d, "timing": timing_d,
                 "trend_short": trend_short, "timing_short": timing_short,
-                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=None),
-                "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
+                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=None, futures=futures_sentiment),
+                "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs, futures=futures_sentiment),
                 "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
                 "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
                 "daily_candle": cdl_d,
@@ -4705,8 +4758,9 @@ def _stoch_kd(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray, kp: int, 
     return k_arr, d_arr
 
 
-def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """Score candidate by Wave + all 4 MACD + all 7 Stoch Triple + all 5 RSI states."""
+def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Optional[List[Dict[str, Any]]] = None,
+                       futures: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Score candidate by Wave + all 4 MACD + all 7 Stoch Triple + all 5 RSI states + 수급·힘·변동성·선물 과열."""
     if not cs or len(cs) < 40:
         return {"score": -99, "prob": 45, "tags": ["데이터 부족"], "count": 0}
     closes = np.array([c["c"] for c in cs], dtype=float)
@@ -4882,10 +4936,59 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
         if cdl["tag"]:
             tags.append(cdl["tag"])
 
+    # 7. 수급·힘·변동성 (2026-12-26): VWAP·OBV·세력봉 + ADX/DMI·MACD 막대 + ATR (이미 가진 캔들로만 가볍게 계산)
+    flow = calc_flow_indicators(cs, 1.0, "KRW")
+    fsl = calc_flow_slots(flow)
+    f_slots, f_flags = fsl["slots"], fsl["flags"]
+    sup = f_slots.get("supply")
+    if sup is not None:
+        if sup >= 0.85: score += 12; tags.append("수급 좋음(평균선 위)")
+        elif sup >= 0.6: score += 6; tags.append("수급 양호")
+        elif sup <= 0.35: score -= 12; tags.append("거래량 괴리 주의" if f_flags.get("obv_div_bear") else "수급 약함 주의")
+    wh = f_slots.get("whale")
+    if wh is not None:
+        if wh >= 0.9: score += 8; tags.append("큰 손 봉 지지")
+        elif wh <= 0.1: score -= 10; tags.append("큰 손 봉 이탈 주의")
+    if f_flags.get("chop"):
+        score -= 12  # ADX<20 횡보장 → 추천 순위 뒤로 + 상승확률 보수화
+        tags.append("횡보장 주의(추격 금지)")
+    elif f_slots.get("adx") is not None:
+        if f_slots["adx"] >= 0.95: score += 10; tags.append("추세 힘 강함")
+        elif f_slots["adx"] >= 0.7: score += 6; tags.append("추세 힘 붙는 중")
+        elif f_slots["adx"] <= 0.2: score -= 8; tags.append("하락 추세 힘 주의")
+    bar = flow.get("macd_bar") or {}
+    if bar.get("h") is not None and bar.get("h_prev") is not None:
+        h_now, h_prev = float(bar["h"]), float(bar["h_prev"])
+        if h_now >= 0 and h_now > h_prev: score += 8; tags.append("MACD 막대 힘 붙음")
+        elif h_now >= 0: score -= 4; tags.append("MACD 막대 힘 빠짐 주의")
+        elif h_now > h_prev: score += 3; tags.append("반등 막대 커지는 중")
+        else: score -= 8; tags.append("하락 막대 커지는 중 주의")
+    atr_pct = (flow.get("atr") or {}).get("pct")
+    if atr_pct is not None:
+        wide_lim = {"단타": 1.2, "스윙": 9.0, "장기": 18.0}.get(tf_label, 5.0)
+        calm_lim = {"단타": 0.15, "스윙": 2.5, "장기": 6.0}.get(tf_label, 1.0)
+        if float(atr_pct) >= wide_lim: score -= 6; tags.append("평소 흔들림 큼 주의")
+        elif float(atr_pct) <= calm_lim: score += 3; tags.append("변동성 눌림")
+
+    # 8. 선물 과열·가까운 청산 자석(코인만, 데이터 없으면 그대로 통과) — 뒤쪽 점수에만 보수 반영
+    f_hot = False
+    if futures:
+        fadj = _futures_heat_adjust(futures)
+        f_delta = int(fadj["delta_swing"] if tf_label == "스윙" else fadj["delta_short"])
+        if f_delta: score += f_delta
+        f_hot = bool(fadj.get("hot"))
+        if fadj.get("hot"): tags.append("단기 과열 주의")
+        elif fadj.get("squeeze"): tags.append("반등 탄력 기대")
+        if fadj.get("liq_below"): tags.append("아래 흔들림 주의")
+
     cnt = len([t for t in tags if "주의" not in t and "꺾임" not in t])
     if not tags:
         tags.append("거래량 상위")
     prob = min(89, max(48, 45 + int(score * 0.45)))
+    if f_flags.get("chop"):
+        prob = min(prob, 60)   # 횡보장은 상승확률 보수화
+    if f_hot:
+        prob = min(prob, 60)   # 단기 과열이면 과신 억제
     return {"score": score, "prob": prob, "tags": tags, "count": cnt}
 
 
@@ -5048,10 +5151,24 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
                 m = t["market"]
                 sym = m.replace("KRW-", "")
                 ex_name = t.get("exchange", "upbit")
-                c15 = fetch_krw_candles(sym, "15m", 100, exchange=ex_name)
-                c1d = fetch_krw_candles(sym, "1d", 100, exchange=ex_name)
-                sc_s = score_pick_signals(c15, "단타", daily_cs=c1d)
-                sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d)
+                # 캔들 + 선물 과열(OKX) + 청산 자석(CoinBoss)을 동시에 조회하고 한 번에 기다림(선물 데이터가 없으면 그대로 통과)
+                fut_okx, fut_liq = None, None
+                ex_in = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+                try:
+                    f15 = ex_in.submit(fetch_krw_candles, sym, "15m", 100, exchange=ex_name)
+                    f1d = ex_in.submit(fetch_krw_candles, sym, "1d", 100, exchange=ex_name)
+                    f_okx = ex_in.submit(fetch_okx_futures_sentiment, sym)
+                    f_liq = ex_in.submit(fetch_coinboss_liq_heatmap, sym)
+                    concurrent.futures.wait([f15, f1d, f_okx, f_liq], timeout=4.5 if deep else 3.6)
+                    c15 = f15.result() if (f15.done() and not f15.exception()) else []
+                    c1d = f1d.result() if (f1d.done() and not f1d.exception()) else []
+                    fut_okx = f_okx.result() if (f_okx.done() and not f_okx.exception()) else None
+                    fut_liq = f_liq.result() if (f_liq.done() and not f_liq.exception()) else None
+                finally:
+                    ex_in.shutdown(wait=False, cancel_futures=True)
+                fut_heat = _attach_liq_to_futures(fut_okx, fut_liq)
+                sc_s = score_pick_signals(c15, "단타", daily_cs=c1d, futures=fut_heat)
+                sc_w = score_pick_signals(c1d, "스윙", daily_cs=c1d, futures=fut_heat)
                 cur_p = float(t["trade_price"])
                 ei = _calc_pick_entry(c15, c1d, cur_p, fmt_krw_str)
                 mult = (fetch_usdkrw() or 1360.0) if sym == "BTC" else 1.0

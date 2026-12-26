@@ -1379,23 +1379,11 @@ function _sumBlocksHtml(es){
     </div>`;
   }).join('');
 }
-// 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 + 큰 손 봉 지지선 한 줄
+// 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 (큰 손 봉 줄은 아일비 지시로 제거 — 데이터·상세 지표에는 유지)
 function _planFlowNoteHtml(m){
-  const d = lastData || {};
-  const f = _flowNode(d, currentMode) || {};
   const ac = (m && m.atr_check) || {};
-  const out = [];
-  if(ac.text){
-    out.push(`<div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${ac.text}</div>`);
-  }
-  const w = f.whale;
-  if(w && w.mid != null){
-    const cur = d.currency || 'KRW';
-    const ago = Number(w.ago || 0);
-    out.push(`<div style="color:var(--text);font-weight:700">🐋 큰 손 들어온 봉 ${ago === 0 ? '지금' : ago + '봉 전'} · 중간값 <span style="color:var(--blue)">${fmtHoldPrice(Number(w.mid), cur)}</span> · 바닥 <span style="color:var(--green)">${fmtHoldPrice(Number(w.low), cur)}</span> <span style="color:var(--quiet);font-weight:600">(눌림 오면 지지·손절 참고)</span></div>`);
-  }
-  if(!out.length) return '';
-  return `<div style="font-size:12px;margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">${out.join('<br>')}</div>`;
+  if(!ac.text) return '';
+  return `<div style="font-size:12px;margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)"><div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${ac.text}</div></div>`;
 }
 function waveKeyLineHtml(d, mode){
   const tlBits = _tlEasyBits(d, mode);

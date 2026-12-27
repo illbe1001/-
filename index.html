@@ -281,11 +281,11 @@ body{
 .ch-ac-empty{padding:12px 14px;font-size:13px;font-weight:700;color:var(--quiet)}
 @media (max-width:430px){.ch-main-strip{gap:2px}.ch-main-strip .ch-chip{padding:7px 4px;font-size:11px;min-height:34px}}
 .ch-card{background:#0F141C;border-radius:16px;overflow:hidden;color:#E6ECF5;position:relative}
-.ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:nowrap}
+.ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:700 12.5px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:nowrap}
 #ch-hud-info{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ch-hud strong{color:#E6ECF5}
+.ch-hud strong{color:#E6ECF5;font-weight:900}
 .ch-zoom{display:flex;gap:4px;flex-shrink:0;margin-left:auto}
-.ch-zoom button{appearance:none;border:1px solid rgba(128,148,180,.3);background:#172033;color:#E6ECF5;border-radius:7px;padding:3px 10px;font:800 12px/1 Pretendard,sans-serif;cursor:pointer;min-height:28px;flex-shrink:0;white-space:nowrap}
+.ch-zoom button{appearance:none;border:1px solid rgba(128,148,180,.3);background:#172033;color:#E6ECF5;border-radius:7px;padding:3px 9px;font:800 13px/1 Pretendard,sans-serif;cursor:pointer;min-height:30px;flex-shrink:0;white-space:nowrap}
 .ch-wrap{position:relative;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .ch-wrap canvas{display:block;width:100%}
 #ch-main{height:400px}
@@ -299,9 +299,9 @@ body{
 .ch-pill.show{display:block}
 .ch-err{padding:8px 12px;font:700 12px/1.4 Pretendard,sans-serif;color:#FF4D6D;background:rgba(255,77,109,.12);display:none}
 .ch-err.show{display:block}
-.ch-legend{display:flex;gap:10px;font:600 10px/1 Pretendard,sans-serif;color:#93A1B8;padding:6px 10px;border-top:1px solid rgba(128,148,180,.18);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.ch-legend{display:flex;align-items:center;gap:10px;font:700 12.5px/1 Pretendard,sans-serif;color:#C7D2E0;padding:7px 10px;border-top:1px solid rgba(128,148,180,.18);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 .ch-legend::-webkit-scrollbar{display:none}
-.ch-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.ch-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .ch-summary{background:var(--fill);border-radius:14px;padding:12px 14px;margin-top:10px;font:600 13.5px/1.55 Pretendard,sans-serif;color:var(--text)}
 .ch-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .ch-kv .k{background:var(--fill);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
@@ -5200,7 +5200,7 @@ function chRender(){
     return;
   }
   const {start, end, count, rightPad} = chRange();
-  const padL=6, padR=70, padT=16, padB=22;
+  const padL=6, padR=78, padT=18, padB=24;
   const cw = w - padL - padR, chh = h - padT - padB;
   const step = cw / Math.max(1, count + (rightPad || 0));
   const bw = Math.max(2, Math.min(12, step * 0.68));
@@ -5239,44 +5239,44 @@ function chRender(){
     if(dense || !_rLbls.length) return;
     const spans = [];
     const hits = (a, b) => spans.some(r => !(b < r.a || a > r.b));
-    const top = padT + 11, bot = h - padB - 9;
+    const top = padT + 13, bot = h - padB - 12;
     _rLbls.sort((p, q) => (p.pri - q.pri) || (p.y - q.y));
     for(const L of _rLbls){
       let ty = Math.max(top, Math.min(bot, L.y + 3));      // 알약 상자 [ty-11, ty+2] · 글자 기준선 ty-1
-      const fits = t => t >= top && t <= bot && !hits(t - 11, t + 2);
+      const fits = t => t >= top && t <= bot && !hits(t - 13, t + 2);
       if(!fits(ty)){
         let found = false;
-        for(let d = 14; d <= L.maxShift && !found; d += 14){
+        for(let d = 16; d <= L.maxShift && !found; d += 16){
           for(const s of [-1, 1]){
             if(fits(ty + s * d)){ ty = ty + s * d; found = true; break; }
           }
         }
         if(!found) continue;
       }
-      spans.push({a: ty - 11, b: ty + 2});
-      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '10px Pretendard, sans-serif');
-      const tw = ctx.measureText(L.text).width + 7;
+      spans.push({a: ty - 13, b: ty + 2});
+      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '11.5px Pretendard, sans-serif');
+      const tw = ctx.measureText(L.text).width + 8;
       ctx.fillStyle = L.pill || 'rgba(12,18,30,0.72)';
-      ctx.fillRect(w - padR - tw - 2, ty - 11, tw, 13);
+      ctx.fillRect(w - padR - tw - 2, ty - 13, tw, 15);
       ctx.fillStyle = L.color; ctx.textAlign = 'left';
-      ctx.fillText(L.text, w - padR - tw + 2, ty - 1);
+      ctx.fillText(L.text, w - padR - tw + 2, ty - 1.5);
     }
     ctx.textAlign = 'left';
   };
 
   // 그리드 + 가격 라벨
   ctx.strokeStyle = 'rgba(120,140,170,0.22)'; ctx.lineWidth = 1;
-  ctx.fillStyle = '#8B9AB5'; ctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#8B9AB5'; ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
   for(let g=0;g<=4;g++){
     const val = mn + (mx - mn) * (g / 4);
     const y = toY(val);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-    ctx.fillText(chFmtP(val), w - padR + 5, y + 3);
+    ctx.fillText(chFmtP(val), w - padR + 5, y + 3.5);
   }
   // 시간 라벨
   ctx.textAlign = 'center'; ctx.fillStyle = '#7C8AA3';
   let lastLblX = -999;
-  const minLblGap = 78;
+  const minLblGap = 88;
   const usableW = Math.max(1, w - padL - padR);
   const approxLabels = Math.max(2, Math.floor(usableW / minLblGap));
   const tStep = Math.max(1, Math.ceil(count / approxLabels));
@@ -5284,7 +5284,7 @@ function chRender(){
     const lx = toX(i);
     if(lx < padL + 32 || lx > w - padR - 32) continue;
     if(lx - lastLblX < minLblGap) continue;
-    ctx.fillText(chFmtTime(cs[i][0]), lx, h - 5);
+    ctx.fillText(chFmtTime(cs[i][0]), lx, h - 6);
     lastLblX = lx;
   }
 
@@ -5315,9 +5315,9 @@ function chRender(){
       ctx.strokeStyle = 'rgba(250,204,21,0.88)'; ctx.lineWidth = 1.3; ctx.setLineDash([6,3]);
       ctx.beginPath(); ctx.moveTo(padL, yPoc); ctx.lineTo(w - padR, yPoc); ctx.stroke();
       ctx.restore();
-      rLbl(yPoc, 'POC ' + chFmtP(ind.vpArea.poc), '#FDE047', {pri: 2, pill: 'rgba(15,23,42,0.88)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
-      rLbl(yVah, 'VAH', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
-      rLbl(yVal, 'VAL', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
+      rLbl(yPoc, 'POC ' + chFmtP(ind.vpArea.poc), '#FDE047', {pri: 2, pill: 'rgba(15,23,42,0.88)', font: 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
+      rLbl(yVah, 'VAH', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
+      rLbl(yVal, 'VAL', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
     }
   }
 
@@ -5338,9 +5338,9 @@ function chRender(){
       ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.globalAlpha = 0.8;
       ctx.beginPath(); ctx.moveTo(xA, toY(cA)); ctx.lineTo(xB, toY(cB)); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.fillStyle = col; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillStyle = col; ctx.font = 'bold 11px Pretendard, sans-serif'; ctx.textAlign = 'left';
       const lbl = chn.label + ' (' + (chn.chg >= 0 ? '+' : '') + chn.chg.toFixed(1) + '%)';
-      ctx.fillText(lbl, Math.max(padL, Math.min(w - padR - 110, xA + 4)), Math.max(padT + 10, Math.min(h - padB - 4, toY(cB + chn.upOff) - 5)));
+      ctx.fillText(lbl, Math.max(padL, Math.min(w - padR - 130, xA + 4)), Math.max(padT + 10, Math.min(h - padB - 4, toY(cB + chn.upOff) - 5)));
       ctx.restore();
     }
   }
@@ -5369,7 +5369,7 @@ function chRender(){
         ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.9; ctx.setLineDash([4,4]);
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
         ctx.globalAlpha = 1; ctx.setLineDash([]);
-        rLbl(yy, lv.label + ' ' + chFmtP(v), col, {pri: 9, font: '9px ui-monospace, SFMono-Regular, Menlo, monospace'});
+        rLbl(yy, lv.label + ' ' + chFmtP(v), col, {pri: 9, font: '11px ui-monospace, SFMono-Regular, Menlo, monospace'});
       });
     } else {
       ind.fib.levels.forEach(lv => {
@@ -5379,7 +5379,7 @@ function chRender(){
         ctx.lineWidth = lv.r===0.618 ? 1.2 : 0.9; ctx.setLineDash([4,4]);
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = (lv.r===0.618||lv.r===0.5) ? '#F5B041' : '#8B9AB5';
-        ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+        ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
         if(!dense) ctx.fillText('되돌림 ' + lv.r + ' ' + chFmtP(lv.p), padL + 4, yy - 2);
       });
     }
@@ -5391,8 +5391,8 @@ function chRender(){
     if(tb.A.i >= start && tb.C.i < end){
       ctx.strokeStyle = tb.dir === 1 ? 'rgba(0,208,132,0.55)' : 'rgba(255,77,109,0.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(toX(tb.A.i), toY(tb.A.p)); ctx.lineTo(toX(tb.B.i), toY(tb.B.p)); ctx.lineTo(toX(tb.C.i), toY(tb.C.p)); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'center';
-      [['A', tb.A], ['B', tb.B], ['C', tb.C]].forEach(x => ctx.fillText(x[0], toX(x[1].i), toY(x[1].p) + (x[1].t === 'L' ? 11 : -5)));
+      ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 11px Pretendard, sans-serif'; ctx.textAlign = 'center';
+      [['A', tb.A], ['B', tb.B], ['C', tb.C]].forEach(x => ctx.fillText(x[0], toX(x[1].i), toY(x[1].p) + (x[1].t === 'L' ? 13 : -7)));
     }
     const x0 = Math.max(padL, tb.C.i >= start ? toX(tb.C.i) : padL);
     tb.levels.forEach(lv => {
@@ -5401,7 +5401,7 @@ function chRender(){
       ctx.strokeStyle = (lv.r === 1.0 || lv.r === 1.618) ? 'rgba(34,211,238,0.8)' : 'rgba(34,211,238,0.38)';
       ctx.lineWidth = lv.r === 1.618 ? 1.3 : 0.9; ctx.setLineDash([5, 3]);
       ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
-      rLbl(yy, '추세 ' + lv.r + ' ' + chFmtP(lv.p), '#67E8F9', {pri: 9, font: '9px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 20});
+      rLbl(yy, '추세 ' + lv.r + ' ' + chFmtP(lv.p), '#67E8F9', {pri: 9, font: '11px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 20});
     });
   }
 
@@ -5455,24 +5455,24 @@ function chRender(){
       const cand = allZ.map(item => {
         const hits = (item.z.tags && item.z.tags.length) ? item.z.tags.length : 1;
         return {item: item, hits: hits, y: item.yCore};
-      }).filter(c => c.y >= padT + 16 && c.y <= h - padB - 6)
+      }).filter(c => c.y >= padT + 18 && c.y <= h - padB - 6)
         .sort((a, b) => (b.hits - a.hits) || (Math.abs(a.y - lpY) - Math.abs(b.y - lpY)));
       const usedY = [];
       let nShown = 0;
       for(const c of cand){
         if(nShown >= 7) break;
-        if(usedY.some(u => Math.abs(u - c.y) < 14)) continue;
+        if(usedY.some(u => Math.abs(u - c.y) < 17)) continue;
         usedY.push(c.y); nShown++;
         const item = c.item, hits = c.hits, isStrong = hits >= 2;
         const text = isStrong ? ((hits>=3?'★★':'★') + item.shortLbl + ' ' + chFmtP(item.z.p)) : (item.shortLbl + ' ' + chFmtP(item.z.p));
-        ctx.font = isStrong ? "bold 9.5px ui-monospace, Pretendard, sans-serif" : "9px ui-monospace, Pretendard, sans-serif";
+        ctx.font = isStrong ? "bold 11.5px ui-monospace, Pretendard, sans-serif" : "11px ui-monospace, Pretendard, sans-serif";
         const tw = ctx.measureText(text).width + 8;
-        const bx = padL + 4, by = Math.max(padT + 4, c.y - 7);
+        const bx = padL + 4, by = Math.max(padT + 4, c.y - 9);
         ctx.fillStyle = isStrong ? (item.isR ? 'rgba(190,18,60,0.92)' : 'rgba(8,145,178,0.92)') : 'rgba(15,23,42,0.82)';
-        ctx.fillRect(bx, by, tw, 13);
+        ctx.fillRect(bx, by, tw, 16);
         ctx.fillStyle = isStrong ? '#FFFFFF' : (item.isR ? '#FDA4AF' : '#67E8F9');
         ctx.textAlign = 'left';
-        ctx.fillText(text, bx + 4, by + 9.5);
+        ctx.fillText(text, bx + 4, by + 11.5);
       }
     }
   }
@@ -5581,7 +5581,7 @@ function chRender(){
 
   // 다이버전스 (일반·과장·히든·중첩·★)
   if(CH.layers.div){
-    ctx.font = 'bold 9px Pretendard, sans-serif';
+    ctx.font = 'bold 11px Pretendard, sans-serif';
     for(const d of ind.divs){
       if(d.b < start || d.a >= end) continue;
       const isBull = d.type.indexOf('bull') >= 0;
@@ -5596,12 +5596,12 @@ function chRender(){
       if(dense) continue;
       const tw = ctx.measureText(d.lbl).width + 8;
       const lx = Math.max(padL + tw/2 + 2, Math.min(w - padR - tw/2 - 2, xb));
-      const ly = isBull ? Math.min(h - padB - 10, yb + 12) : Math.max(padT + 10, yb - 7);
+      const ly = isBull ? Math.min(h - padB - 12, yb + 14) : Math.max(padT + 12, yb - 8);
       ctx.fillStyle = 'rgba(15,23,42,0.82)';
-      ctx.fillRect(lx - tw/2, ly - 8, tw, 12);
+      ctx.fillRect(lx - tw/2, ly - 9, tw, 14);
       ctx.fillStyle = isBull ? '#22D3EE' : '#FB7185';
       ctx.textAlign = 'center';
-      ctx.fillText(d.lbl, lx, ly + 1);
+      ctx.fillText(d.lbl, lx, ly + 1.5);
     }
     ctx.textAlign = 'left';
   }
@@ -5614,9 +5614,9 @@ function chRender(){
       if(dense || sm.i < start || sm.i >= end) continue;
       const x = toX(sm.i);
       const isL = sm.side === 'L';
-      const y = isL ? Math.min(h - padB - 14, toY(cs[sm.i][3]) + 18) : Math.max(padT + 14, toY(cs[sm.i][2]) - 18);
-      ctx.font = "bold 9.5px Pretendard, sans-serif";
-      const pw = Math.max(34, Math.ceil(ctx.measureText(sm.txt).width) + 12), ph = 15;
+      const y = isL ? Math.min(h - padB - 16, toY(cs[sm.i][3]) + 19) : Math.max(padT + 16, toY(cs[sm.i][2]) - 19);
+      ctx.font = "bold 11px Pretendard, sans-serif";
+      const pw = Math.max(38, Math.ceil(ctx.measureText(sm.txt).width) + 12), ph = 17;
       ctx.fillStyle = isL ? '#00E699' : '#FF3366';
       ctx.beginPath();
       if(ctx.roundRect) ctx.roundRect(x - pw/2, y - ph/2, pw, ph, 5);
@@ -5624,7 +5624,7 @@ function chRender(){
       ctx.fill();
       ctx.fillStyle = '#061016';
       ctx.textAlign = 'center';
-      ctx.fillText(sm.txt, x, y + 3);
+      ctx.fillText(sm.txt, x, y + 3.5);
     }
     let lastTriIdx = -999;
     for(let i=20;i<cs.length;i++){
@@ -5734,14 +5734,14 @@ function chRender(){
           if(!dense && x >= padL && x <= w - padR){
             const nb = pts[Math.min(k + 1, pts.length - 1)].p + pts[Math.max(k - 1, 0)].p;
             const isHigh = q.p * 2 >= nb;
-            ctx.font = 'bold 10px Pretendard, sans-serif';
+            ctx.font = 'bold 12px Pretendard, sans-serif';
             ctx.textAlign = 'center';
-            const tw = Math.max(12, ctx.measureText(q.lbl).width + 6);
-            const ly = Math.max(padT, Math.min(h - padB - 13, isHigh ? y - 17 : y + 5));
+            const tw = Math.max(15, ctx.measureText(q.lbl).width + 8);
+            const ly = Math.max(padT, Math.min(h - padB - 15, isHigh ? y - 18 : y + 4));
             ctx.fillStyle = 'rgba(12,18,30,0.78)';
-            ctx.fillRect(x - tw / 2, ly, tw, 13);
+            ctx.fillRect(x - tw / 2, ly, tw, 15);
             ctx.fillStyle = col;
-            ctx.fillText(q.lbl, x, ly + 10.5);
+            ctx.fillText(q.lbl, x, ly + 11.5);
           }
         });
         ctx.restore();
@@ -5753,7 +5753,7 @@ function chRender(){
 
   // 차트 모양 이름 (왼쪽 위)
   if(ov.pats.length){
-    ctx.fillStyle = '#E6ECF5'; ctx.textAlign = 'left'; ctx.font = 'bold 10px Pretendard, sans-serif';
+    ctx.fillStyle = '#E6ECF5'; ctx.textAlign = 'left'; ctx.font = 'bold 12px Pretendard, sans-serif';
     ctx.fillText('📐 ' + ov.pats.map(p => p.name).join(' · '), padL + 4, padT + 4);
   }
 
@@ -5764,9 +5764,9 @@ function chRender(){
   ctx.beginPath(); ctx.moveTo(padL, lpY); ctx.lineTo(w - padR, lpY); ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = upLast ? '#00D084' : '#FF4D6D';
-  ctx.fillRect(w - padR, lpY - 8, padR - 2, 16);
-  ctx.fillStyle = '#061016'; ctx.font = "bold 9.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
-  ctx.fillText(chFmtP(lastP), w - padR + 4, lpY + 3);
+  ctx.fillRect(w - padR, lpY - 9, padR - 2, 18);
+  ctx.fillStyle = '#061016'; ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
+  ctx.fillText(chFmtP(lastP), w - padR + 4, lpY + 3.5);
 
   // 크로스헤어 + HUD
   const hud = _chEl('ch-hud-info');
@@ -5819,7 +5819,7 @@ function chRender(){
 function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
   const cs = CH.rows, ind = CH.ind, mode = modeArg;
   const padT = 16, padB = 8, chh = h - padT - padB;
-  ctx.fillStyle = '#8B9AB5'; ctx.font = 'bold 10px Pretendard, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#8B9AB5'; ctx.font = 'bold 11.5px Pretendard, sans-serif'; ctx.textAlign = 'left';
   const drawSeries = (arr, color, fixedMin, fixedMax, refs) => {
     let mn = (fixedMin === undefined) ? null : fixedMin, mx = (fixedMax === undefined) ? null : fixedMax;
     if(mn===null || mx===null){
@@ -5838,21 +5838,21 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
       ctx.strokeStyle = 'rgba(139,154,181,0.35)'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w-padR, y); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillText(String(rv), w-padR+4, y+3);
+      ctx.fillStyle = '#7C8AA3'; ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(String(rv), w-padR+4, y+3.5);
     }
     chDrawLine(ctx, arr, start, end, toX, toY, color, 1.5);
     const lv = arr[end-1];
     if(lv!==null && lv!==undefined && isFinite(lv)){
-      ctx.fillStyle = color; ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillText(Math.abs(lv)>=1000 ? chFmtBig(lv) : lv.toFixed(1), w-padR+4, toY(lv)+3);
+      ctx.fillStyle = color; ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(Math.abs(lv)>=1000 ? chFmtBig(lv) : lv.toFixed(1), w-padR+4, toY(lv)+3.5);
     }
   };
 
   if(mode === 'vol'){
     const mv = ind.mfi ? ind.mfi[cs.length - 1] : null;
-    ctx.fillStyle = '#8B9AB5'; ctx.fillText('거래량', padL+4, 11);
-    if(mv !== null && mv !== undefined){ ctx.fillStyle = '#22D3EE'; ctx.fillText('MFI(14): ' + mv.toFixed(1), padL+42, 11); }
+    ctx.fillStyle = '#8B9AB5'; ctx.fillText('거래량', padL+4, 13);
+    if(mv !== null && mv !== undefined){ ctx.fillStyle = '#22D3EE'; ctx.fillText('MFI(14): ' + mv.toFixed(1), padL+52, 13); }
     let mx=1; for(let i=start;i<end;i++) if(cs[i][5]>mx) mx=cs[i][5];
     for(let i=start;i<end;i++){
       const bh = cs[i][5]/mx * chh;
@@ -5896,10 +5896,10 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
         }
       }
       ctx.textAlign = 'left';
-      ctx.font = 'bold 9.5px ui-monospace, Pretendard, sans-serif';
+      ctx.font = 'bold 11px ui-monospace, Pretendard, sans-serif';
       ctx.fillStyle = col;
-      ctx.fillText(lbl + ': ' + valTxt, padL + 4, topY + 11);
-      ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(lbl + ': ' + valTxt, padL + 4, topY + 13);
+      ctx.fillStyle = '#7C8AA3'; ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.fillText(mx.toFixed(2), w - padR + 4, lPadT + 7);
       ctx.fillText(mn.toFixed(2), w - padR + 4, lPadB - 1);
     };
@@ -5914,12 +5914,12 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
     const li = cs.length - 1;
     const dV = ind.macd.line[li], aV = ind.macd.sig[li], hV = ind.macd.hist[li];
     const fM = v => (v === null || v === undefined || !isFinite(v)) ? '-' : (Math.abs(v) < 1 ? v.toFixed(4) : v.toFixed(2));
-    ctx.font = 'bold 9.5px ui-monospace, Pretendard, sans-serif';
+    ctx.font = 'bold 11px ui-monospace, Pretendard, sans-serif';
     let lx = padL + 4;
-    ctx.fillStyle = '#FACC15'; ctx.fillText('DIF: ' + fM(dV), lx, 11); lx += ctx.measureText('DIF: ' + fM(dV) + '  ').width + 4;
-    ctx.fillStyle = '#E879F9'; ctx.fillText('DEA: ' + fM(aV), lx, 11); lx += ctx.measureText('DEA: ' + fM(aV) + '  ').width + 4;
+    ctx.fillStyle = '#FACC15'; ctx.fillText('DIF: ' + fM(dV), lx, 13); lx += ctx.measureText('DIF: ' + fM(dV) + '  ').width + 4;
+    ctx.fillStyle = '#E879F9'; ctx.fillText('DEA: ' + fM(aV), lx, 13); lx += ctx.measureText('DEA: ' + fM(aV) + '  ').width + 4;
     ctx.fillStyle = (hV !== null && hV >= 0) ? '#34D399' : '#FB7185';
-    ctx.fillText('MACD: ' + fM(hV), lx, 11);
+    ctx.fillText('MACD: ' + fM(hV), lx, 13);
     let mn=Infinity, mx=-Infinity;
     for(let i=start;i<end;i++){
       for(const v of [ind.macd.line[i], ind.macd.sig[i], ind.macd.hist[i]]){
@@ -5937,14 +5937,14 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
     }
     chDrawLine(ctx, ind.macd.line, start, end, toX, toY, '#FACC15', 1.35);
     chDrawLine(ctx, ind.macd.sig, start, end, toX, toY, '#E879F9', 1.3);
-    ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = '#7C8AA3'; ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(fM(mx), w-padR+4, padT+6);
     ctx.fillText('0.00', w-padR+4, y0+3);
   } else if(mode === 'stoch3'){
-    ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 10px Pretendard, sans-serif';
-    ctx.fillText('Stoch 3중', padL+4, 11);
+    ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 11.5px Pretendard, sans-serif';
+    ctx.fillText('Stoch 3중', padL+4, 13);
     const lanes = [{s: ind.stoch3.s5, lbl: '5·3·3'}, {s: ind.stoch3.s10, lbl: '10·6·6'}, {s: ind.stoch3.s20, lbl: '20·12·12'}];
-    const gap = 6, topStart = 17, usableH = h - topStart - 6;
+    const gap = 6, topStart = 19, usableH = h - topStart - 6;
     const laneH = (usableH - gap * 2) / 3;
     lanes.forEach((ln, li) => {
       const yTop = topStart + li * (laneH + gap), yBot = yTop + laneH;
@@ -5954,8 +5954,8 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
       ctx.beginPath(); ctx.moveTo(padL, ly(80)); ctx.lineTo(w - padR, ly(80)); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(padL, ly(20)); ctx.lineTo(w - padR, ly(20)); ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#94A3B8'; ctx.font = "8.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
-      ctx.fillText(ln.lbl, w - padR + 4, (yTop + yBot) / 2 + 3);
+      ctx.fillStyle = '#94A3B8'; ctx.font = "10.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
+      ctx.fillText(ln.lbl, w - padR + 4, (yTop + yBot) / 2 + 3.5);
       chDrawLine(ctx, ln.s.k, start, end, toX, ly, '#3B82F6', 1.35);
       chDrawLine(ctx, ln.s.d, start, end, toX, ly, '#FB923C', 1.25);
       for(let i = Math.max(start + 1, 1); i < end; i++){
@@ -5969,10 +5969,10 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
     const av = ind.atr ? ind.atr[cs.length - 1] : null;
     const adxv = ind.adx && ind.adx.adx ? ind.adx.adx[cs.length - 1] : null;
     ctx.fillStyle = '#F5B041';
-    ctx.fillText('ADX: ' + (adxv !== null && adxv !== undefined ? adxv.toFixed(1) : '-'), padL+4, 11);
-    ctx.fillStyle = '#00D084'; ctx.fillText('+DI', padL+64, 11);
-    ctx.fillStyle = '#FF4D6D'; ctx.fillText('-DI', padL+86, 11);
-    if(av !== null && av !== undefined){ ctx.fillStyle = '#FB7185'; ctx.fillText('ATR: ' + chFmtP(av), padL+110, 11); }
+    ctx.fillText('ADX: ' + (adxv !== null && adxv !== undefined ? adxv.toFixed(1) : '-'), padL+4, 13);
+    ctx.fillStyle = '#00D084'; ctx.fillText('+DI', padL+74, 13);
+    ctx.fillStyle = '#FF4D6D'; ctx.fillText('-DI', padL+102, 13);
+    if(av !== null && av !== undefined){ ctx.fillStyle = '#FB7185'; ctx.fillText('ATR: ' + chFmtP(av), padL+130, 13); }
     drawSeries(ind.adx.adx, '#F5B041', 0, 80, [18,25]);
     drawSeries(ind.adx.pdi, '#00D084', 0, 80, []);
     drawSeries(ind.adx.mdi, '#FF4D6D', 0, 80, []);
@@ -5983,8 +5983,8 @@ function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
       drawSeries(normAtr, 'rgba(251,113,133,0.65)', 0, 80, []);
     }
   } else if(mode === 'obv'){
-    ctx.fillStyle = '#00F5A0'; ctx.fillText('OBV', padL+4, 11);
-    ctx.fillStyle = '#22D3EE'; ctx.fillText('CVD(체결델타)', padL+32, 11);
+    ctx.fillStyle = '#00F5A0'; ctx.fillText('OBV', padL+4, 13);
+    ctx.fillStyle = '#22D3EE'; ctx.fillText('CVD(체결델타)', padL+44, 13);
     drawSeries(ind.obv, '#00F5A0');
     if(ind.cvd) drawSeries(ind.cvd, '#22D3EE');
   }
@@ -6299,7 +6299,7 @@ function chartIdxFromX(clientX){
   const wrap = _chEl('ch-main'); if(!wrap) return 0;
   const r = wrap.getBoundingClientRect();
   const rg = chRange();
-  const padL = 6, padR = 70, cw = Math.max(1, r.width - padL - padR);
+  const padL = 6, padR = 78, cw = Math.max(1, r.width - padL - padR);
   const rel = clientX - r.left - padL;
   const i = rg.start + Math.floor(rel / (cw / Math.max(1, rg.count + (rg.rightPad || 0))));
   return Math.max(rg.start, Math.min(rg.end - 1, i));

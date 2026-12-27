@@ -3974,6 +3974,135 @@ def _kz_attach(plan, zctx, mult, link):
     return plan
 
 
+def _kz_star_count(kzs, price, tol=0.015):
+    """핵심 지지(key_zones · side 'S') 중 가격 근처(±tol) 바닥 별표(★/★★) 최대 개수."""
+    try:
+        p0 = float(price or 0)
+    except Exception:
+        return 0
+    if p0 <= 0:
+        return 0
+    best = 0
+    for kz in (kzs or []):
+        if not isinstance(kz, dict) or kz.get("side") != "S":
+            continue
+        try:
+            p = float(kz.get("p") or 0)
+        except Exception:
+            continue
+        if p <= 0:
+            continue
+        if abs(p - p0) / p0 <= tol:
+            best = max(best, str(kz.get("stars") or "").count("★"))
+    return best
+
+
+def _attach_star_recs(modes, easy_signals, cur_price):
+    """⭐ 추천 배지(2026-12-27) — 🎯 매수존·목표가 카드에서 매수존·손절가·익절 목표가 중 가장 알맞은 한 곳씩.
+    - 매수존: 추세 강하고 1차 유효 → 1차 타점 / 현재가가 1차 아래거나 하락압력·바닥 별표가 2차에 더 강하면 2차 타점
+    - 손절가: 분할 매수(2차 존재)에는 꼬리 털림 방어용 분할 손절 / 1차 단독이면 1차 손절
+    - 목표가: 추세 힘·상승확률 높으면(강세·60%↑) 2차 목표가 / 보통이거나 저항이 가까우면 1차 목표가
+    """
+    es = easy_signals or {}
+    sum_map = {"day": es.get("summary_short"), "swing": es.get("summary_swing"), "long": es.get("summary_long")}
+    seen = set()
+    for mk in ("day", "swing", "long"):
+        m = (modes or {}).get(mk)
+        if not isinstance(m, dict) or id(m) in seen:
+            continue
+        seen.add(id(m))
+        z = m.get("zones") or {}
+        summ = sum_map.get(mk) or {}
+        try:
+            pct = float(summ.get("pct")) if summ.get("pct") is not None else None
+        except Exception:
+            pct = None
+        stype = str(summ.get("type") or "")
+        chop = bool(summ.get("chop"))
+        chase = bool(summ.get("chase_block"))
+        split = bool(m.get("split"))
+        try:
+            cur = float(cur_price or 0)
+        except Exception:
+            cur = 0.0
+        try:
+            buy1 = float(z.get("buy1" if split else "entry") or 0) or None
+            buy2 = float(z.get("buy2") or 0) or None
+        except Exception:
+            buy1 = buy2 = None
+        kzs = m.get("key_zones") or []
+        star1 = _kz_star_count(kzs, buy1) if buy1 else 0
+        star2 = _kz_star_count(kzs, buy2) if buy2 else 0
+        strong = (stype == "bull") and (pct is None or pct >= 60) and (not chop) and (not chase)
+
+        # 1) 매수존
+        if buy1 is None and buy2:
+            rec_buy, buy_why = "buy2", "1차 타점이 없어 2차가 첫 자리예요"
+        elif buy2 is None:
+            rec_buy, buy_why = "buy1", "1차 타점 하나로 충분한 자리예요"
+        elif cur and buy1 and cur < buy1 * 0.998:
+            rec_buy, buy_why = "buy2", "지금 가격이 이미 1차 타점 아래라 2차가 현실적인 자리예요"
+        elif star2 > star1 and star2 >= 1:
+            rec_buy, buy_why = "buy2", "2차 자리에 바닥 별표(%s)가 더 강하게 겹쳐요" % ("★" * star2)
+        elif strong:
+            rec_buy = "buy1"
+            buy_why = ("추세가 강해요(상승확률 %d%%) · 1차 타점이 바로 유효한 자리예요" % int(round(pct))) if pct is not None else "추세가 강해요 · 1차 타점이 바로 유효한 자리예요"
+        elif stype == "bear" or chop or (pct is not None and pct < 50):
+            rec_buy, buy_why = "buy2", "하락 압력·횡보라 2차까지 나눠 모으는 자리예요"
+        else:
+            rec_buy, buy_why = "buy1", "1차 타점이 가장 가까운 유효 자리예요"
+
+        # 2) 손절가
+        if split:
+            if buy2 is not None and z.get("stop") is not None:
+                rec_stop, stop_why = "stop2", "2차까지 나눠 살 때는 꼬리 털림을 막아 주는 나눠 샀을 때 손절가가 안전해요"
+            elif z.get("stop1") is not None:
+                rec_stop, stop_why = "stop1", "1차만 샀다면 1차 손절가에서 짧게 정리해요"
+            else:
+                rec_stop, stop_why = "stop", "손절 기준 하나만 있어요"
+        else:
+            if buy2 is not None and z.get("stop2") is not None:
+                rec_stop, stop_why = "stop2", "2차까지 나눠 산 기준 · 꼬리에 털리지 않는 분할 손절가예요"
+            elif z.get("stop1") is not None:
+                rec_stop, stop_why = "stop1", "1차 타점 하나만 산 기준 손절가예요"
+            else:
+                rec_stop, stop_why = "stop", "손절가 하나만 있어요"
+
+        # 3) 익절 목표가
+        try:
+            tp1 = float(z.get("sc1") or z.get("tp1") or z.get("tp") or 0) or None
+            tp2 = float(z.get("sc2") or z.get("tp2") or 0) or None
+        except Exception:
+            tp1 = tp2 = None
+        near_res = None
+        if cur and tp1:
+            for kz in kzs:
+                if not isinstance(kz, dict) or kz.get("side") != "R" or not kz.get("stars"):
+                    continue
+                try:
+                    kp = float(kz.get("p") or 0)
+                except Exception:
+                    continue
+                if cur < kp <= tp1 * 1.03:
+                    near_res = kz
+                    break
+        strong_tp = (stype == "bull") and (pct is not None) and (pct >= 60) and (not chop)
+        if tp2 is not None and strong_tp and near_res is None:
+            rec_tp, tp_why = "tp2", "추세 힘·상승확률(%d%%)이 높아 2차 목표가까지 노려볼 만해요" % int(round(pct))
+        elif tp1 is not None:
+            if near_res is not None:
+                rec_tp, tp_why = "tp1", "가까운 저항(%s ★)이 먼저 막아서 1차 목표가부터 챙기는 게 좋아요" % str(near_res.get("label") or "저항")
+            elif not strong_tp:
+                rec_tp, tp_why = "tp1", "보통 흐름이라 1차 목표가부터 차근차근 챙기는 게 좋아요"
+            else:
+                rec_tp, tp_why = "tp1", "1차 목표가가 가까운 목표예요"
+        else:
+            rec_tp, tp_why = ("tp2", "") if tp2 is not None else ("tp1", "")
+        m["rec"] = {"buy": rec_buy, "buy_why": buy_why, "stop": rec_stop, "stop_why": stop_why,
+                   "tp": rec_tp, "tp_why": tp_why, "pct": int(round(pct)) if pct is not None else None}
+    return modes
+
+
 def build_tight_short_plan(
     trend_cs: List[Dict[str, Any]],
     entry_cs: List[Dict[str, Any]],
@@ -5498,6 +5627,25 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             krw_eok = (float(mcap_usd) * (usdkrw or 1360.0)) / 1e8
             mcap_info = f"시가총액 약 {_fmt_krw_cap(krw_eok)} ({_fmt_usd_cap(float(mcap_usd))})" + (f" · 코인 시총 {rk}위" if rk else "")
 
+        easy_signals = {
+            "power_daily": pwr_d, "power_hourly": pwr_h,
+            "trend": trend_d, "timing": timing_d,
+            "trend_short": trend_short, "timing_short": timing_short,
+            "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=None, futures=futures_sentiment),
+            "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs, futures=futures_sentiment),
+            "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
+            "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
+            "daily_candle": cdl_d,
+            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
+            "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
+            "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
+            **({"futures_sentiment": futures_sentiment} if futures_sentiment else {}),
+        }
+        try:
+            _attach_star_recs(modes, easy_signals, display_krw)
+        except Exception:
+            pass
+
         return {
             "kind": "coin", "name": info["name"], "price_display": display_krw,
             "exchange": exchange, "exchange_label": ("빗썸" if exchange == "bithumb" else "업비트"),
@@ -5522,20 +5670,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "rule_note": rule_note, "modes": modes, "is_down": is_down,
             "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
             "patterns": collect_chart_patterns([("일봉", d_cs, 0.04), ("4시간봉", c4h, 0.025), ("15분봉", c15, 0.012)], mult, "원"),
-            "easy_signals": {
-                "power_daily": pwr_d, "power_hourly": pwr_h,
-                "trend": trend_d, "timing": timing_d,
-                "trend_short": trend_short, "timing_short": timing_short,
-                "overlap_scalp": score_pick_signals(c15, "단타", daily_cs=None, futures=futures_sentiment),
-                "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs, futures=futures_sentiment),
-                "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
-                "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
-                "daily_candle": cdl_d,
-                "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
-                "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
-                "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
-                **({"futures_sentiment": futures_sentiment} if futures_sentiment else {}),
-            },
+            "easy_signals": easy_signals,
             "chart": chart_krw,
             "trailing_stop_levels": trailing_stop_levels,
             "trendlines": trendlines,
@@ -5703,6 +5838,24 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         if _atr_chk:
             modes[_mk]["atr_check"] = _atr_chk
 
+    easy_signals = {
+        "power_daily": pwr_d, "power_hourly": pwr_h,
+        "trend": trend_d, "timing": timing_d,
+        "trend_short": trend_short, "timing_short": timing_short,
+        "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=None),
+        "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
+        "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
+        "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
+        "daily_candle": cdl_d,
+        "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
+        "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
+        "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
+    }
+    try:
+        _attach_star_recs(modes, easy_signals, price)
+    except Exception:
+        pass
+
     return {
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
         "chg_pct": round(chg_pct, 2), "currency": cur,
@@ -5720,19 +5873,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "modes": modes, "is_down": is_down,
         "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
         "patterns": collect_chart_patterns([("일봉", d_cs, 0.035), ("1시간봉", c1h, 0.02), ("15분봉", c15, 0.012)], 1.0, "원" if cur == "KRW" else "$"),
-        "easy_signals": {
-            "power_daily": pwr_d, "power_hourly": pwr_h,
-            "trend": trend_d, "timing": timing_d,
-            "trend_short": trend_short, "timing_short": timing_short,
-            "overlap_scalp": score_pick_signals(c15 if len(c15) >= 40 else d_cs, "단타", daily_cs=None),
-            "overlap_swing": score_pick_signals(d_cs, "스윙", daily_cs=d_cs),
-            "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
-            "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
-            "daily_candle": cdl_d,
-            "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
-            "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
-            "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
-        },
+        "easy_signals": easy_signals,
         "chart": d_cs[-60:],
         "trailing_stop_levels": trailing_stop_levels,
         "trendlines": trendlines,

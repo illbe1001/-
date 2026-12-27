@@ -1190,6 +1190,7 @@ function renderPlanBox(){
   if(ab) ab.classList.add('active');
 
   const m = lastData.modes[currentMode];
+  const rec = m.rec || null;
   const noteEl = document.getElementById('rule-note-box');
   if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
@@ -1220,48 +1221,50 @@ function renderPlanBox(){
     const entryLbl = _cleanTajLabel(m.entry_lbl, '1차 타점');
     const hasBuy2 = !!m.buy2;
     const buy2Row = hasBuy2
-      ? `<div class="row-item"><span class="row-l">${_cleanTajLabel(m.buy2_lbl, '2차 타점')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
+      ? `<div class="row-item"><span class="row-l">${_cleanTajLabel(m.buy2_lbl, '2차 타점')}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
     const stopRows = hasBuy2
-      ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
-         <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
-      : `<div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
+      ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
+      : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
       ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">${entryLbl}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
+        <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
         ${stopRows}
-        <div class="row-item"><span class="row-l">익절 목표가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
+        <div class="row-item"><span class="row-l">익절 목표가${_recBadge(rec && rec.tp === 'tp1')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
       </div>
+      ${_planRecNoteHtml(m)}
       ${hasBuy2 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}`;
   } else {
     const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
     const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
     const buy3Lbl = _cleanTajLabel(m.buy3_lbl, '3차 타점');
-    const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${buy3Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
+    const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${buy3Lbl}${_recBadge(rec && rec.buy === 'buy3')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
     const isSwingMode = (currentMode === 'swing');
     const t1Period = isSwingMode ? '1~2주' : (isBtc ? '수개월' : '보통 2주~2개월');
     const t2Period = isSwingMode ? '2~4주' : (isBtc ? '6개월~1년+' : '보통 3~6개월+');
     const scHtml = m.two_way ? `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.sc1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.sc2)}</div>
-      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.sc1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.sc2)}</div>
+      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
       ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})</strong><br>${fmtValHtml(m.target1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})</strong><br>${fmtValHtml(m.target2)}</div>
-      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.target1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.target2)}</div>
+      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
       ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
-        <div class="row-item"><span class="row-l">${buy1Lbl}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
-        <div class="row-item"><span class="row-l">${buy2Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
+        <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
+        <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
         ${buy3Html}
-        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
-         <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
+        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
       </div>
+      ${_planRecNoteHtml(m)}
       ${m.stop1 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}
       ${scHtml}`;
@@ -1647,6 +1650,20 @@ function _appendInParen(lbl, extra){
 // 🛡️ 1차만 샀을 때 손절가 · 1·2차 나눠 샀을 때 손절가 두 개를 어른 눈높이로 풀어 주는 한 줄 설명
 function _twoStopNoteHtml(){
   return `<div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">🛡️ <b>1차만 샀을 때 손절가</b>는 1차에만 사고 꺾이면 짧게 자르는 기준이에요 · <b>1·2차 나눠 샀을 때 손절가</b>는 2차까지 나눠 살 때 전량 정리하는 최종 기준이에요.<br>같은 시드를 반반 쪼개서 사면 1차에서 잘려도 손실 금액은 같거나 적어요. (3차가 있으면 3차까지 합친 최종 기준)</div>`;
+}
+// ⭐ 추천 배지(2026-12-27): 🎯 매수존·목표가 카드에서 가장 알맞은 매수존·손절가·목표가 한 곳씩
+function _recBadge(on){
+  return on ? ' <span class="star-rec" style="display:inline-block;margin-left:4px;padding:2px 7px;border-radius:999px;background:var(--amber-bg);color:var(--amber);font-size:11px;font-weight:900;white-space:nowrap;vertical-align:middle">⭐ 추천</span>' : '';
+}
+function _planRecNoteHtml(m){
+  const r = m && m.rec;
+  if(!r) return '';
+  const items = [];
+  if(r.buy_why) items.push('• <b>매수존</b> ' + r.buy_why);
+  if(r.stop_why) items.push('• <b>손절가</b> ' + r.stop_why);
+  if(r.tp_why) items.push('• <b>목표가</b> ' + r.tp_why);
+  if(!items.length) return '';
+  return `<div style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.55;padding:8px 10px;border-radius:10px;background:var(--fill)">⭐ <b style="color:var(--amber)">추천</b> 표시가 붙은 항목을 먼저 보세요.<br>${items.join('<br>')}</div>`;
 }
 function _tlUpInZone(d, mode, lo, hi, tol){
   const node = _tlNode(d, mode);
@@ -6266,7 +6283,7 @@ function chPanel(){
       }
       inf.innerHTML =
         '<div class="ch-sec"><details class="ch-tl-fold"' + (CH.tlOpen ? ' open' : '') + ' ontoggle="chTlDetails(this)"><summary class="ch-sec-t" style="cursor:pointer;list-style:none;margin-bottom:0">📈 추세선 (눌러서 펼치기) <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + (tlNode.tf || (CH_TFLABEL[CH.tf] || CH.tf)) + ' 기준)</span></summary><div style="margin-top:4px">' + tlRows + '</div></details></div>' +
-        '<div class="ch-sec"><details class="ch-pat-fold"' + (CH.patOpen ? ' open' : '') + ' ontoggle="chPatDetails(this)"><summary class="ch-sec-t" style="cursor:pointer;list-style:none;margin-bottom:0">📐 차트 모양 (눌러서 펼치기) <span style="font-weight:600;color:var(--quiet);font-size:12px">· ' + patSummary + '</span></summary><div style="margin-top:4px">' + patRows + '</div></details></div>' +
+        '<div class="ch-sec"><details class="ch-pat-fold"' + (CH.patOpen ? ' open' : '') + ' ontoggle="chPatDetails(this)"><summary class="ch-sec-t" style="cursor:pointer;list-style:none;margin-bottom:0">📐 차트 모양 (눌러서 펼치기) <span style="font-weight:600;color:var(--quiet);font-size:12px;white-space:nowrap">· ' + patSummary + '</span></summary><div style="margin-top:4px">' + patRows + '</div></details></div>' +
         '<div class="ch-sec"><div class="ch-sec-t">🎯 1·2·3차 타점 · 손절 · 목표가</div>' + lvHtml + '</div>';
     }
   }

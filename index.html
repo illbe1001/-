@@ -6257,6 +6257,7 @@ function openChartForMode(q, mode, kind, catOverride){
   CH.inited = true;
   CH.q = q; CH.tf = chartTfForMode(md);
   CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  if(window.scrollTo) window.scrollTo(0, 0);
   chartLoad(true);
 }
 function openChartFromPick(q, kind, fromCat){
@@ -6284,6 +6285,7 @@ function chartGoAnalyze(){
   const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
   ['view-chart','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
   const vm = document.getElementById('view-main'); if(vm) vm.classList.remove('hidden');
+  if(window.scrollTo) window.scrollTo(0, 0);
   runAnalyze(q);
 }
 

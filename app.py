@@ -3263,8 +3263,94 @@ def calc_ichimoku_cloud(candles: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {"pos": "in", "bull_cloud": bull_cloud, "note": "구름대 안 탐색"}
 
 
-def detect_chart_patterns(candles: List[Dict[str, Any]], pct: float = 0.03) -> List[Dict[str, Any]]:
-    """Detect up to 17 classic chart patterns (triangles, wedges/diagonals, broadening, double/triple tops & bottoms, H&S/IH&S, rounding, cup&handle, flags/pennants, box)."""
+_HARMONIC_SPECS = [
+    ("gartley", "🦅", "가틀리", "A", (0.618, 0.618), (0.382, 0.886), (0.786, 0.786)),
+    ("bat", "🦇", "배트", "A", (0.382, 0.50), (0.382, 0.886), (0.886, 0.886)),
+    ("butterfly", "🦋", "버터플라이", "A", (0.786, 0.786), (0.382, 0.886), (1.272, 1.618)),
+    ("crab", "🦀", "크랩", "A", (0.382, 0.618), (0.382, 0.886), (1.618, 1.618)),
+    ("shark", "🦈", "샤크", "C", (1.13, 1.618), (0.382, 0.886), (0.886, 1.13)),
+    ("cypher", "🔮", "사이퍼", "C", (0.382, 0.618), (1.13, 1.414), (0.786, 0.786)),
+]
+
+
+def _fmt_hp(v: float, unit: str = "") -> str:
+    if unit == "$":
+        return f"${v:,.2f}" if v < 1000 else f"${v:,.0f}"
+    n = f"{v:,.0f}" if v >= 1000 else (f"{v:,.2f}" if v >= 1 else f"{v:.5f}")
+    return n + unit
+
+
+def _harmonic_from_pivs(sub, pivs, mult=1.0, unit="", tol=0.10):
+    """X-A-B-C-D 하모닉 6종(가틀리·배트·버터플라이·크랩·샤크·사이퍼) — 최근 2개 구간에서 피보 비율(오차 ±10%)이 가장 잘 맞는 1개."""
+    n_p = len(pivs)
+    if n_p < 5:
+        return []
+
+    def _ok(v, lo, hi):
+        return lo * (1 - tol) <= v <= hi * (1 + tol)
+
+    best = None
+    for j in range(n_p - 5, max(-1, n_p - 7), -1):
+        X, A, B, C, D = pivs[j:j + 5]
+        if X["type"] != D["type"]:
+            continue
+        x, a, b, c, d = (float(p["price"]) for p in (X, A, B, C, D))
+        bull = D["type"] == "L"
+        if bull and not (d < a and d < c and b < a and b < c):
+            continue
+        if (not bull) and not (d > a and d > c and b > a and b > c):
+            continue
+        xa, ab, bc, cd, xc = abs(a - x), abs(b - a), abs(c - b), abs(d - c), abs(c - x)
+        if min(xa, ab, bc, cd, xc) <= 0:
+            continue
+        r_ab = ab / xa
+        for key, emoji, kname, dref, ab_r, mid_r, d_r in _HARMONIC_SPECS:
+            if not _ok(r_ab, *ab_r):
+                continue
+            mid = xc / xa if key == "cypher" else bc / ab
+            if not _ok(mid, *mid_r):
+                continue
+            base, ref = (xa, a) if dref == "A" else (xc, c)
+            r_d = abs(d - ref) / base
+            if not _ok(r_d, *d_r):
+                continue
+            sc = abs(r_ab - (ab_r[0] + ab_r[1]) / 2) / max(1e-9, ab_r[1]) + abs(r_d - (d_r[0] + d_r[1]) / 2) / max(1e-9, d_r[1])
+            if best is None or sc < best[0]:
+                best = (sc, key, emoji, kname, dref, bull, r_d, base, ref, j, d_r)
+    if best is None:
+        return []
+    _, key, emoji, kname, dref, bull, r_d, base, ref, j, d_r = best
+    X, A, B, C, D = pivs[j:j + 5]
+    sgn = -1.0 if bull else 1.0
+    lo_r = max(d_r[0] * (1 - tol), r_d * (1 - tol))
+    hi_r = min(d_r[1] * (1 + tol), r_d * (1 + tol))
+    p1, p2 = ref + sgn * lo_r * base, ref + sgn * hi_r * base
+    prz = sorted([round(p1 * mult, 6), round(p2 * mult, 6)])
+    pts = [{"t": sub[p["i"]].get("t", ""), "p": round(float(p["price"]) * mult, 6), "lbl": lbl}
+           for lbl, p in zip("XABCD", (X, A, B, C, D))]
+    dir_txt = "상승" if bull else "하락"
+    prz_txt = f"{_fmt_hp(prz[0], unit)}~{_fmt_hp(prz[1], unit)}"
+    return [{
+        "name": f"{emoji} {kname} 반전 자리",
+        "bias": "bull" if bull else "bear",
+        "desc": f"{emoji} {kname} {dir_txt} 반전 자리 · 반전 구간 {prz_txt}",
+        "easy": f"{dir_txt} 반전 구간 {prz_txt}",
+        "harmonic": key,
+        "points": pts,
+        "prz": prz,
+    }]
+
+
+def detect_harmonic_patterns(candles: List[Dict[str, Any]], pct: float = 0.03, mult: float = 1.0, unit: str = "") -> List[Dict[str, Any]]:
+    """최근 100봉 지그재그 피벗에서 하모닉 6종 탐지."""
+    if not candles or len(candles) < 35:
+        return []
+    sub = candles[-100:]
+    return _harmonic_from_pivs(sub, zigzag_pivots(sub, pct), mult, unit)
+
+
+def detect_chart_patterns(candles: List[Dict[str, Any]], pct: float = 0.03, mult: float = 1.0, unit: str = "") -> List[Dict[str, Any]]:
+    """Detect up to 17 classic chart patterns + 6 harmonic patterns (X-A-B-C-D)."""
     if not candles or len(candles) < 35:
         return []
     sub = candles[-100:]
@@ -3363,14 +3449,14 @@ def detect_chart_patterns(candles: List[Dict[str, Any]], pct: float = 0.03) -> L
             else:
                 _add("상승 깃발형", "bull", "급등 후 좁게 숨 고르는 깃발형 (2차 상승 기대)")
 
-    return out[:2]
+    return (_harmonic_from_pivs(sub, pivs, mult, unit) + out)[:2]
 
 
-def collect_chart_patterns(tf_list: List[tuple]) -> List[Dict[str, Any]]:
+def collect_chart_patterns(tf_list: List[tuple], mult: float = 1.0, unit: str = "") -> List[Dict[str, Any]]:
     found: List[Dict[str, Any]] = []
     seen_names = set()
     for tf_name, cs, pct in tf_list:
-        for p in detect_chart_patterns(cs, pct):
+        for p in detect_chart_patterns(cs, pct, mult, unit):
             key = f"{tf_name}:{p['name']}"
             if key in seen_names:
                 continue
@@ -5435,7 +5521,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
             "rule_note": rule_note, "modes": modes, "is_down": is_down,
             "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
-            "patterns": collect_chart_patterns([("일봉", d_cs, 0.04), ("4시간봉", c4h, 0.025), ("15분봉", c15, 0.012)]),
+            "patterns": collect_chart_patterns([("일봉", d_cs, 0.04), ("4시간봉", c4h, 0.025), ("15분봉", c15, 0.012)], mult, "원"),
             "easy_signals": {
                 "power_daily": pwr_d, "power_hourly": pwr_h,
                 "trend": trend_d, "timing": timing_d,
@@ -5633,7 +5719,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "rule_note": "큰 파동 기준, 1·2·3차로 나눠서 천천히 모아가는 자리예요.",
         "modes": modes, "is_down": is_down,
         "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
-        "patterns": collect_chart_patterns([("일봉", d_cs, 0.035), ("1시간봉", c1h, 0.02), ("15분봉", c15, 0.012)]),
+        "patterns": collect_chart_patterns([("일봉", d_cs, 0.035), ("1시간봉", c1h, 0.02), ("15분봉", c15, 0.012)], 1.0, "원" if cur == "KRW" else "$"),
         "easy_signals": {
             "power_daily": pwr_d, "power_hourly": pwr_h,
             "trend": trend_d, "timing": timing_d,

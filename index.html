@@ -5445,8 +5445,8 @@ function chRender(){
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
       if(dense || !_canPlace(yy)) return;
       _placedY.push(yy);
-      ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
-      ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
+      ctx.fillStyle = col; ctx.textAlign = 'right'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
+      ctx.fillText(label + ' ' + chFmtP(v), w - padR - 4, Math.max(padT + 9, yy - 4));
     };
     if(!mo.split){
       const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);

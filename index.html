@@ -270,9 +270,14 @@ body{
 @media (max-width:360px){#ch-tf-strip .ch-chip{font-size:10.5px;padding:7px 0}}
 .ch-detail-btn{margin-left:auto;color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45)}
 .ch-detail-btn.on{background:var(--key);color:var(--on-key);box-shadow:none}
-.ch-detail-panel{background:var(--fill);border-radius:14px;padding:10px 10px 10px;margin-bottom:8px}
+.ch-detail-panel{background:var(--fill);border-radius:14px;padding:10px 10px 11px;margin-bottom:8px}
 .ch-detail-panel .ch-bar{margin-bottom:6px;align-items:center;flex-wrap:wrap;overflow-x:visible;row-gap:6px}
 .ch-detail-lbl{font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px}
+.ch-dgroup{margin-top:10px}
+.ch-dgroup:first-child{margin-top:0}
+.ch-dgtitle{font-size:11.5px;font-weight:900;color:var(--quiet);margin-bottom:5px;letter-spacing:.01em}
+.ch-dggrid{display:flex;flex-wrap:wrap;gap:6px;row-gap:6px}
+.ch-dggrid .ch-chip{padding:7px 10px;font-size:12px;min-height:34px}
 .ch-ac-empty{padding:12px 14px;font-size:13px;font-weight:700;color:var(--quiet)}
 @media (max-width:430px){.ch-main-strip{gap:2px}.ch-main-strip .ch-chip{padding:7px 4px;font-size:11px;min-height:34px}}
 .ch-card{background:#0F141C;border-radius:16px;overflow:hidden;color:#E6ECF5;position:relative}
@@ -398,8 +403,7 @@ body{
       <div class="ch-bar" id="ch-tf-strip"></div>
       <div class="ch-bar ch-main-strip" id="ch-layer-strip"></div>
       <div class="ch-detail-panel" id="ch-detail-panel" style="display:none">
-        <div class="ch-bar" id="ch-layer-extra"></div>
-        <div class="ch-bar" id="ch-sub-strip" style="align-items:center"></div>
+        <div id="ch-layer-extra"></div>
       </div>
       <div class="ch-card">
         <div class="ch-hud" id="ch-hud">
@@ -426,11 +430,6 @@ body{
       <div id="ch-supply-body"></div>
     </div>
     <div class="card" id="ch-info-card" style="padding:14px 16px"></div>
-    <div class="card" id="ch-kr-flow" style="display:none;padding:14px 16px">
-      <h3 class="sec-title" style="margin:0 0 8px">🏢 외국인 · 기관 · 개인 큰손 수급 <small id="ch-kr-meta" style="font-size:12px;color:var(--quiet);font-weight:700">네이버 금융 일별 기준</small></h3>
-      <div class="ch-kv" id="ch-kr-kv"></div>
-      <div style="overflow-x:auto"><table class="ch-table" id="ch-kr-table"></table></div>
-    </div>
     <details class="card" style="padding:14px 16px">
       <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">📖 차트 보는 법 (눌러서 접기/펼치기)</summary>
       <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:9px">
@@ -440,7 +439,7 @@ body{
         <div><b style="color:#C026D3">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>• <b style="color:var(--text)">일반</b>(추세 반전) · <b style="color:var(--text)">히든</b>(추세 지속) · <b style="color:var(--text)">과장</b>(이중 바닥·천장 반전: 가격은 비슷한데 RSI 힘이 빠지거나 버팀)<br>• <b style="color:var(--text)">2중 / 3중 / 4중(중첩)</b> = 반전 다이버전스가 연속으로 뜰수록 반전 신뢰도 ↑<br>• <b style="color:var(--text)">★ 표시</b> = RSI 30 이하 / 70 이상 과매도·과매수 구간에서 뜬 고신뢰 신호</div>
         <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6) · 노란 매물대</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리<br>• <b style="color:var(--text)">노란 POC</b> = 돈이 제일 많이 쌓인 핵심 가격 · <b style="color:var(--text)">VAL~VAH</b> = 거래량 70% 몰린 경계 (밖 나갔다 복귀 = 가짜 돌파, 거래량 돌파 = 새 추세)</div>
         <div><b style="color:#7C3AED">6. 추세선 · 차트 모양 · 타점 · 청산 자석</b><br>• <b style="color:var(--text)">추세선</b> = 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이고 “지지 안착 / 가짜 돌파” 같은 상태를 함께 보여줘요<br>• 차트 위 <b style="color:var(--text)">📐 이름</b> = 17종 도형 패턴(쌍봉·삼중천정·상승 삼각수렴 등)<br>• <b style="color:var(--text)">1·2·3차 타점</b>(주황) = 살 자리 · <b style="color:var(--text)">손절가</b>(빨강) = 잘라낼 자리 · <b style="color:var(--text)">목표가</b>(초록) = 익절 자리<br>• 코인은 위·아래 <b style="color:var(--text)">청산 자석</b>(주황 띠) = 큰 돈이 청산당하기 쉬운 자리라 가격이 끌리는 곳이에요</div>
-        <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (차트 아래)</b><br>외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율이에요. 외국인·기관이 함께 사면 힘이 실린 거예요.</div>
+        <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (🎯 수급 핵심 요약 카드 안)</b><br>외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율이에요. 외국인·기관이 함께 사면 힘이 실린 거예요. 카드 아래 <b style="color:var(--text)">📊 최근 6일 일별 수급 표 보기</b>를 누르면 하루하루 숫자를 펼쳐 볼 수 있어요.</div>
         <div><b style="color:var(--text)">8. 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고(최대 500봉), 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요(기본 60봉).</div>
       </div>
     </details>
@@ -451,7 +450,8 @@ body{
         <div><b style="color:#0284C7">• Stoch triple (5·3·3 / 10·6·6 / 20·12·12)</b> — 단기·중기·장기 3칸을 같이 보는 스토캐스틱. 보라 20~80 음영 밖에서 초록점(골든)·빨강점(데드)이 3칸 동시에 맞을수록 강한 자리.</div>
         <div><b style="color:#D99A00">• MACD</b> — DIF(노랑)와 DEA(보라) 교차 + 막대 강도. 막대가 빨강→연빨강→초록으로 바뀌면 상승 힘 전환, 반대면 하락 전환.</div>
         <div><b style="color:#D99A00">• 피보 되돌림·확산</b> — 최근 120봉 고점·저점 2점 기준. 안쪽(0.382 · 0.5 · 0.618 · 0.786)은 눌림/반등 자리, 바깥쪽(1.272 · 1.618 · 2.0 · 2.618)은 돌파 목표가.</div>
-        <div><b style="color:#0E9BB8">• 추세기반 피보</b> — A→B→C 3점 파동을 기준으로 다음 파동이 어디까지 뻗을지 목표가를 재는 선.</div>
+        <div><b style="color:#0E9BB8">• 추세기반 피보</b> — A→B→C 3점 파동을 기준으로 다음 파동이 어디까지 뻗을지 목표가를 재는 선(1.0 · 1.272 · 1.618).</div>
+        <div><b style="color:#64748B">• 평행 채널</b> — 최근 60~120봉을 선형 회귀로 그린 평행한 상·하단 선(중심 점선 + 반투명 채우기). 기울기가 위면 상승 채널(초록), 아래면 하락 채널(빨강), 옆으로면 횡보 채널(회색).</div>
         <div><b style="color:#B45309">• 매물대</b> — 가격대별 실제 거래량 막대(클러스터). 막대가 길수록 지지·저항이 두껍고, 얇은 구간은 가격이 훅 지나가기 쉬움.</div>
         <div><b style="color:#E5484D">• 청산 자석</b> — 큰 돈의 매수·매도 손절·강제청산이 몰릴 수 있는 추정 구간 (자석처럼 끌렸다가 튕기기 쉬움).</div>
         <div><b style="color:#7C3AED">• 이평선(MA+EMA) · 변동성 통로(볼밴+켈트너) · VWAP</b> — 이평선은 단순(MA 5·10·20·60·120·200 실선) + 지수(EMA 20·50·200 점선), 변동성 통로는 볼밴(보라 실선)·켈트너(하늘 점선) 끝단 과열·과매도, VWAP은 당일 거래량 가중 평균가.</div>
@@ -4395,9 +4395,16 @@ const CH_TFMODE = {'5m':'day','15m':'day','1h':'day','4h':'swing','1d':'swing','
 const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
-const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보'],['tl','추세선'],['zone','타점'],['liq','청산 자석']];
-const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:false};
+const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보나치'],['fib_tb','추세기반 피보'],['tl','추세선'],['channel','평행 채널'],['zone','타점'],['liq','청산 자석']];
+const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, fib_tb:false, tl:true, channel:true, zone:true, liq:false};
 const CH_MAIN_LAYERS = ['s_zone','tl','zone'];
+// 세부 지표 패널 = 4개 종류별 소제목 그룹 (기본 상단 줄 레이어도 포함해 양쪽 ON/OFF 동기화)
+const CH_DETAIL_GROUPS = [
+  { id:'pulse', title:'💓 맥박·신호', keys:['color','s_trend','s_sig','div'] },
+  { id:'level', title:'🧱 자리·선·피보', keys:['s_zone','tl','channel','zone','fib','fib_tb','vpvr','liq'] },
+  { id:'trend', title:'📈 추세·변동성', keys:['ma','bb','cloud','st','adx'] },
+  { id:'timing', title:'⚡ 타이밍·수급', keys:['macd','rsi','stoch3','vol','obv','vwap'] }
+];
 let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
   layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], detailOpen: false, viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
 (function(){ try{ const raw = localStorage.getItem('hyodo_chart_cfg_v1'); if(raw){ const c = JSON.parse(raw);
@@ -4655,6 +4662,27 @@ function chCVD(cs){
   });
 }
 
+function chCalcChannel(C){
+  const n = C.length; if (n < 30) return null;
+  const W = Math.min(120, n), st = n - W;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 0; i < W; i++){ const c = C[st + i], v = (c[2] + c[3] + c[4]) / 3; sx += i; sy += v; sxx += i * i; sxy += i * v; }
+  const den = W * sxx - sx * sx; if (!den) return null;
+  const b = (W * sxy - sx * sy) / den, a = (sy - b * sx) / W;
+  let upOff = 0, dnOff = 0;
+  for (let i = 0; i < W; i++){
+    const ctr = a + b * i, c = C[st + i], rh = c[2] - ctr, rl = c[3] - ctr;
+    if (rh > upOff) upOff = rh; if (rl < dnOff) dnOff = rl;
+  }
+  const price = C[n - 1][4] || (a + b * (W - 1)) || 1;
+  const minW = price * 0.003;
+  if (upOff < minW) upOff = minW; if (dnOff > -minW) dnOff = -minW;
+  const chg = (b * (W - 1)) / price * 100, widthPct = (upOff - dnOff) / price * 100;
+  const thr = Math.max(0.8, widthPct * 0.25);
+  const kind = chg >= thr ? 'up' : (chg <= -thr ? 'down' : 'flat');
+  const label = kind === 'up' ? '상승 채널' : (kind === 'down' ? '하락 채널' : '횡보 채널');
+  return {i0: st, i1: n - 1, W: W, a: a, b: b, upOff: upOff, dnOff: dnOff, chg: chg, kind: kind, label: label};
+}
 function chCompute(){
   const cs = CH.rows;
   if(!cs.length){ CH.ind = null; return; }
@@ -4827,6 +4855,7 @@ function chCompute(){
       }
     }
   }
+  const channel = chCalcChannel(cs);
 
   // 맥박선 (현재봉 가중 밴드 + 상위봉 MTF 점선)
   const tMid = cl.map((_,i) => {
@@ -5035,7 +5064,7 @@ function chCompute(){
     e9:e9, e20:e20, e34:e34, e50:e50, e100:e100, e200:e200,
     bbU:bbU, bbL:bbL, kcU:kcU, kcL:kcL, st:st, vwap:vwap,
     rsi:rsi, cci:cci, cci14:cci14, macd:macd, stoch3:stoch3, mfi:mfi, adx:adx, atr:atr, obv:obv, cvd:cvd, volSma:volSma,
-    ugaSig:ugaSig, atroSig:atroSig, pulseAlign:pulseAlign, barMood:barMood, divs:divs, fib:fib, fibExp:fibExp, fibTb:fibTb,
+    ugaSig:ugaSig, atroSig:atroSig, pulseAlign:pulseAlign, barMood:barMood, divs:divs, fib:fib, fibExp:fibExp, fibTb:fibTb, channel:channel,
     tMid:tMid, tDir:tDir, tVolStrong:tVolStrong, tMidMtf:tMidMtf, tDirMtf:tDirMtf, mtfLbl:mtfLbl, comboMom:comboMom, sigMarks:sigMarks, keyZones:keyZones, vpArea:vpArea,
     score:score, reasons:reasons
   };
@@ -5143,6 +5172,11 @@ function chRender(){
     if(CH.layers.st && ind.st.val[i]!==null){ if(ind.st.val[i] > mx) mx = ind.st.val[i]; if(ind.st.val[i] < mn) mn = ind.st.val[i]; }
   }
   const lastP = cs[cs.length-1][4];
+  // 평행 채널이 화면 밖으로 잘리지 않게 가격 범위에 포함
+  if(CH.layers.channel && ind.channel){
+    const chn = ind.channel, c0 = Math.max(start, chn.i0), c1 = Math.min(end - 1, chn.i1);
+    if(c1 >= c0){ [c0, c1].forEach(i => { const ctr = chn.a + chn.b * (i - chn.i0); if(ctr + chn.dnOff < mn) mn = ctr + chn.dnOff; if(ctr + chn.upOff > mx) mx = ctr + chn.upOff; }); }
+  }
   const span0 = Math.max(mx - mn, lastP * 0.002);
   const nearV = v => (v != null && isFinite(v) && v > 0 && Math.abs(v - lastP) <= Math.max(span0 * 0.5, lastP * 0.06));
   for(const v of ov.levels){ if(nearV(v)){ if(v < mn) mn = v; if(v > mx) mx = v; } }
@@ -5243,6 +5277,30 @@ function chRender(){
     }
   }
 
+  // 평행 채널 (최근 120봉 선형 회귀 상·하단 평행선 + 중심 점선 · 반투명 채우기)
+  if(CH.layers.channel && ind.channel){
+    const chn = ind.channel, xs0 = Math.max(start, chn.i0), xe0 = Math.min(end - 1, chn.i1);
+    if(xe0 > xs0){
+      const cA = chn.a + chn.b * (xs0 - chn.i0), cB = chn.a + chn.b * (xe0 - chn.i0);
+      const col = chn.kind === 'up' ? '#00D084' : (chn.kind === 'down' ? '#FF4D6D' : '#94A3B8');
+      const fill = chn.kind === 'up' ? 'rgba(0,208,132,0.09)' : (chn.kind === 'down' ? 'rgba(255,77,109,0.09)' : 'rgba(148,163,184,0.09)');
+      const xA = toX(xs0), xB = toX(xe0);
+      ctx.save();
+      ctx.fillStyle = fill;
+      ctx.beginPath(); ctx.moveTo(xA, toY(cA + chn.upOff)); ctx.lineTo(xB, toY(cB + chn.upOff)); ctx.lineTo(xB, toY(cB + chn.dnOff)); ctx.lineTo(xA, toY(cA + chn.dnOff)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(xA, toY(cA + chn.upOff)); ctx.lineTo(xB, toY(cB + chn.upOff)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xA, toY(cA + chn.dnOff)); ctx.lineTo(xB, toY(cB + chn.dnOff)); ctx.stroke();
+      ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.moveTo(xA, toY(cA)); ctx.lineTo(xB, toY(cB)); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'left';
+      const lbl = chn.label + ' (' + (chn.chg >= 0 ? '+' : '') + chn.chg.toFixed(1) + '%)';
+      ctx.fillText(lbl, Math.max(padL, Math.min(w - padR - 110, xA + 4)), Math.max(padT + 10, Math.min(h - padB - 4, toY(cB + chn.upOff) - 5)));
+      ctx.restore();
+    }
+  }
+
   // 청산 자석 (코인 · 위/아래 핵심 자리)
   if(CH.layers.liq && (ov.liqUp || ov.liqDn)){
     [['위 청산 자석', ov.liqUp], ['아래 청산 자석', ov.liqDn]].forEach(arr => {
@@ -5281,6 +5339,27 @@ function chRender(){
         if(!dense) ctx.fillText('되돌림 ' + lv.r + ' ' + chFmtP(lv.p), padL + 4, yy - 2);
       });
     }
+  }
+
+  // 추세기반 피보 (A→B→C 3점 · 1.0 · 1.272 · 1.618)
+  if(CH.layers.fib_tb && ind.fibTb){
+    const tb = ind.fibTb;
+    if(tb.A.i >= start && tb.C.i < end){
+      ctx.strokeStyle = tb.dir === 1 ? 'rgba(0,208,132,0.55)' : 'rgba(255,77,109,0.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(toX(tb.A.i), toY(tb.A.p)); ctx.lineTo(toX(tb.B.i), toY(tb.B.p)); ctx.lineTo(toX(tb.C.i), toY(tb.C.p)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'center';
+      [['A', tb.A], ['B', tb.B], ['C', tb.C]].forEach(x => ctx.fillText(x[0], toX(x[1].i), toY(x[1].p) + (x[1].t === 'L' ? 11 : -5)));
+    }
+    const x0 = Math.max(padL, tb.C.i >= start ? toX(tb.C.i) : padL);
+    tb.levels.forEach(lv => {
+      if(lv.p < mn || lv.p > mx) return;
+      const yy = toY(lv.p);
+      ctx.strokeStyle = (lv.r === 1.0 || lv.r === 1.618) ? 'rgba(34,211,238,0.8)' : 'rgba(34,211,238,0.38)';
+      ctx.lineWidth = lv.r === 1.618 ? 1.3 : 0.9; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#67E8F9'; ctx.font = '9px Pretendard, sans-serif'; ctx.textAlign = 'left';
+      if(!dense) ctx.fillText('추세 ' + lv.r + ' ' + chFmtP(lv.p), x0 + 4, yy - 2);
+    });
   }
 
   // 기울어진 2점 추세선 (지지 안착 / 가짜 돌파)
@@ -5819,51 +5898,24 @@ function chRenderControls(){
     CH_MAIN_LAYERS.map(k => '<button class="ch-chip' + (CH.layers[k] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + k + '\')">' + mainLbl(k) + '</button>').join('') +
     '<button class="ch-chip ch-detail-btn' + (CH.detailOpen ? ' on' : '') + '" onclick="chartToggleDetail()">세부 지표 ' + (CH.detailOpen ? '▴' : '▾') + '</button>';
   const exBox = _chEl('ch-layer-extra');
-  if(exBox) exBox.innerHTML = '<span class="ch-detail-lbl">레이어</span>' +
-    '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
-    CH_LAYERS.filter(l => CH_MAIN_LAYERS.indexOf(l[0]) < 0).map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
-  const sbBox = _chEl('ch-sub-strip');
-  if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">보조 지표</span>' +
-    CH_SUBS.map(s => { const on = CH.subs.indexOf(s[0]) >= 0; return '<button class="ch-chip' + (on ? ' on' : '') + '" onclick="chartToggleSub(\'' + s[0] + '\')">' + (on ? '✓ ' : '') + s[1] + '</button>'; }).join('');
+  if(exBox){
+    const subLbl = k => { const s = CH_SUBS.filter(x => x[0] === k)[0]; return s ? s[1] : k; };
+    exBox.innerHTML = CH_DETAIL_GROUPS.map(g => {
+      const chips = g.keys.map(k => {
+        if(k === 'color') return '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>';
+        if(CH_LAYERS.some(l => l[0] === k)) return '<button class="ch-chip' + (CH.layers[k] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + k + '\')">' + mainLbl(k) + '</button>';
+        const on = CH.subs.indexOf(k) >= 0;
+        return '<button class="ch-chip' + (on ? ' on' : '') + '" onclick="chartToggleSub(\'' + k + '\')">' + (on ? '✓ ' : '') + subLbl(k) + '</button>';
+      }).join('');
+      return '<div class="ch-dgroup" data-chgroup="' + g.id + '"><div class="ch-dgtitle">' + g.title + '</div><div class="ch-dggrid">' + chips + '</div></div>';
+    }).join('');
+  }
   const dpBox = _chEl('ch-detail-panel');
   if(dpBox) dpBox.style.display = CH.detailOpen ? '' : 'none';
   const lg = _chEl('ch-legend');
   if(lg) lg.innerHTML = '<span><i class="ch-dot" style="background:#22D3EE"></i>과매도(반등)</span><span><i class="ch-dot" style="background:#FF4D6D"></i>하락</span><span><i class="ch-dot" style="background:#64748B"></i>횡보</span><span><i class="ch-dot" style="background:#00D084"></i>상승</span><span><i class="ch-dot" style="background:#FBBF24"></i>과열(눌림)</span><span><i class="ch-dot" style="background:#F7A600"></i>타점</span><span><i class="ch-dot" style="background:#F6465D"></i>손절</span><span><i class="ch-dot" style="background:#0ECB81"></i>목표가·지지 추세선</span>';
 }
-function chRenderKrFlow(){
-  const card = _chEl('ch-kr-flow');
-  if(!card) return;
-  const kr = CH.kr;
-  if(!kr || !kr.rows || !kr.rows.length){ card.style.display = 'none'; return; }
-  card.style.display = 'block';
-  const unit = kr.unit || '주';
-  const r0 = kr.rows[0];
-  const fmtK = v => {
-    const n = Number(v || 0); if(!n && v !== 0) return '-';
-    const sign = n > 0 ? '+' : '';
-    const av = Math.abs(n);
-    if(unit === '주' && av >= 10000) return sign + (n / 10000).toFixed(1) + '만주';
-    return sign + n.toLocaleString('ko-KR') + unit;
-  };
-  const cls = v => (Number(v) > 0 ? 'ch-up' : (Number(v) < 0 ? 'ch-dn' : 'ch-neu'));
-  const dateTxt = s => { s = String(s || ''); return s.length === 8 ? (s.slice(0,4) + '.' + s.slice(4,6) + '.' + s.slice(6,8)) : s; };
-  const meta = _chEl('ch-kr-meta');
-  if(meta) meta.textContent = dateTxt(r0.date) + ' 기준 (' + unit + ') · 네이버 금융';
-  const kv = _chEl('ch-kr-kv');
-  if(kv) kv.innerHTML =
-    '<div class="k"><div class="kl">🏢 외국인</div><div class="kv ' + cls(r0.foreign) + '">' + fmtK(r0.foreign) + '</div></div>' +
-    '<div class="k"><div class="kl">🏛️ 기관</div><div class="kv ' + cls(r0.organ) + '">' + fmtK(r0.organ) + '</div></div>' +
-    '<div class="k"><div class="kl">👤 개인</div><div class="kv ' + cls(r0.individual) + '">' + fmtK(r0.individual) + '</div></div>' +
-    '<div class="k"><div class="kl">외국인 보유율</div><div class="kv">' + (r0.hold_ratio || '-') + '</div></div>';
-  const tb = _chEl('ch-kr-table');
-  if(tb) tb.innerHTML = '<thead><tr><th>날짜</th><th>외국인</th><th>기관</th><th>개인</th><th>보유율</th></tr></thead><tbody>' +
-    kr.rows.slice(0, 6).map(r => {
-      const d = String(r.date || '');
-      const dd = d.length === 8 ? (d.slice(4,6) + '/' + d.slice(6,8)) : d;
-      return '<tr><td>' + dd + '</td><td class="' + cls(r.foreign) + '">' + fmtK(r.foreign) + '</td><td class="' + cls(r.organ) + '">' + fmtK(r.organ) + '</td><td class="' + cls(r.individual) + '">' + fmtK(r.individual) + '</td><td>' + (r.hold_ratio || '-') + '</td></tr>';
-    }).join('') + '</tbody>';
-  chRenderSupply();
-}
+function chKrDetails(el){ CH.krOpen = !!(el && el.open); }
 function chRenderSupply(){
   const body = _chEl('ch-supply-body'), meta = _chEl('ch-supply-meta');
   if(!body) return;
@@ -5888,8 +5940,11 @@ function chRenderSupply(){
     }
     const unit = kr.unit || '주';
     const fK = v => { const n = Number(v || 0); const sign = n > 0 ? '+' : ''; const av = Math.abs(n); if(unit === '주' && av >= 10000) return sign + (n / 10000).toFixed(1) + '만주'; return sign + n.toLocaleString('ko-KR') + unit; };
+    const dCls = v => (Number(v) > 0 ? 'ch-up' : (Number(v) < 0 ? 'ch-dn' : 'ch-neu'));
+    const dateTxt = s => { s = String(s || ''); return s.length === 8 ? (s.slice(0,4) + '.' + s.slice(4,6) + '.' + s.slice(6,8)) : s; };
     const rows = kr.rows.slice(0, 5);
     const r0 = rows[0];
+    if(meta) meta.textContent = '한국주식 · ' + dateTxt(r0.date) + ' 기준 (' + unit + ') · 네이버 금융 · ' + modeNm + ' 기준';
     const sm = k => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
     const f5 = sm('foreign'), o5 = sm('organ'), i5 = sm('individual');
     let sc = 0;
@@ -5902,11 +5957,19 @@ function chRenderSupply(){
     else if(sc <= -2){ emoji = '🔴'; title = '큰손이 파는 중'; badge = '관망'; cls = 'ch-tag-dn'; desc = '외국인·기관 큰손이 함께 팔고 있어요. 큰손이 다시 사기 시작할 때까지 기다려요.'; }
     else { emoji = '🟡'; title = '큰손끼리 엇갈리는 중'; badge = '관망'; cls = 'ch-tag-neu'; desc = '외국인과 기관의 방향이 엇갈려요. 어느 쪽이 이기는지 확인될 때까지 지켜봐요.'; }
     const nD = rows.length;
+    const tbl = '<details' + (CH.krOpen ? ' open' : '') + ' ontoggle="chKrDetails(this)" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">' +
+      '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none">📊 최근 6일 일별 수급 표 보기 (눌러서 펼치기)</summary>' +
+      '<div style="overflow-x:auto;margin-top:8px"><table class="ch-table" id="ch-kr-table"><thead><tr><th>날짜</th><th>외국인</th><th>기관</th><th>개인</th><th>보유율</th></tr></thead><tbody>' +
+      kr.rows.slice(0, 6).map(r => {
+        const d = String(r.date || '');
+        const dd = d.length === 8 ? (d.slice(4,6) + '/' + d.slice(6,8)) : d;
+        return '<tr><td>' + dd + '</td><td class="' + dCls(r.foreign) + '">' + fK(r.foreign) + '</td><td class="' + dCls(r.organ) + '">' + fK(r.organ) + '</td><td class="' + dCls(r.individual) + '">' + fK(r.individual) + '</td><td>' + (r.hold_ratio || '-') + '</td></tr>';
+      }).join('') + '</tbody></table></div></details>';
     body.innerHTML = head(emoji, title, badge, cls, desc,
       row('🏢 외국인 · 오늘', fK(r0.foreign) + ' (최근 ' + nD + '일 ' + fK(f5) + ')', Number(r0.foreign) > 0 ? 1 : (Number(r0.foreign) < 0 ? -1 : 0)) +
       row('🏛️ 기관 · 오늘', fK(r0.organ) + ' (최근 ' + nD + '일 ' + fK(o5) + ')', Number(r0.organ) > 0 ? 1 : (Number(r0.organ) < 0 ? -1 : 0)) +
       row('👤 개인 · 오늘', fK(r0.individual) + ' (최근 ' + nD + '일 ' + fK(i5) + ')', Number(r0.individual) > 0 ? 1 : (Number(r0.individual) < 0 ? -1 : 0)) +
-      row('📌 외국인 보유율', (r0.hold_ratio || '-') + (kr.type === 'index' ? ' · 지수는 억원 단위예요' : ''), 0));
+      row('📌 외국인 보유율', (r0.hold_ratio || '-') + (kr.type === 'index' ? ' · 지수는 억원 단위예요' : ''), 0)) + tbl;
     return;
   }
 
@@ -6021,7 +6084,6 @@ function chPanel(){
         '<div class="ch-sec"><div class="ch-sec-t">🎯 1·2·3차 타점 · 손절 · 목표가</div>' + lvHtml + '</div>';
     }
   }
-  chRenderKrFlow();
   chRenderSupply();
 }
 function chApplyRows(){
@@ -6308,6 +6370,7 @@ async function chartLoad(force){
   const q = (CH.q || 'BTC').trim();
   const tf = CH.tf;
   const seq = ++CH.seq;
+  if(CH._qKey !== q.toUpperCase()){ CH._qKey = q.toUpperCase(); CH.krOpen = false; }
   CH.loading = true;
   const pill = _chEl('ch-load'), errb = _chEl('ch-err');
   if(pill) pill.classList.add('show');
@@ -6330,7 +6393,7 @@ async function chartLoad(force){
     CH.tf = d.tf || tf;
     chApplyRows(); chCompute(); chRender(); chPanel();
     if(CH.kind === 'stock' && CH.cur === 'KRW') chartLoadKrFlow(q, seq);
-    else { CH.kr = null; chRenderKrFlow(); }
+    else { CH.kr = null; chRenderSupply(); }
   }).catch(e => {
     if(seq !== CH.seq) return;
     CH.loading = false;
@@ -6358,9 +6421,9 @@ async function chartLoadKrFlow(q, seq){
     const js = await r.json();
     if(seq !== CH.seq) return;
     CH.kr = (js && js.ok) ? js.data : null;
-    chRenderKrFlow();
+    chRenderSupply();
   }catch(_){
-    if(seq === CH.seq){ CH.kr = null; chRenderKrFlow(); }
+    if(seq === CH.seq){ CH.kr = null; chRenderSupply(); }
   }
 }
 
@@ -7306,6 +7369,8 @@ const CHAT_TERMS = [
   { id: 'tp', keys: ['익절', '익절가'], title: '익절', ans: "'익절'은 올라서 번 돈을 **팔아서 챙기는 것**이에요.\n잘 익은 과일은 상하기 전에 따서 먹는 거예요. 욕심내지 않고 목표 가격에서 나눠 파는 게 좋아요." },
   { id: 'split', keys: ['분할매수', '분할 매수'], title: '분할매수', ans: "'분할매수'는 한 번에 다 사지 않고 **1차·2차·3차로 나눠서 사는 것**이에요.\n계란을 한 바구니에 담지 않듯, 나눠 사면 평균 가격이 낮아지고 한 번에 크게 물릴 위험도 줄어요." },
   { id: 'fib', keys: ['피보나치', '피보'], title: '피보나치(피보)', ans: "'피보나치(피보)'는 주가가 오르거나 내릴 때 **되돌아오는 비율**(0.382 · 0.5 · 0.618)로 계산한 자리 표시예요.\n눈대중 대신 '여기서 반등하거나 막힐 수 있어요' 하고 미리 선을 그어 놓는 지도 같은 거예요." },
+  { id: 'fib_tb', keys: ['추세기반 피보', '추세기반'], title: '추세기반 피보', ans: "'추세기반 피보'는 최근 **A→B→C 3점 파동**을 기준으로 다음 파동이 어디까지 뻗을지(1.0 · 1.272 · 1.618)를 재는 선이에요.\n되돌림 피보(최근 고점·저점 기준)와 달리 **파동의 방향과 크기**를 먼저 보고 목표 가격을 잡아요." },
+  { id: 'channel', keys: ['평행 채널', '평행채널', '채널'], title: '평행 채널', ans: "'평행 채널'은 최근 60~120봉을 **선형 회귀로 그은 평평한 통로**예요.\n기울기가 위로면 상승 채널(초록), 아래로면 하락 채널(빨강), 옆으로면 횡보 채널(회색)이고, 가격이 통로 아래·위 끝에 닿으면 반등·눌림 자리로 참고해요." },
   { id: 'trendline', keys: ['추세선'], title: '추세선', ans: "'추세선'은 고점끼리 또는 저점끼리 이어서 그린 직선이에요.\n위에 그으면 **저항선(천장)**, 아래에 그으면 **지지선(바닥)** 역할을 해요. 선을 뚫으면 추세가 바뀌는 신호로 봐요." },
   { id: 'volume', keys: ['거래량', '수급'], title: '거래량 · 수급', ans: "'거래량'은 그 가격에 얼마나 많이 사고팔렸는지, '수급'은 돈이 어느 쪽으로 들어오는지예요.\n사람이 많이 모이는 가게가 오래 장사되듯, 거래량과 돈이 붙은 쪽이 더 움직이기 쉬워요." },
   { id: 'kimchi', keys: ['김치코인', '김치'], title: '김치코인', ans: "'김치코인'은 외국 거래소에는 거의 없고 **우리나라 거래소에서만 주로 거래되는 코인**이에요.\n우리나라 돈에 묶여 급등락과 세력 장난이 심해요. 이름 옆에 🌶️ 김치가 붙으면 조심하세요." },
@@ -7331,7 +7396,7 @@ const CHAT_TERMS = [
   { id: 'bollinger', keys: ['볼린저밴드', '볼린저'], title: '볼린저밴드', ans: "'볼린저밴드'는 가격이 보통 움직이는 **위아래 범위(띠)**예요.\n띠가 좁게 오므라들면 곧 크게 움직일 준비, 띠 끝에 닿으면 과열·과매도를 뜻해요." },
   { id: 'seed', keys: ['시드', '투자금'], title: '시드(투자금)', ans: "'시드'는 **투자에 넣은 내 돈**이에요. 💼 내 보유나 매수 설정에서 시드를 정하면 10·20·30·50% 비중이 얼마인지 계산해 줘요." },
   { id: 'auto', keys: ['자동매매'], title: '자동매매', ans: "'자동매매'는 효도타점 기준(상승확률 68%↑·신호 3개↑·상승 파동·추격 금지)대로 자동으로 사고팔게 해 두는 기능이에요.\n지금은 연습 위주이고, 🔔 알림은 '자동으로 팔지 않고 알려만 주는' 거예요." },
-  { id: 'chart', keys: ['차트', '그래프'], title: '📊 차트', ans: "'📊 차트' 탭에서는 **맥박 컬러·맥박선·매물대(POC)·다이버전스·추세선·1·2차 타점·목표가**를 캔들 차트 위에 한눈에 볼 수 있어요.\n한국주식은 차트 아래에 **외국인·기관·개인 큰손 수급**까지 같이 보여줘요." }
+  { id: 'chart', keys: ['차트', '그래프'], title: '📊 차트', ans: "'📊 차트' 탭에서는 **맥박 컬러·맥박선·매물대(POC)·다이버전스·추세선·1·2차 타점·목표가**를 캔들 차트 위에 한눈에 볼 수 있어요.\n한국주식은 차트 아래 **🎯 수급 핵심 요약** 카드에 외국인·기관·개인 순매수와 최근 6일 일별 수급 표(눌러서 펼치기)까지 같이 보여줘요." }
 ];
 function chatFindTerm(norm){
   if(!chatTermIndex){

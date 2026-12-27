@@ -688,7 +688,8 @@ function _lvApplyPendingScroll(){
 function _lvModeNorm(m){ return (m === 'scalp') ? 'day' : ((m === 'swing_long') ? 'long' : (m || 'swing')); }
 function _lvSaveView(){
   try{
-    const sy = (typeof window !== 'undefined' && isFinite(window.scrollY)) ? Math.round(Number(window.scrollY) || 0) : 0;
+    const sy0 = (typeof window !== 'undefined' && isFinite(window.scrollY)) ? Math.round(Number(window.scrollY) || 0) : 0;
+    const sy = (_lvPendingY > 0 && !(sy0 > 0)) ? _lvPendingY : sy0;
     localStorage.setItem(LAST_VIEW_KEY, JSON.stringify({ cat: currentCat, q: currentQuery, mode: _lvModeNorm(currentMode), tf: (typeof CH !== 'undefined' && CH.tf) ? CH.tf : '15m', scrollY: sy }));
   }catch(_){}
 }

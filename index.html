@@ -260,18 +260,21 @@ body{
 .ch-chip.on{background:var(--key);color:var(--on-key)}
 .ch-chip.on-soft{background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .ch-card{background:#0F141C;border-radius:16px;overflow:hidden;color:#E6ECF5;position:relative}
-.ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:wrap}
+.ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:nowrap}
+#ch-hud-info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-hud.cross .ch-zoom{display:none}
 .ch-hud strong{color:#E6ECF5}
 .ch-zoom{display:flex;gap:4px}
 .ch-zoom button{appearance:none;border:1px solid rgba(128,148,180,.3);background:#172033;color:#E6ECF5;border-radius:7px;padding:3px 10px;font:800 12px/1 Pretendard,sans-serif;cursor:pointer;min-height:28px}
 .ch-wrap{position:relative;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .ch-wrap canvas{display:block;width:100%}
-#ch-main{height:360px}
+#ch-main{height:400px}
 #ch-sub{height:120px;border-top:1px solid rgba(128,148,180,.18)}
 #ch-sub.tall{height:162px}
 .ch-extra-sub{width:100%;height:120px;display:block;border-top:1px solid rgba(128,148,180,.18)}
 .ch-extra-sub.tall{height:162px}
-@media (min-width:760px){#ch-main{height:480px}#ch-sub{height:150px}}
+@media (min-width:760px){#ch-main{height:520px}#ch-sub{height:150px}}
+@media (max-width:600px){#view-chart>.card:first-child{padding:14px 10px}#view-chart .ch-card{margin-left:-10px;margin-right:-10px;border-radius:0}}
 .ch-pill{position:absolute;top:8px;right:10px;font:800 11px/1 Pretendard,sans-serif;color:#22D3EE;background:rgba(11,15,23,.85);border:1px solid rgba(34,211,238,.4);border-radius:999px;padding:4px 10px;pointer-events:none;display:none}
 .ch-pill.show{display:block}
 .ch-err{padding:8px 12px;font:700 12px/1.4 Pretendard,sans-serif;color:#FF4D6D;background:rgba(255,77,109,.12);display:none}
@@ -297,6 +300,9 @@ body{
 .ch-row{font-size:13px;line-height:1.45;padding:2px 0}
 .ch-row-sub{font-size:12.5px;color:var(--quiet);line-height:1.5}
 .ch-tag{display:inline-block;background:var(--fill);border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700;color:var(--quiet)}
+.ch-tag-up{background:var(--green-bg);color:var(--green)}
+.ch-tag-dn{background:var(--red-bg);color:var(--red)}
+.ch-tag-neu{background:var(--amber-bg);color:var(--amber)}
 .ch-lv{display:flex;justify-content:space-between;gap:10px;background:var(--fill);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px}
 .ch-lv-l{font-weight:700;color:var(--text)}
 .ch-lv-v{font-weight:800;text-align:right;line-height:1.35}
@@ -374,8 +380,9 @@ body{
       </div>
       <div class="ch-bar" id="ch-tf-strip"></div>
       <div class="ch-bar" id="ch-layer-strip"></div>
+      <div class="ch-bar" id="ch-sub-strip" style="margin-bottom:8px;align-items:center"></div>
       <div class="ch-card">
-        <div class="ch-hud">
+        <div class="ch-hud" id="ch-hud">
           <div id="ch-hud-info" style="flex:1;min-width:0">터치/드래그 이동 · 차트 누르면 값 확인</div>
           <div class="ch-zoom">
             <button onclick="chartZoom(-1)">−</button>
@@ -392,8 +399,11 @@ body{
         <div class="ch-legend" id="ch-legend"></div>
         <div class="ch-err" id="ch-err"></div>
       </div>
-      <div class="ch-bar" id="ch-sub-strip" style="margin-top:10px;align-items:center"></div>
       <div class="ch-summary" id="ch-summary"></div>
+    </div>
+    <div class="card" id="ch-supply-card" style="padding:14px 16px">
+      <h3 class="sec-title" style="margin:0 0 8px">🎯 수급 핵심 요약 <small id="ch-supply-meta" style="font-size:12px;color:var(--quiet);font-weight:700"></small></h3>
+      <div id="ch-supply-body"></div>
     </div>
     <div class="card" id="ch-info-card" style="padding:14px 16px"></div>
     <div class="card" id="ch-kr-flow" style="display:none;padding:14px 16px">
@@ -403,15 +413,31 @@ body{
     </div>
     <details class="card" style="padding:14px 16px">
       <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">📖 차트 보는 법 (눌러서 접기/펼치기)</summary>
-      <div style="margin-top:10px;font-size:12.5px;line-height:1.6;color:var(--quiet);display:flex;flex-direction:column;gap:8px">
-        <div><b style="color:var(--text)">1. 맥박 컬러 · 하단 모멘텀 띠</b><br>캔들 색이 지금 가격을 미는 힘을 보여줘요. <span style="color:#00B87C">초록</span> 상승 힘 · <span style="color:#E5484D">빨강</span> 하락 힘 · 회색은 힘 빠진 횡보 · <span style="color:#0E9BB8">하늘</span>은 너무 많이 빠져 반등 기대 · <span style="color:#D99A00">노랑</span>은 너무 올라 눌림 주의. 차트 맨 아래 띠 색으로 한눈에 봐요.</div>
-        <div><b style="color:var(--text)">2. 맥박선 2줄</b><br>얇은 실선은 지금 봉 추세선(이평선·VWAP 합침), 굵은 점선은 한 단계 큰 봉(상위봉) 추세선이에요. 둘 다 초록이면 진짜 상승, 둘 다 빨강이면 진짜 하락, 색이 다르면 속임수 조심! 굵고 진한 선은 거래량이 평소의 1.15배 이상 실린 움직임, 회색은 횡보(ADX 18 미만)예요.</div>
-        <div><b style="color:var(--text)">3. 맥박 트리거 (LONG / SHORT · ▲▼)</b><br>진한 <b style="color:#059669">LONG</b> / <b style="color:#E11D48">SHORT</b> 배지는 스윕·반전·과매도/과열 꺾임·다이버전스 중 2개 이상이 동시에 맞은 강한 자리예요. 작은 ▲▼는 스윕·반전 또는 두 맥박선과 캔들 색이 처음 일치한 첫 봉이에요.</div>
-        <div><b style="color:var(--text)">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>가격과 RSI가 반대로 움직이는 신호예요. <b>일반</b>은 추세 반전, <b>히든</b>은 추세 지속, <b>과장</b>은 이중 바닥·천장 반전이에요. 2중·3중으로 겹칠수록 신뢰도가 높고, ★는 RSI 30 이하/70 이상에서 나온 고신뢰 신호예요.</div>
-        <div><b style="color:var(--text)">5. 매물대(POC · VAH · VAL) · 핵심 지지·저항(R1~R6 / S1~S6)</b><br>노란 <b>POC</b>는 돈이 제일 많이 쌓인 가격, <b>VAL~VAH</b>는 거래량 70%가 몰린 경계예요. 지지·저항 선은 ★(2중)·★★(3중 이상)일수록 강한 벽이에요.</div>
-        <div><b style="color:var(--text)">6. 추세선 · 차트 모양 · 타점 · 청산 자석</b><br>기울어진 추세선은 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이에요. 차트 위 📐 이름은 17종 도형 패턴이에요. <b>1·2·3차 타점</b>(주황)은 살 자리, <b>손절가</b>(빨강)는 잘라낼 자리, <b>목표가</b>(초록)는 익절 자리예요. 코인은 위·아래 <b>청산 자석</b>(주황 띠)도 보여줘요.</div>
+      <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:9px">
+        <div><b style="color:#D99A00">1. 맥박 컬러 · 하단 모멘텀 띠 (가격 힘 게이지)</b><br>• 쉽게 말해 <b style="color:var(--text)">“지금 위로/아래로 미는 힘”</b>을 색으로 보여 주는 거예요<br>• <span style="color:#00A870">초록</span> 올라가는 힘 강함 · <span style="color:#E5484D">빨강</span> 내려가는 힘 강함 · <span style="color:#64748B">회색</span> 힘 빠진 횡보<br>• <span style="color:#0E9BB8">하늘</span> 너무 많이 빠짐(반등 기대) · <span style="color:#D99A00">노랑</span> 너무 많이 오름(눌림 주의)<br>• 차트 맨 아래 띠 색이 <b style="color:var(--text)">하늘/빨강 → 초록</b>으로 바뀌면 매수 타이밍, <b style="color:var(--text)">노랑/초록 → 빨강</b>이면 매도 타이밍!</div>
+        <div><b style="color:#059669">2. 맥박선 2줄 (방향 · 거래량 · 횡보 · 타점)</b><br>• <b style="color:var(--text)">얇은 실선</b> = 지금 봉 추세선 (MA·EMA + VWAP 합체)<br>• <b style="color:var(--text)">굵은 점선</b> = 한 단계 큰 봉 추세선 (5분→15분, 15분→1시간, 1시간→4시간)<br>• <b style="color:var(--text)">둘 다 초록</b> = 진짜 상승(매수 유리) · <b style="color:var(--text)">둘 다 빨강</b> = 진짜 하락(매도 유리) · <b style="color:var(--text)">색 다름</b> = 속임수 조심<br>• <b style="color:var(--text)">선 타고 가기</b> = 초록 선 위 지지 눌림 매수 타점 · 빨강 선 아래 저항 반등 매도 타점<br>• <b style="color:var(--text)">추세 끝 신호</b> = 꼬리 말고 몸통째 선 반대편 마감 (진한 반대색 전환 시 확정)<br>• <b style="color:#00A870">진한 색 + 굵은 선</b> = 거래량 평소 1.15배↑ 진짜 움직임 · <span style="color:#059669">연한 색</span> = 거래량 부족 주의 · <span style="color:#64748B">회색</span> = 횡보(ADX 18 미만, 관망 추천!)</div>
+        <div><b style="color:#00A870">3. 맥박 트리거 (기본 ON · 2단계 표시)</b><br>• <b style="color:var(--text)">진한 매수 / 매도 배지</b> = 스윕·돌파 · 반전 · 모멘텀 꺾임 · 다이버전스 4개 중 2개↑ 동시 충족 (강한 자리)<br>• <b style="color:var(--text)">작은 ▲ / ▼</b> = 배지 없는 봉 중 ① 스윕·돌파·반전 단독 ② 두 맥박선 + 맥박 컬러 캔들이 처음 일치한 첫 봉 (8봉 쿨타임 · 직전 3봉 깜빡임 제거 · RSI 32/68 바닥·꼭지 차단)</div>
+        <div><b style="color:#C026D3">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>• <b style="color:var(--text)">일반</b>(추세 반전) · <b style="color:var(--text)">히든</b>(추세 지속) · <b style="color:var(--text)">과장</b>(이중 바닥·천장 반전: 가격은 비슷한데 RSI 힘이 빠지거나 버팀)<br>• <b style="color:var(--text)">2중 / 3중 / 4중(중첩)</b> = 반전 다이버전스가 연속으로 뜰수록 반전 신뢰도 ↑<br>• <b style="color:var(--text)">★ 표시</b> = RSI 30 이하 / 70 이상 과매도·과매수 구간에서 뜬 고신뢰 신호</div>
+        <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6) · 노란 매물대</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리<br>• <b style="color:var(--text)">노란 POC</b> = 돈이 제일 많이 쌓인 핵심 가격 · <b style="color:var(--text)">VAL~VAH</b> = 거래량 70% 몰린 경계 (밖 나갔다 복귀 = 가짜 돌파, 거래량 돌파 = 새 추세)</div>
+        <div><b style="color:#7C3AED">6. 추세선 · 차트 모양 · 타점 · 청산 자석</b><br>• <b style="color:var(--text)">추세선</b> = 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이고 “지지 안착 / 가짜 돌파” 같은 상태를 함께 보여줘요<br>• 차트 위 <b style="color:var(--text)">📐 이름</b> = 17종 도형 패턴(쌍봉·삼중천정·상승 삼각수렴 등)<br>• <b style="color:var(--text)">1·2·3차 타점</b>(주황) = 살 자리 · <b style="color:var(--text)">손절가</b>(빨강) = 잘라낼 자리 · <b style="color:var(--text)">목표가</b>(초록) = 익절 자리<br>• 코인은 위·아래 <b style="color:var(--text)">청산 자석</b>(주황 띠) = 큰 돈이 청산당하기 쉬운 자리라 가격이 끌리는 곳이에요</div>
         <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (차트 아래)</b><br>외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율이에요. 외국인·기관이 함께 사면 힘이 실린 거예요.</div>
-        <div><b style="color:var(--text)">8. 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고, 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요.</div>
+        <div><b style="color:var(--text)">8. 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고(최대 500봉), 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요(기본 60봉).</div>
+      </div>
+    </details>
+    <details class="card" style="padding:14px 16px">
+      <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">🔧 세부 지표 설명 (눌러서 접기/펼치기)</summary>
+      <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:7px">
+        <div><b style="color:#C026D3">• RSI+CCI (한 묶음 · 자동 스케일)</b> — 위쪽 RSI(14)(분홍선)와 아래쪽 CCI(14)(주황선 + 0 기준 점선)를 거래소 차트처럼 한 칸에 같이 표시해요.</div>
+        <div><b style="color:#0284C7">• Stoch triple (5·3·3 / 10·6·6 / 20·12·12)</b> — 단기·중기·장기 3칸을 같이 보는 스토캐스틱. 보라 20~80 음영 밖에서 초록점(골든)·빨강점(데드)이 3칸 동시에 맞을수록 강한 자리.</div>
+        <div><b style="color:#D99A00">• MACD</b> — DIF(노랑)와 DEA(보라) 교차 + 막대 강도. 막대가 빨강→연빨강→초록으로 바뀌면 상승 힘 전환, 반대면 하락 전환.</div>
+        <div><b style="color:#D99A00">• 피보 되돌림·확산</b> — 최근 120봉 고점·저점 2점 기준. 안쪽(0.382 · 0.5 · 0.618 · 0.786)은 눌림/반등 자리, 바깥쪽(1.272 · 1.618 · 2.0 · 2.618)은 돌파 목표가.</div>
+        <div><b style="color:#0E9BB8">• 추세기반 피보</b> — A→B→C 3점 파동을 기준으로 다음 파동이 어디까지 뻗을지 목표가를 재는 선.</div>
+        <div><b style="color:#B45309">• 매물대</b> — 가격대별 실제 거래량 막대(클러스터). 막대가 길수록 지지·저항이 두껍고, 얇은 구간은 가격이 훅 지나가기 쉬움.</div>
+        <div><b style="color:#E5484D">• 청산 자석</b> — 큰 돈의 매수·매도 손절·강제청산이 몰릴 수 있는 추정 구간 (자석처럼 끌렸다가 튕기기 쉬움).</div>
+        <div><b style="color:#7C3AED">• 이평선(MA+EMA) · 변동성 통로(볼밴+켈트너) · VWAP</b> — 이평선은 단순(MA 5·10·20·60·120·200 실선) + 지수(EMA 20·50·200 점선), 변동성 통로는 볼밴(보라 실선)·켈트너(하늘 점선) 끝단 과열·과매도, VWAP은 당일 거래량 가중 평균가.</div>
+        <div><b style="color:var(--text)">• 거래량+MFI</b> — 막대(거래량) + 하늘선(진짜 돈 들어오는 강도, 20 이하 바닥·80 이상 과열).</div>
+        <div><b style="color:var(--text)">• 추세·변동폭 (ADX+ATR)</b> — ADX가 18 미만이면 방향 없는 횡보, 25 이상이면 진짜 추세. ATR은 한 봉당 흔들리는 폭(손절 거리 참고용).</div>
+        <div><b style="color:var(--text)">• 누적 수급 (OBV+CVD)</b> — 지금까지 쌓인 매수 힘 vs 매도 힘. 선이 올라가면 사람들이 계속 사 모으는 중!</div>
       </div>
     </details>
   </div>
@@ -1763,6 +1789,9 @@ function renderResult(d){
           <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
         </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <button class="fav-btn" onclick="openChartFromAnalyze()" title="이 종목 차트를 지금 고른 모드에 맞는 시간봉으로 바로 열어요" style="background:rgba(34,211,238,.22);border-color:rgba(56,189,248,.6)">📊 차트 바로 보기</button>
       </div>
       <div class="hero-price" id="hero-live-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
       ${usdLine}
@@ -4349,7 +4378,7 @@ const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol
 const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보'],['tl','추세선'],['zone','타점'],['liq','청산 자석']];
 const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:true};
 let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
-  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], viewCount: 68, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
+  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
 (function(){ try{ const raw = localStorage.getItem('hyodo_chart_cfg_v1'); if(raw){ const c = JSON.parse(raw);
   if(c && c.layers) CH.layers = Object.assign({}, CH_DEF_LAYERS, c.layers);
   if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
@@ -4388,6 +4417,18 @@ function chFmtBig(v){
   if(av >= 1e6) return (n / 1e6).toFixed(1) + 'M';
   if(av >= 1e3) return (n / 1e3).toFixed(1) + 'K';
   return String(Math.round(n));
+}
+function chFmtShort(v){
+  if(v === null || v === undefined || !isFinite(v)) return '-';
+  const av = Math.abs(v);
+  if(CH.cur === 'KRW'){
+    if(av >= 1e8) return (v / 1e8).toFixed(2) + '억';
+    if(av >= 1e6) return Math.round(v / 1e4).toLocaleString('ko-KR') + '만';
+    if(av >= 100) return Math.round(v).toLocaleString('ko-KR');
+    return chFmtP(v);
+  }
+  if(av >= 10000) return (v / 1000).toFixed(1) + 'K';
+  return chFmtP(v);
 }
 
 // ===== 지표 계산 (올인원 수급 차트 이식) =====
@@ -4826,8 +4867,8 @@ function chCompute(){
     if(divs.some(d => d.b === i && d.type.indexOf('bear') >= 0)){ bear++; tagsS.push('다이버'); }
     const lastMark = sigMarks[sigMarks.length-1];
     if(lastMark && i - lastMark.i < 5) continue;
-    if(bull >= 2 && bull > bear) sigMarks.push({i:i, side:'L', txt:'LONG', reason:tagsB.join('+')});
-    else if(bear >= 2 && bear > bull) sigMarks.push({i:i, side:'S', txt:'SHORT', reason:tagsS.join('+')});
+    if(bull >= 2 && bull > bear) sigMarks.push({i:i, side:'L', txt:'매수', reason:tagsB.join('+')});
+    else if(bear >= 2 && bear > bull) sigMarks.push({i:i, side:'S', txt:'매도', reason:tagsS.join('+')});
   }
   const pulseAlign = new Array(n).fill(0);
   const pulseBull = i => {
@@ -4940,8 +4981,8 @@ function chCompute(){
   const last = n-1;
   let score = 50;
   const reasons = [];
-  if(st.dir[last] === 1){ score += 12; reasons.push('슈퍼트렌드 롱'); }
-  else if(st.dir[last] === -1){ score -= 12; reasons.push('슈퍼트렌드 숏'); }
+  if(st.dir[last] === 1){ score += 12; reasons.push('슈퍼트렌드 상승'); }
+  else if(st.dir[last] === -1){ score -= 12; reasons.push('슈퍼트렌드 하락'); }
   if(e9[last] && e34[last]){
     if(e9[last] > e34[last]){ score += 8; reasons.push('구름 정배열'); }
     else { score -= 8; reasons.push('구름 역배열'); }
@@ -5057,7 +5098,7 @@ function chRender(){
     return;
   }
   const {start, end, count, rightPad} = chRange();
-  const padL=6, padR=64, padT=14, padB=20;
+  const padL=6, padR=70, padT=16, padB=22;
   const cw = w - padL - padR, chh = h - padT - padB;
   const step = cw / Math.max(1, count + (rightPad || 0));
   const bw = Math.max(2, Math.min(12, step * 0.68));
@@ -5079,10 +5120,53 @@ function chRender(){
   const span = Math.max(mx - mn, lastP * 0.002);
   mn -= span * 0.06; mx += span * 0.06;
   const toY = v => padT + (1 - (v - mn) / (mx - mn)) * chh;
+  const lpY = toY(lastP);
+  // 오른쪽 라벨 통합 배치 — 서로 겹치면 위/아래로 비켜 그리고, 자리가 없으면 생략(선은 그대로)
+  const _rLbls = [];
+  const rLbl = (y, text, color, opt) => {
+    if(dense) return;
+    opt = opt || {};
+    _rLbls.push({y: y, text: text, color: color, bold: !!opt.bold, pri: opt.pri == null ? 5 : opt.pri, font: opt.font || null, pill: opt.pill || null, maxShift: opt.maxShift == null ? 24 : opt.maxShift});
+  };
+  const _flushRL = () => {
+    if(dense || !_rLbls.length) return;
+    const spans = [];
+    const hits = (a, b) => spans.some(r => !(b < r.a || a > r.b));
+    const top = padT + 10, bot = h - padB - 8;
+    _rLbls.sort((p, q) => (p.pri - q.pri) || (p.y - q.y));
+    for(const L of _rLbls){
+      const hgt = L.pill ? 13 : 11;
+      let ty = Math.max(top, Math.min(bot, L.y - 4));
+      if(hits(ty - hgt + 2, ty + 1)){
+        let found = false;
+        for(let d = 12; d <= L.maxShift && !found; d += 12){
+          for(const s of [-1, 1]){
+            const t2 = ty + s * d;
+            if(t2 < top || t2 > bot) continue;
+            if(!hits(t2 - hgt + 2, t2 + 1)){ ty = t2; found = true; break; }
+          }
+        }
+        if(!found) continue;
+      }
+      spans.push({a: ty - hgt + 2, b: ty + 1});
+      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif');
+      if(L.pill){
+        const tw = ctx.measureText(L.text).width + 8;
+        ctx.fillStyle = L.pill;
+        ctx.fillRect(w - padR - tw - 2, ty - 10, tw, 13);
+        ctx.fillStyle = L.color; ctx.textAlign = 'left';
+        ctx.fillText(L.text, w - padR - tw + 2, ty);
+      } else {
+        ctx.fillStyle = L.color; ctx.textAlign = 'right';
+        ctx.fillText(L.text, w - padR - 4, ty);
+      }
+    }
+    ctx.textAlign = 'left';
+  };
 
   // 그리드 + 가격 라벨
   ctx.strokeStyle = 'rgba(120,140,170,0.22)'; ctx.lineWidth = 1;
-  ctx.fillStyle = '#8B9AB5'; ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#8B9AB5'; ctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
   for(let g=0;g<=4;g++){
     const val = mn + (mx - mn) * (g / 4);
     const y = toY(val);
@@ -5131,12 +5215,9 @@ function chRender(){
       ctx.strokeStyle = 'rgba(250,204,21,0.88)'; ctx.lineWidth = 1.3; ctx.setLineDash([6,3]);
       ctx.beginPath(); ctx.moveTo(padL, yPoc); ctx.lineTo(w - padR, yPoc); ctx.stroke();
       ctx.restore();
-      ctx.font = 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
-      ctx.fillStyle = '#FDE047';
-      ctx.fillText('POC ' + chFmtP(ind.vpArea.poc), padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yPoc - 3)));
-      ctx.fillStyle = 'rgba(250,204,21,0.85)';
-      ctx.fillText('VAH', padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yVah - 3)));
-      ctx.fillText('VAL', padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yVal - 3)));
+      rLbl(yPoc, 'POC ' + chFmtP(ind.vpArea.poc), '#FDE047', {pri: 2, pill: 'rgba(15,23,42,0.88)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
+      rLbl(yVah, 'VAH', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
+      rLbl(yVal, 'VAL', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.82)', font: 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace', maxShift: 36});
     }
   }
 
@@ -5149,9 +5230,7 @@ function chRender(){
       ctx.fillStyle = 'rgba(255,138,61,.16)'; ctx.fillRect(padL, yy - 4, cw, 8);
       ctx.strokeStyle = 'rgba(255,138,61,.85)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
-      ctx.fillStyle = '#FFB27A'; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'left';
-      const txt = arr[0] + ' ' + (c.usd_txt || '') + ' (' + (c.dist_txt || '') + ')';
-      ctx.fillText(txt, padL + 4, Number(c.dist_pct) >= 0 ? Math.max(padT + 10, yy - 6) : Math.min(h - padB - 4, yy + 12));
+      rLbl(yy, arr[0] + ' ' + (c.usd_txt || '') + ' (' + (c.dist_txt || '') + ')', '#FFB27A', {pri: 4, bold: true});
     });
   }
 
@@ -5166,8 +5245,7 @@ function chRender(){
         ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.9; ctx.setLineDash([4,4]);
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
         ctx.globalAlpha = 1; ctx.setLineDash([]);
-        ctx.fillStyle = col; ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'right';
-        if(!dense) ctx.fillText(lv.label + ' ' + chFmtP(v), w - padR - 4, yy - 3);
+        rLbl(yy, lv.label + ' ' + chFmtP(v), col, {pri: 9, font: '9px ui-monospace, SFMono-Regular, Menlo, monospace'});
       });
     } else {
       ind.fib.levels.forEach(lv => {
@@ -5206,18 +5284,16 @@ function chRender(){
         ctx.fillStyle = arr[2];
         ctx.beginPath(); ctx.arc(toX(pt[0]), toY(pt[1]), 2.6, 0, Math.PI * 2); ctx.fill();
       });
-      ctx.fillStyle = arr[2]; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'right';
-      const lyTxt = Math.max(padT + 10, Math.min(h - padB - 6, toY(vb) - 5));
-      ctx.fillText((arr[0] === 'up' ? '지지 ' : '저항 ') + (o.status_text || ''), w - padR - 4, lyTxt);
+      rLbl(toY(vb) - 5, (arr[0] === 'up' ? '지지 ' : '저항 ') + (o.status_text || ''), arr[2], {pri: 7, bold: true});
     });
   }
 
-  // 핵심 지지·저항 R1~R6 / S1~S6
+  // 핵심 지지·저항 천장1~6 / 바닥1~6 (어른들이 보기 쉬운 이름)
   if(CH.layers.s_zone && ind.keyZones){
     const rZones = ind.keyZones.filter(z => z.side === 'R' && z.p >= mn && z.p <= mx).sort((a,b) => a.p - b.p)
-      .map((z, idx) => ({z:z, shortLbl: 'R' + (idx + 1), isR: true, yCore: toY(z.p)}));
+      .map((z, idx) => ({z:z, shortLbl: '천장' + (idx + 1), isR: true, yCore: toY(z.p)}));
     const sZones = ind.keyZones.filter(z => z.side !== 'R' && z.p >= mn && z.p <= mx).sort((a,b) => b.p - a.p)
-      .map((z, idx) => ({z:z, shortLbl: 'S' + (idx + 1), isR: false, yCore: toY(z.p)}));
+      .map((z, idx) => ({z:z, shortLbl: '바닥' + (idx + 1), isR: false, yCore: toY(z.p)}));
     const allZ = rZones.concat(sZones).sort((a, b) => a.yCore - b.yCore);
     for(const item of allZ){
       const z = item.z, hits = (z.tags && z.tags.length) ? z.tags.length : 1;
@@ -5230,27 +5306,30 @@ function chRender(){
       ctx.beginPath(); ctx.moveTo(padL, item.yCore); ctx.lineTo(w - padR, item.yCore); ctx.stroke();
       ctx.setLineDash([]);
     }
-    let prevY = -999;
-    const placed = allZ.map(item => {
-      let yLbl = Math.max(10, Math.min(h - 14, item.yCore));
-      if(yLbl - prevY < 15) yLbl = prevY + 15;
-      prevY = yLbl;
-      return {z: item.z, shortLbl: item.shortLbl, isR: item.isR, yLbl: yLbl};
-    });
-    let maxBot = h - 10;
-    for(let i = placed.length - 1; i >= 0; i--){ if(placed[i].yLbl > maxBot) placed[i].yLbl = maxBot; maxBot = placed[i].yLbl - 15; }
-    if(!dense) for(const item of placed){
-      const z = item.z, hits = (z.tags && z.tags.length) ? z.tags.length : 1;
-      const isStrong = hits >= 2;
-      const text = isStrong ? ((hits>=3?'★★':'★') + item.shortLbl + ' ' + chFmtP(z.p)) : (item.shortLbl + ' ' + chFmtP(z.p));
-      ctx.font = isStrong ? "bold 9.5px ui-monospace, Pretendard, sans-serif" : "9px ui-monospace, Pretendard, sans-serif";
-      const tw = ctx.measureText(text).width + 8;
-      const bx = padL + 4, by = item.yLbl - 7;
-      ctx.fillStyle = isStrong ? (item.isR ? 'rgba(190,18,60,0.92)' : 'rgba(8,145,178,0.92)') : 'rgba(15,23,42,0.82)';
-      ctx.fillRect(bx, by, tw, 13);
-      ctx.fillStyle = isStrong ? '#FFFFFF' : (item.isR ? '#FDA4AF' : '#67E8F9');
-      ctx.textAlign = 'left';
-      ctx.fillText(text, bx + 4, by + 9.5);
+    // 라벨: 실제 선 가격 위치에만 — 겹치면 뒤 순위는 생략해서 차트를 가리지 않게
+    if(!dense){
+      const cand = allZ.map(item => {
+        const hits = (item.z.tags && item.z.tags.length) ? item.z.tags.length : 1;
+        return {item: item, hits: hits, y: item.yCore};
+      }).filter(c => c.y >= padT + 16 && c.y <= h - padB - 6)
+        .sort((a, b) => (b.hits - a.hits) || (Math.abs(a.y - lpY) - Math.abs(b.y - lpY)));
+      const usedY = [];
+      let nShown = 0;
+      for(const c of cand){
+        if(nShown >= 7) break;
+        if(usedY.some(u => Math.abs(u - c.y) < 14)) continue;
+        usedY.push(c.y); nShown++;
+        const item = c.item, hits = c.hits, isStrong = hits >= 2;
+        const text = isStrong ? ((hits>=3?'★★':'★') + item.shortLbl + ' ' + chFmtP(item.z.p)) : (item.shortLbl + ' ' + chFmtP(item.z.p));
+        ctx.font = isStrong ? "bold 9.5px ui-monospace, Pretendard, sans-serif" : "9px ui-monospace, Pretendard, sans-serif";
+        const tw = ctx.measureText(text).width + 8;
+        const bx = padL + 4, by = Math.max(padT + 4, c.y - 7);
+        ctx.fillStyle = isStrong ? (item.isR ? 'rgba(190,18,60,0.92)' : 'rgba(8,145,178,0.92)') : 'rgba(15,23,42,0.82)';
+        ctx.fillRect(bx, by, tw, 13);
+        ctx.fillStyle = isStrong ? '#FFFFFF' : (item.isR ? '#FDA4AF' : '#67E8F9');
+        ctx.textAlign = 'left';
+        ctx.fillText(text, bx + 4, by + 9.5);
+      }
     }
   }
 
@@ -5383,7 +5462,7 @@ function chRender(){
     ctx.textAlign = 'left';
   }
 
-  // 맥박 트리거 (LONG/SHORT 배지 + ▲▼)
+  // 맥박 트리거 (매수/매도 배지 + ▲▼)
   if(CH.layers.s_sig && ind.sigMarks){
     const badgeIdx = new Set();
     for(const sm of ind.sigMarks){
@@ -5392,14 +5471,14 @@ function chRender(){
       const x = toX(sm.i);
       const isL = sm.side === 'L';
       const y = isL ? Math.min(h - padB - 14, toY(cs[sm.i][3]) + 18) : Math.max(padT + 14, toY(cs[sm.i][2]) - 18);
-      const pw = 40, ph = 15;
+      ctx.font = "bold 9.5px Pretendard, sans-serif";
+      const pw = Math.max(34, Math.ceil(ctx.measureText(sm.txt).width) + 12), ph = 15;
       ctx.fillStyle = isL ? '#00E699' : '#FF3366';
       ctx.beginPath();
       if(ctx.roundRect) ctx.roundRect(x - pw/2, y - ph/2, pw, ph, 5);
       else ctx.rect(x - pw/2, y - ph/2, pw, ph);
       ctx.fill();
       ctx.fillStyle = '#061016';
-      ctx.font = "bold 9px ui-monospace, sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText(sm.txt, x, y + 3);
     }
@@ -5436,17 +5515,12 @@ function chRender(){
   if(CH.layers.zone && ov.modeData){
     const mo = ov.modeData, z = mo.zones || {};
     const AMB = '#F7A600', RED = '#F6465D', GRN = '#0ECB81';
-    const _placedY = [];
-    const _canPlace = y => { for(let i=0;i<_placedY.length;i++){ if(Math.abs(_placedY[i] - y) < 12) return false; } return true; };
     const lvLine = (v, col, label, dashed, bold) => {
       v = Number(v); if(!nearV(v)) return;
       const yy = toY(v);
       ctx.strokeStyle = col; ctx.lineWidth = bold ? 1.6 : 1.1; ctx.setLineDash(dashed ? [5,4] : []);
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
-      if(dense || !_canPlace(yy)) return;
-      _placedY.push(yy);
-      ctx.fillStyle = col; ctx.textAlign = 'right'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
-      ctx.fillText(label + ' ' + chFmtP(v), w - padR - 4, Math.max(padT + 9, yy - 4));
+      rLbl(yy, label + ' ' + chFmtP(v), col, {pri: bold ? 1 : 2, bold: bold});
     };
     if(!mo.split){
       const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);
@@ -5472,6 +5546,8 @@ function chRender(){
     }
   }
 
+  _flushRL();
+
   // 차트 모양 이름 (왼쪽 위)
   if(ov.pats.length){
     ctx.fillStyle = '#E6ECF5'; ctx.textAlign = 'left'; ctx.font = 'bold 10px Pretendard, sans-serif';
@@ -5479,7 +5555,6 @@ function chRender(){
   }
 
   // 현재가 점선 + 라벨
-  const lpY = toY(lastP);
   const upLast = lastP >= cs[cs.length-1][1];
   ctx.strokeStyle = upLast ? 'rgba(0,208,132,0.7)' : 'rgba(255,77,109,0.7)';
   ctx.setLineDash([2,3]); ctx.lineWidth = 1;
@@ -5492,18 +5567,21 @@ function chRender(){
 
   // 크로스헤어 + HUD
   const hud = _chEl('ch-hud-info');
-  if(CH.crossIdx >= start && CH.crossIdx < end){
+  const hudBox = _chEl('ch-hud');
+  const onCross = CH.crossIdx >= start && CH.crossIdx < end;
+  if(hudBox){ if(onCross) hudBox.classList.add('cross'); else hudBox.classList.remove('cross'); }
+  if(onCross){
     const cx = toX(CH.crossIdx);
     ctx.strokeStyle = 'rgba(230,236,245,0.45)'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, h - padB); ctx.stroke();
     ctx.setLineDash([]);
     const bar = cs[CH.crossIdx];
-    const rTxt = ind.rsi[CH.crossIdx] !== null ? (' RSI ' + ind.rsi[CH.crossIdx].toFixed(1)) : '';
-    if(hud) hud.innerHTML = chFmtTime(bar[0]) + ' · O<strong>' + chFmtP(bar[1]) + '</strong> H<strong>' + chFmtP(bar[2]) + '</strong> L<strong>' + chFmtP(bar[3]) + '</strong> C<strong>' + chFmtP(bar[4]) + '</strong>' + rTxt;
+    const rTxt = ind.rsi[CH.crossIdx] !== null ? (' · RSI <strong>' + ind.rsi[CH.crossIdx].toFixed(1) + '</strong>') : '';
+    if(hud) hud.innerHTML = chFmtTime(bar[0]) + ' · 시<strong>' + chFmtShort(bar[1]) + '</strong> 고<strong>' + chFmtShort(bar[2]) + '</strong> 저<strong>' + chFmtShort(bar[3]) + '</strong> 종<strong>' + chFmtShort(bar[4]) + '</strong>' + rTxt;
   } else {
     const lb = cs[cs.length-1];
     const rTxt = ind.rsi[cs.length-1] !== null ? (' · RSI <strong>' + ind.rsi[cs.length-1].toFixed(1) + '</strong>') : '';
-    if(hud) hud.innerHTML = 'C <strong>' + chFmtP(lb[4]) + '</strong> · V <strong>' + chFmtBig(lb[5]) + '</strong>' + rTxt + ' · 맥박 <strong>' + (ind.score) + '</strong>' + (ind.comboMom[cs.length-1] !== null ? (' (' + (ind.comboMom[cs.length-1] >= 0 ? '+' : '') + ind.comboMom[cs.length-1].toFixed(0) + ')') : '');
+    if(hud) hud.innerHTML = 'C <strong>' + chFmtP(lb[4]) + '</strong> · V <strong>' + chFmtBig(lb[5]) + '</strong>' + rTxt;
   }
 
   // 하단 서브패널 (다중 선택 스택)
@@ -5717,7 +5795,7 @@ function chRenderControls(){
   if(lyBox) lyBox.innerHTML = '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
     CH_LAYERS.map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
   const sbBox = _chEl('ch-sub-strip');
-  if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">하단 지표</span>' +
+  if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">보조 지표</span>' +
     CH_SUBS.map(s => { const on = CH.subs.indexOf(s[0]) >= 0; return '<button class="ch-chip' + (on ? ' on' : '') + '" onclick="chartToggleSub(\'' + s[0] + '\')">' + (on ? '✓ ' : '') + s[1] + '</button>'; }).join('');
   const lg = _chEl('ch-legend');
   if(lg) lg.innerHTML = '<span><i class="ch-dot" style="background:#22D3EE"></i>과매도(반등)</span><span><i class="ch-dot" style="background:#FF4D6D"></i>하락</span><span><i class="ch-dot" style="background:#64748B"></i>횡보</span><span><i class="ch-dot" style="background:#00D084"></i>상승</span><span><i class="ch-dot" style="background:#FBBF24"></i>과열(눌림)</span><span><i class="ch-dot" style="background:#F7A600"></i>타점</span><span><i class="ch-dot" style="background:#F6465D"></i>손절</span><span><i class="ch-dot" style="background:#0ECB81"></i>목표가·지지 추세선</span>';
@@ -5754,6 +5832,103 @@ function chRenderKrFlow(){
       const dd = d.length === 8 ? (d.slice(4,6) + '/' + d.slice(6,8)) : d;
       return '<tr><td>' + dd + '</td><td class="' + cls(r.foreign) + '">' + fmtK(r.foreign) + '</td><td class="' + cls(r.organ) + '">' + fmtK(r.organ) + '</td><td class="' + cls(r.individual) + '">' + fmtK(r.individual) + '</td><td>' + (r.hold_ratio || '-') + '</td></tr>';
     }).join('') + '</tbody>';
+  chRenderSupply();
+}
+function chRenderSupply(){
+  const body = _chEl('ch-supply-body'), meta = _chEl('ch-supply-meta');
+  if(!body) return;
+  const A = _chA(), ind = CH.ind, cs = CH.rows;
+  const mode = _chMode();
+  const modeNm = mode === 'day' ? '단타' : (mode === 'swing' ? '스윙' : '장기');
+  const isKr = (CH.kind === 'stock' && CH.cur === 'KRW');
+  const row = (lbl, val, tone) => '<div class="ch-row"><b>' + lbl + '</b> <span class="' + (tone > 0 ? 'ch-up' : (tone < 0 ? 'ch-dn' : 'ch-neu')) + '" style="font-weight:800">' + val + '</span></div>';
+  const head = (emoji, title, badge, badgeCls, desc, rows) =>
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
+      '<span style="font-size:16px;font-weight:900">' + emoji + ' ' + title + '</span>' +
+      '<span class="ch-tag ' + badgeCls + '" style="font-size:12px;font-weight:900;padding:4px 10px">' + badge + '</span></div>' +
+    '<div style="font-size:13.5px;line-height:1.55;font-weight:700;color:var(--text);margin-bottom:8px">' + desc + '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:5px">' + rows + '</div>';
+
+  if(isKr){
+    const kr = CH.kr;
+    if(meta) meta.textContent = '한국주식 · 외국인·기관·개인 큰손 수급 (' + modeNm + ' 기준)';
+    if(!kr || !kr.rows || !kr.rows.length){
+      body.innerHTML = '<div style="font-size:13px;color:var(--quiet)">외국인·기관 큰손 수급을 불러오는 중이에요...</div>';
+      return;
+    }
+    const unit = kr.unit || '주';
+    const fK = v => { const n = Number(v || 0); const sign = n > 0 ? '+' : ''; const av = Math.abs(n); if(unit === '주' && av >= 10000) return sign + (n / 10000).toFixed(1) + '만주'; return sign + n.toLocaleString('ko-KR') + unit; };
+    const rows = kr.rows.slice(0, 5);
+    const r0 = rows[0];
+    const sm = k => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+    const f5 = sm('foreign'), o5 = sm('organ'), i5 = sm('individual');
+    let sc = 0;
+    if(Number(r0.foreign) > 0) sc++; else if(Number(r0.foreign) < 0) sc--;
+    if(Number(r0.organ) > 0) sc++; else if(Number(r0.organ) < 0) sc--;
+    if(f5 > 0) sc++; else if(f5 < 0) sc--;
+    if(o5 > 0) sc++; else if(o5 < 0) sc--;
+    let emoji, title, badge, cls, desc;
+    if(sc >= 2){ emoji = '🟢'; title = '큰손이 모으는 중'; badge = '매수 대기'; cls = 'ch-tag-up'; desc = '외국인·기관 큰손이 함께 사고 있어요. 한 번에 다 사기보다 1차 타점에서 나눠 담는 게 좋아요.'; }
+    else if(sc <= -2){ emoji = '🔴'; title = '큰손이 파는 중'; badge = '관망'; cls = 'ch-tag-dn'; desc = '외국인·기관 큰손이 함께 팔고 있어요. 큰손이 다시 사기 시작할 때까지 기다려요.'; }
+    else { emoji = '🟡'; title = '큰손끼리 엇갈리는 중'; badge = '관망'; cls = 'ch-tag-neu'; desc = '외국인과 기관의 방향이 엇갈려요. 어느 쪽이 이기는지 확인될 때까지 지켜봐요.'; }
+    const nD = rows.length;
+    body.innerHTML = head(emoji, title, badge, cls, desc,
+      row('🏢 외국인 · 오늘', fK(r0.foreign) + ' (최근 ' + nD + '일 ' + fK(f5) + ')', Number(r0.foreign) > 0 ? 1 : (Number(r0.foreign) < 0 ? -1 : 0)) +
+      row('🏛️ 기관 · 오늘', fK(r0.organ) + ' (최근 ' + nD + '일 ' + fK(o5) + ')', Number(r0.organ) > 0 ? 1 : (Number(r0.organ) < 0 ? -1 : 0)) +
+      row('👤 개인 · 오늘', fK(r0.individual) + ' (최근 ' + nD + '일 ' + fK(i5) + ')', Number(r0.individual) > 0 ? 1 : (Number(r0.individual) < 0 ? -1 : 0)) +
+      row('📌 외국인 보유율', (r0.hold_ratio || '-') + (kr.type === 'index' ? ' · 지수는 억원 단위예요' : ''), 0));
+    return;
+  }
+
+  const flow = (A && A.flow) ? (A.flow[mode] || null) : null;
+  if(meta) meta.textContent = (CH.kind === 'coin' ? '코인' : '미국주식') + ' · 거래량·OBV·세력봉·맥박 수급 (' + modeNm + ' 기준)';
+  if(!ind || !cs.length){
+    body.innerHTML = '<div style="font-size:13px;color:var(--quiet)">수급을 계산하는 중이에요...</div>';
+    return;
+  }
+  const last = cs.length - 1;
+  let sc = 0;
+  const detail = [];
+  if(flow && flow.vwap){
+    const up = !!flow.vwap.above;
+    sc += up ? 1 : -1;
+    detail.push(row('💰 돈 들어온 평균선(VWAP)', (up ? '위 ' : '아래 ') + (flow.vwap.dist_pct != null ? (Number(flow.vwap.dist_pct) >= 0 ? '+' : '') + Number(flow.vwap.dist_pct).toFixed(2) + '%' : '') + ' · ' + (up ? '사는 쪽이 이기는 중' : '파는 쪽이 이기는 중'), up ? 1 : -1));
+  }
+  if(flow && flow.obv){
+    const up = flow.obv.trend === 'up';
+    sc += up ? 1 : -1;
+    detail.push(row('📈 거래량 누적선(OBV)', (flow.obv.text || (up ? '큰 손 매집 우세' : '큰 손 이탈')), up ? 1 : -1));
+  }
+  if(flow && flow.whale){
+    const wp = flow.whale_pos;
+    let wt = 0, wtx = '세력봉 안 — 지켜보는 중';
+    if(wp === 'above_high'){ wt = 1; wtx = '세력봉 위 — 지지받는 중'; }
+    else if(wp === 'below_low'){ wt = -1; wtx = '세력봉 바닥이 깨짐 — 조심'; }
+    sc += wt;
+    detail.push(row('🐋 세력봉', (flow.whale.ago != null ? flow.whale.ago + '봉 전 · ' : '') + '거래량 ' + (flow.whale.vol_ratio != null ? flow.whale.vol_ratio + '배' : '-') + ' · ' + wtx, wt));
+  } else {
+    detail.push(row('🐋 세력봉', '최근 큰 거래량 세력봉이 없어요', 0));
+  }
+  const cm = (ind.comboMom && ind.comboMom[last] != null) ? ind.comboMom[last] : null;
+  if(cm !== null){
+    const mt = cm >= 12 ? 1 : (cm <= -12 ? -1 : 0);
+    sc += mt;
+    detail.push(row('⚡ 맥박 수급 점수', (cm >= 0 ? '+' : '') + cm.toFixed(0) + ' · ' + (mt > 0 ? '사는 힘이 더 셈' : (mt < 0 ? '파는 힘이 더 셈' : '힘겨루기 중')), mt));
+  }
+  const vs = (ind.volSma && ind.volSma[last]) ? ind.volSma[last] : null;
+  if(vs){
+    const vr = cs[last][5] / vs;
+    const upBar = cs[last][4] >= cs[last][1];
+    const big = vr >= 1.45;
+    const vt = big ? (upBar ? 1 : -1) : 0;
+    sc += vt;
+    detail.push(row('📊 거래량', '평균의 ' + vr.toFixed(1) + '배' + (big ? (upBar ? ' · 힘 실린 상승 봉' : ' · 힘 실린 하락 봉') : ' · 평소 수준'), vt));
+  }
+  let emoji, title, badge, cls, desc;
+  if(sc >= 2){ emoji = '🟢'; title = '큰손이 모으는 중'; badge = '매수 대기'; cls = 'ch-tag-up'; desc = '돈 들어온 평균선·거래량 누적선·맥박이 사는 쪽으로 기울었어요. 큰손이 모으는 중이니 1차 타점에 나눠 담아보세요.'; }
+  else if(sc <= -2){ emoji = '🔴'; title = '큰손이 파는 중'; badge = '관망'; cls = 'ch-tag-dn'; desc = '돈이 빠져나가고 큰손이 파는 쪽이에요. 지금은 사지 말고 바닥이 잡히기를 기다려요.'; }
+  else { emoji = '🟡'; title = '큰손끼리 엇갈리는 중'; badge = '관망'; cls = 'ch-tag-neu'; desc = '사는 힘과 파는 힘이 비슷해요. 방향이 정해질 때까지 관망이 좋아요.'; }
+  body.innerHTML = head(emoji, title, badge, cls, desc, detail.join(''));
 }
 function chPanel(){
   const A = _chA();
@@ -5798,8 +5973,6 @@ function chPanel(){
         const btx = p.bias === 'bull' ? '강세' : (p.bias === 'bear' ? '약세' : '중립');
         return '<div class="ch-row"><div><b>📐 ' + (p.name || '') + '</b> <span class="ch-row-sub" style="display:inline">— ' + (p.easy || p.desc || '') + '</span> <span class="ch-tag">' + (p.tf || '') + '</span> <span class="' + bcls + '" style="font-weight:800">' + btx + '</span></div></div>';
       }).join('') || '<div class="ch-row-sub">지금 잡히는 차트 모양이 없어요.</div>';
-      const fibNode = (A.fib_levels || {})[mode] || null;
-      const fibTxt = fibNode && fibNode.summary ? mdFormat((fibNode.trend_text ? fibNode.trend_text + ' — ' : '') + fibNode.summary) : '이 시간봉 피보나치 정보는 없어요.';
       const mo = (A.modes || {})[mode] || null;
       let lvHtml = '<div class="ch-row-sub">타점 정보가 없어요.</div>';
       if(mo){
@@ -5811,11 +5984,11 @@ function chPanel(){
       inf.innerHTML =
         '<div class="ch-sec"><div class="ch-sec-t">📈 추세선 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + (tlNode.tf || (CH_TFLABEL[CH.tf] || CH.tf)) + ' 기준)</span></div>' + tlRows + '</div>' +
         '<div class="ch-sec"><div class="ch-sec-t">📐 차트 모양 (도형 패턴)</div>' + patRows + '</div>' +
-        '<div class="ch-sec"><div class="ch-sec-t">📊 피보나치</div><div class="ch-row-sub">' + fibTxt + '</div></div>' +
         '<div class="ch-sec"><div class="ch-sec-t">🎯 1·2·3차 타점 · 손절 · 목표가</div>' + lvHtml + '</div>';
     }
   }
   chRenderKrFlow();
+  chRenderSupply();
 }
 function chApplyRows(){
   const m = (CH.mult && isFinite(CH.mult) && CH.mult > 0) ? CH.mult : 1;
@@ -5827,7 +6000,7 @@ function chartIdxFromX(clientX){
   const wrap = _chEl('ch-main'); if(!wrap) return 0;
   const r = wrap.getBoundingClientRect();
   const rg = chRange();
-  const padL = 6, padR = 64, cw = Math.max(1, r.width - padL - padR);
+  const padL = 6, padR = 70, cw = Math.max(1, r.width - padL - padR);
   const rel = clientX - r.left - padL;
   const i = rg.start + Math.floor(rel / (cw / Math.max(1, rg.count + (rg.rightPad || 0))));
   return Math.max(rg.start, Math.min(rg.end - 1, i));
@@ -5846,7 +6019,7 @@ function chartIdxFromX(clientX){
     if(Math.abs(dx) > 6){
       const r = wrap.getBoundingClientRect();
       const rg = chRange();
-      const pxPerBar = Math.max(3, (r.width - 70) / Math.max(1, rg.count));
+      const pxPerBar = Math.max(3, (r.width - 76) / Math.max(1, rg.count));
       const minOff = -Math.round(Math.min(CH.rows.length, CH.viewCount) * 0.48);
       CH.offsetRight = Math.max(minOff, Math.min(Math.max(0, CH.rows.length - 12), Math.round(_chStartOff + dx / pxPerBar)));
     }
@@ -5907,20 +6080,35 @@ function chartEnsure(){
   else chartLoad(false);
 }
 
-function openChartFromPick(q, kind, fromCat){
-  const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
-  const cat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
+function chartTfForMode(m){ return m === 'swing' ? '1d' : (m === 'long' ? '1w' : '15m'); }
+function openChartForMode(q, mode, kind, catOverride){
+  const isKr = q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11' || q === '^KQ11';
+  const cat = catOverride || (kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks'));
+  const md = (mode === 'swing') ? 'swing' : ((mode === 'long') ? 'long' : 'day');
   currentCat = cat;
-  currentMode = (fromCat === 'swing') ? 'swing' : 'day';
+  currentMode = md;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
   const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
   ['view-main','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
   const vc = document.getElementById('view-chart'); if(vc) vc.classList.remove('hidden');
   CH.inited = true;
-  CH.q = q; CH.tf = (fromCat === 'swing') ? '1d' : '15m';
+  CH.q = q; CH.tf = chartTfForMode(md);
   CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
   chartLoad(true);
+}
+function openChartFromPick(q, kind, fromCat){
+  openChartForMode(q, (fromCat === 'swing') ? 'swing' : 'day', kind, null);
+}
+function openChartFromAnalyze(){
+  const q = (currentQuery || '').trim();
+  if(!q) return;
+  const d = lastData || {};
+  const kind = (d.kind === 'coin') ? 'coin' : 'stock';
+  const isKr = q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11' || q === '^KQ11' || (kind === 'stock' && d.currency === 'KRW');
+  const cat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
+  const m = (currentMode === 'swing') ? 'swing' : ((currentMode === 'long' || currentMode === 'swing_long') ? 'long' : 'day');
+  openChartForMode(q, m, kind, cat);
 }
 
 function chartGoAnalyze(){

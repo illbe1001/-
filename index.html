@@ -365,7 +365,7 @@ body{
   <div id="view-chart" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <h3 class="sec-title" style="margin:0">📊 차트 <small id="ch-sub" style="font-size:12px;color:var(--quiet);font-weight:700"></small></h3>
+        <h3 class="sec-title" style="margin:0">📊 차트 <small id="ch-subtitle" style="font-size:12px;color:var(--quiet);font-weight:700"></small></h3>
         <button class="chip" onclick="chartLoad(true)">🔄 새로고침</button>
       </div>
       <div class="search-row" style="margin-bottom:8px">
@@ -5752,7 +5752,7 @@ function chRenderKrFlow(){
 function chPanel(){
   const A = _chA();
   const cs = CH.rows;
-  const sub = _chEl('ch-sub');
+  const sub = _chEl('ch-subtitle');
   let chg = null;
   if(cs.length >= 2) chg = (cs[cs.length-1][4] / cs[cs.length-2][4] - 1) * 100;
   if(A && A.chg_pct !== undefined && A.chg_pct !== null) chg = Number(A.chg_pct);

@@ -5132,34 +5132,27 @@ function chRender(){
     if(dense || !_rLbls.length) return;
     const spans = [];
     const hits = (a, b) => spans.some(r => !(b < r.a || a > r.b));
-    const top = padT + 10, bot = h - padB - 8;
+    const top = padT + 11, bot = h - padB - 9;
     _rLbls.sort((p, q) => (p.pri - q.pri) || (p.y - q.y));
     for(const L of _rLbls){
-      const hgt = L.pill ? 13 : 11;
-      let ty = Math.max(top, Math.min(bot, L.y - 4));
-      if(hits(ty - hgt + 2, ty + 1)){
+      let ty = Math.max(top, Math.min(bot, L.y + 3));      // 알약 상자 [ty-11, ty+2] · 글자 기준선 ty-1
+      const fits = t => t >= top && t <= bot && !hits(t - 11, t + 2);
+      if(!fits(ty)){
         let found = false;
-        for(let d = 12; d <= L.maxShift && !found; d += 12){
+        for(let d = 14; d <= L.maxShift && !found; d += 14){
           for(const s of [-1, 1]){
-            const t2 = ty + s * d;
-            if(t2 < top || t2 > bot) continue;
-            if(!hits(t2 - hgt + 2, t2 + 1)){ ty = t2; found = true; break; }
+            if(fits(ty + s * d)){ ty = ty + s * d; found = true; break; }
           }
         }
         if(!found) continue;
       }
-      spans.push({a: ty - hgt + 2, b: ty + 1});
-      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif');
-      if(L.pill){
-        const tw = ctx.measureText(L.text).width + 8;
-        ctx.fillStyle = L.pill;
-        ctx.fillRect(w - padR - tw - 2, ty - 10, tw, 13);
-        ctx.fillStyle = L.color; ctx.textAlign = 'left';
-        ctx.fillText(L.text, w - padR - tw + 2, ty);
-      } else {
-        ctx.fillStyle = L.color; ctx.textAlign = 'right';
-        ctx.fillText(L.text, w - padR - 4, ty);
-      }
+      spans.push({a: ty - 11, b: ty + 2});
+      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '10px Pretendard, sans-serif');
+      const tw = ctx.measureText(L.text).width + 7;
+      ctx.fillStyle = L.pill || 'rgba(12,18,30,0.72)';
+      ctx.fillRect(w - padR - tw - 2, ty - 11, tw, 13);
+      ctx.fillStyle = L.color; ctx.textAlign = 'left';
+      ctx.fillText(L.text, w - padR - tw + 2, ty - 1);
     }
     ctx.textAlign = 'left';
   };
@@ -5230,7 +5223,7 @@ function chRender(){
       ctx.fillStyle = 'rgba(255,138,61,.16)'; ctx.fillRect(padL, yy - 4, cw, 8);
       ctx.strokeStyle = 'rgba(255,138,61,.85)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
-      rLbl(yy, arr[0] + ' ' + (c.usd_txt || '') + ' (' + (c.dist_txt || '') + ')', '#FFB27A', {pri: 4, bold: true});
+      rLbl(yy, arr[0] + ' ' + (c.usd_txt || '') + ' (' + (c.dist_txt || '') + ')', '#FFB27A', {pri: 5, bold: true, maxShift: 28});
     });
   }
 
@@ -5284,7 +5277,7 @@ function chRender(){
         ctx.fillStyle = arr[2];
         ctx.beginPath(); ctx.arc(toX(pt[0]), toY(pt[1]), 2.6, 0, Math.PI * 2); ctx.fill();
       });
-      rLbl(toY(vb) - 5, (arr[0] === 'up' ? '지지 ' : '저항 ') + (o.status_text || ''), arr[2], {pri: 7, bold: true});
+      rLbl(toY(vb) - 5, (arr[0] === 'up' ? '지지 ' : '저항 ') + (o.status_text || ''), arr[2], {pri: 2, bold: true, maxShift: 14});
     });
   }
 
@@ -5515,12 +5508,12 @@ function chRender(){
   if(CH.layers.zone && ov.modeData){
     const mo = ov.modeData, z = mo.zones || {};
     const AMB = '#F7A600', RED = '#F6465D', GRN = '#0ECB81';
-    const lvLine = (v, col, label, dashed, bold) => {
+    const lvLine = (v, col, label, dashed, bold, pri) => {
       v = Number(v); if(!nearV(v)) return;
       const yy = toY(v);
       ctx.strokeStyle = col; ctx.lineWidth = bold ? 1.6 : 1.1; ctx.setLineDash(dashed ? [5,4] : []);
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
-      rLbl(yy, label + ' ' + chFmtP(v), col, {pri: bold ? 1 : 2, bold: bold});
+      rLbl(yy, label + ' ' + chFmtP(v), col, {pri: pri == null ? (bold ? 1 : 3) : pri, bold: bold, maxShift: 14});
     };
     if(!mo.split){
       const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);
@@ -5528,21 +5521,21 @@ function chRender(){
         const ya = toY(Math.max(eMin, eMax)), yb = toY(Math.min(eMin, eMax));
         ctx.fillStyle = 'rgba(247,166,0,.13)'; ctx.fillRect(padL, ya, cw, Math.max(1.5, yb - ya));
       }
-      lvLine(eMid, AMB, _cleanTajLabel(mo.entry_lbl, '1차 타점'), true, true);
-      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점(50%)'), true, false);
-      if(z.stop2){ lvLine(z.stop, RED, '1차 손절가', false, true); lvLine(z.stop2, RED, '1·2차 손절가', false, true); }
-      else lvLine(z.stop, RED, '손절가', false, true);
-      lvLine(z.tp, GRN, '목표가', false, true);
+      lvLine(eMid, AMB, _cleanTajLabel(mo.entry_lbl, '1차 타점'), true, true, 1);
+      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점(50%)'), true, false, 3);
+      if(z.stop2){ lvLine(z.stop, RED, '1차 손절가', false, true, 2); lvLine(z.stop2, RED, '1·2차 손절가', false, true, 4); }
+      else lvLine(z.stop, RED, '손절가', false, true, 2);
+      lvLine(z.tp, GRN, '목표가', false, true, 1);
     } else {
-      if(z.buy1) lvLine(z.buy1, AMB, _cleanTajLabel(mo.buy1_lbl, '1차 타점'), true, true);
-      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점'), true, true);
-      if(z.buy3) lvLine(z.buy3, AMB, _cleanTajLabel(mo.buy3_lbl, '3차 타점'), true, true);
-      if(z.stop1) lvLine(z.stop1, RED, '1차 손절가', false, true);
-      if(z.stop) lvLine(z.stop, RED, z.buy3 ? '1·2·3차 손절가' : '1·2차 손절가', false, true);
-      if(z.tp1) lvLine(z.tp1, GRN, '1차 목표가', false, true);
-      if(z.tp2) lvLine(z.tp2, GRN, '2차 목표가', false, true);
-      if(z.tp3) lvLine(z.tp3, GRN, '3차 목표가', false, true);
-      if(z.tp4) lvLine(z.tp4, GRN, '4차 목표가', false, true);
+      if(z.buy1) lvLine(z.buy1, AMB, _cleanTajLabel(mo.buy1_lbl, '1차 타점'), true, true, 1);
+      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점'), true, true, 3);
+      if(z.buy3) lvLine(z.buy3, AMB, _cleanTajLabel(mo.buy3_lbl, '3차 타점'), true, true, 4);
+      if(z.stop1) lvLine(z.stop1, RED, '1차 손절가', false, true, 2);
+      if(z.stop) lvLine(z.stop, RED, z.buy3 ? '1·2·3차 손절가' : '1·2차 손절가', false, true, 3);
+      if(z.tp1) lvLine(z.tp1, GRN, '1차 목표가', false, true, 1);
+      if(z.tp2) lvLine(z.tp2, GRN, '2차 목표가', false, true, 2);
+      if(z.tp3) lvLine(z.tp3, GRN, '3차 목표가', false, true, 4);
+      if(z.tp4) lvLine(z.tp4, GRN, '4차 목표가', false, true, 5);
     }
   }
 
@@ -5919,10 +5912,14 @@ function chRenderSupply(){
   if(vs){
     const vr = cs[last][5] / vs;
     const upBar = cs[last][4] >= cs[last][1];
-    const big = vr >= 1.45;
-    const vt = big ? (upBar ? 1 : -1) : 0;
-    sc += vt;
-    detail.push(row('📊 거래량', '평균의 ' + vr.toFixed(1) + '배' + (big ? (upBar ? ' · 힘 실린 상승 봉' : ' · 힘 실린 하락 봉') : ' · 평소 수준'), vt));
+    if(vr < 0.15){
+      detail.push(row('📊 거래량', '지금 봉은 아직 진행 중이라 거래량은 마감 후에 정확해져요', 0));
+    } else {
+      const big = vr >= 1.45;
+      const vt = big ? (upBar ? 1 : -1) : 0;
+      sc += vt;
+      detail.push(row('📊 거래량', '평균의 ' + vr.toFixed(1) + '배' + (big ? (upBar ? ' · 힘 실린 상승 봉' : ' · 힘 실린 하락 봉') : ' · 평소 수준'), vt));
+    }
   }
   let emoji, title, badge, cls, desc;
   if(sc >= 2){ emoji = '🟢'; title = '큰손이 모으는 중'; badge = '매수 대기'; cls = 'ch-tag-up'; desc = '돈 들어온 평균선·거래량 누적선·맥박이 사는 쪽으로 기울었어요. 큰손이 모으는 중이니 1차 타점에 나눠 담아보세요.'; }

@@ -675,6 +675,16 @@ let analyzeAbort = null;
 let analyzeReqId = 0;
 // 🧭 마지막으로 보던 화면 기억 (hyodo_last_view) — 탭·종목·모드·차트 시간봉·스크롤 위치
 const LAST_VIEW_KEY = 'hyodo_last_view';
+let _lvPendingY = 0;
+function _lvApplyPendingScroll(){
+  if(!(_lvPendingY > 0)) return;
+  const y = _lvPendingY;
+  try{ if(typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, y); }catch(_){}
+  try{
+    const dh = (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.scrollHeight : 0;
+    if(dh && dh >= y + 100) _lvPendingY = 0;
+  }catch(_){ _lvPendingY = 0; }
+}
 function _lvModeNorm(m){ return (m === 'scalp') ? 'day' : ((m === 'swing_long') ? 'long' : (m || 'swing')); }
 function _lvSaveView(){
   try{
@@ -995,6 +1005,7 @@ async function runAnalyze(qOverride, silent=false){
     lastData = cached.data;
     renderChips();
     renderResult(cached.data);
+    _lvApplyPendingScroll();
     _lvSaveView();
     loadEl.classList.add('hidden');
     bodyEl.classList.remove('hidden');
@@ -1022,6 +1033,7 @@ async function runAnalyze(qOverride, silent=false){
     lastData = js.data;
     renderChips();
     renderResult(js.data);
+    _lvApplyPendingScroll();
     _lvSaveView();
     bodyEl.classList.remove('hidden');
   }catch(e){
@@ -6639,6 +6651,7 @@ async function chartLoad(force){
     if(seq !== CH.seq) return;
     CH.loading = false;
     if(pill) pill.classList.remove('show');
+    _lvApplyPendingScroll();
   });
 }
 
@@ -7069,7 +7082,7 @@ function toggleTheme(){
   try{
     if(typeof window === 'undefined' || !window.addEventListener) return;
     let _lvT = null;
-    window.addEventListener('scroll', function(){ try{ clearTimeout(_lvT); _lvT = setTimeout(_lvSaveView, 250); }catch(_){} }, {passive: true});
+    window.addEventListener('scroll', function(){ try{ _lvPendingY = 0; clearTimeout(_lvT); _lvT = setTimeout(_lvSaveView, 250); }catch(_){} }, {passive: true});
     window.addEventListener('pagehide', function(){ _lvSaveView(); });
     if(typeof document !== 'undefined' && document.addEventListener){ document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') _lvSaveView(); }); }
   }catch(_){}
@@ -7122,6 +7135,7 @@ function toggleTheme(){
     if(lv.q) currentQuery = String(lv.q);
     if(lv.mode && ['day','swing','long','scalp','swing_long'].indexOf(lv.mode) >= 0) currentMode = lv.mode;
     if(_lvCatOk === 'chart' && lv.tf && CH_TFS.some(t => t[0] === lv.tf)){ CH.tf = lv.tf; CH._keepTf = true; }
+    if(Number(lv.scrollY) > 0) _lvPendingY = Math.round(Number(lv.scrollY));
   }
   const _lvExplicitQ = _lvHasQ ? String(_lvUsp.get('q') || '').trim() : '';
   if(_lvExplicitQ) currentQuery = _lvExplicitQ;
@@ -7145,9 +7159,9 @@ function toggleTheme(){
   }
   runAnalyze(defQ, showedInstant);
   if(lv && Number(lv.scrollY) > 0){
-    const _lvY = Number(lv.scrollY) || 0;
-    setTimeout(function(){ try{ window.scrollTo(0, _lvY); }catch(_){} }, 350);
-    setTimeout(function(){ try{ window.scrollTo(0, _lvY); }catch(_){} }, 1100);
+    setTimeout(_lvApplyPendingScroll, 350);
+    setTimeout(_lvApplyPendingScroll, 1100);
+    setTimeout(_lvApplyPendingScroll, 2200);
   }
   // 전체 코인·주요 주식 검색 목록을 백그라운드에서 1회 캐싱 (0ms 검색)
   setTimeout(() => {

@@ -5245,11 +5245,11 @@ function chRender(){
   const toY = v => padT + (1 - (v - mn) / (mx - mn)) * chh;
   const lpY = toY(lastP);
   // 오른쪽 라벨 통합 배치 — 서로 겹치면 위/아래로 비켜 그리고, 자리가 없으면 생략(선은 그대로)
-  const _rLbls = [];
+  const _rLbls = []; const _leftBands = [];
   const rLbl = (y, text, color, opt) => {
     if(dense) return;
     opt = opt || {};
-    _rLbls.push({y: y, text: text, color: color, bold: !!opt.bold, pri: opt.pri == null ? 5 : opt.pri, font: opt.font || null, pill: opt.pill || null, maxShift: opt.maxShift == null ? 24 : opt.maxShift});
+    _rLbls.push({y: y, text: text, color: color, bold: !!opt.bold, pri: opt.pri == null ? 5 : opt.pri, font: opt.font || null, pill: opt.pill || null, maxShift: opt.maxShift == null ? 40 : opt.maxShift});
   };
   const _flushRL = () => {
     if(dense || !_rLbls.length) return;
@@ -5258,8 +5258,12 @@ function chRender(){
     const top = padT + 9, bot = h - padB - 12;
     _rLbls.sort((p, q) => (p.pri - q.pri) || (p.y - q.y));
     for(const L of _rLbls){
-      let ty = Math.max(top, Math.min(bot, L.y + 3));      // 알약 상자 [ty-11, ty+2] · 글자 기준선 ty-1
-      const fits = t => t >= top && t <= bot && !hits(t - 13, t + 2);
+      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '11.5px Pretendard, sans-serif');
+      const tw = ctx.measureText(L.text).width + 8;
+      const xL = w - padR - tw - 2;
+      const leftHit = t => _leftBands.some(r => xL < r.x1 && !(t + 2 < r.a || t - 13 > r.b));
+      let ty = Math.max(top, Math.min(bot, L.y + 3));      // 알약 상자 [ty-13, ty+2] · 글자 기준선 ty-1.5
+      const fits = t => t >= top && t <= bot && !hits(t - 13, t + 2) && !leftHit(t);
       if(!fits(ty)){
         let found = false;
         for(let d = 16; d <= L.maxShift && !found; d += 16){
@@ -5270,10 +5274,8 @@ function chRender(){
         if(!found) continue;
       }
       spans.push({a: ty - 13, b: ty + 2});
-      ctx.font = L.font || ((L.bold ? 'bold ' : '') + '11.5px Pretendard, sans-serif');
-      const tw = ctx.measureText(L.text).width + 8;
       ctx.fillStyle = L.pill || 'rgba(12,18,30,0.72)';
-      ctx.fillRect(w - padR - tw - 2, ty - 13, tw, 15);
+      ctx.fillRect(xL, ty - 13, tw, 15);
       ctx.fillStyle = L.color; ctx.textAlign = 'left';
       ctx.fillText(L.text, w - padR - tw + 2, ty - 1.5);
     }
@@ -5486,6 +5488,7 @@ function chRender(){
         const bx = padL + 4, by = Math.max(padT + 4, c.y - 9);
         ctx.fillStyle = isStrong ? (item.isR ? 'rgba(190,18,60,0.92)' : 'rgba(8,145,178,0.92)') : 'rgba(15,23,42,0.82)';
         ctx.fillRect(bx, by, tw, 16);
+        _leftBands.push({x0: bx, x1: bx + tw + 2, a: by, b: by + 16});
         ctx.fillStyle = isStrong ? '#FFFFFF' : (item.isR ? '#FDA4AF' : '#67E8F9');
         ctx.textAlign = 'left';
         ctx.fillText(text, bx + 4, by + 11.5);
@@ -5737,7 +5740,7 @@ function chRender(){
           ctx.strokeRect(xL, yT, xR - xL, bh);
           ctx.setLineDash([]);
           ctx.restore();
-          rLbl(yT + bh / 2, (p.bias === 'bull' ? '▲ ' : (p.bias === 'bear' ? '▼ ' : '')) + 'PRZ ' + chFmtP(Math.min(pz0, pz1)) + '~' + chFmtP(Math.max(pz0, pz1)), col, {pri: 2, bold: true, maxShift: 30});
+          rLbl(yT + bh / 2, (p.bias === 'bull' ? '▲ ' : (p.bias === 'bear' ? '▼ ' : '')) + 'PRZ ' + chFmtP(Math.min(pz0, pz1)) + '~' + chFmtP(Math.max(pz0, pz1)), col, {pri: 2, bold: true, maxShift: 48});
         }
         ctx.save();
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = 'round';

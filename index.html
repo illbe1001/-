@@ -5216,7 +5216,7 @@ function chRender(){
     return;
   }
   const {start, end, count, rightPad} = chRange();
-  const padL=6, padR=78, padT=18, padB=24;
+  const padL=6, padR=78, padT=26, padB=24;
   const cw = w - padL - padR, chh = h - padT - padB;
   const step = cw / Math.max(1, count + (rightPad || 0));
   const bw = Math.max(2, Math.min(12, step * 0.68));
@@ -5255,7 +5255,7 @@ function chRender(){
     if(dense || !_rLbls.length) return;
     const spans = [];
     const hits = (a, b) => spans.some(r => !(b < r.a || a > r.b));
-    const top = padT + 13, bot = h - padB - 12;
+    const top = padT + 9, bot = h - padB - 12;
     _rLbls.sort((p, q) => (p.pri - q.pri) || (p.y - q.y));
     for(const L of _rLbls){
       let ty = Math.max(top, Math.min(bot, L.y + 3));      // 알약 상자 [ty-11, ty+2] · 글자 기준선 ty-1
@@ -5471,7 +5471,7 @@ function chRender(){
       const cand = allZ.map(item => {
         const hits = (item.z.tags && item.z.tags.length) ? item.z.tags.length : 1;
         return {item: item, hits: hits, y: item.yCore};
-      }).filter(c => c.y >= padT + 18 && c.y <= h - padB - 6)
+      }).filter(c => c.y >= padT + 16 && c.y <= h - padB - 6)
         .sort((a, b) => (b.hits - a.hits) || (Math.abs(a.y - lpY) - Math.abs(b.y - lpY)));
       const usedY = [];
       let nShown = 0;
@@ -5770,7 +5770,7 @@ function chRender(){
   // 차트 모양 이름 (왼쪽 위)
   if(ov.pats.length){
     ctx.fillStyle = '#E6ECF5'; ctx.textAlign = 'left'; ctx.font = 'bold 12px Pretendard, sans-serif';
-    ctx.fillText('📐 ' + ov.pats.map(p => p.name).join(' · '), padL + 4, padT + 4);
+    ctx.fillText('📐 ' + ov.pats.map(p => p.name).join(' · '), padL + 4, padT - 5);
   }
 
   // 현재가 점선 + 라벨

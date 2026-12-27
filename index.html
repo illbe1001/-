@@ -259,6 +259,15 @@ body{
 .ch-chip{appearance:none;border:0;background:var(--fill);color:var(--text);border-radius:999px;padding:8px 12px;font:700 12.5px/1 Pretendard,sans-serif;min-height:36px;white-space:nowrap;cursor:pointer;flex-shrink:0}
 .ch-chip.on{background:var(--key);color:var(--on-key)}
 .ch-chip.on-soft{background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
+.ch-main-strip{gap:5px;align-items:center}
+.ch-main-strip .ch-chip{padding:8px 10px;font-size:12px}
+.ch-detail-btn{margin-left:auto;color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45)}
+.ch-detail-btn.on{background:var(--key);color:var(--on-key);box-shadow:none}
+.ch-detail-panel{background:var(--fill);border-radius:14px;padding:10px 10px 4px;margin-bottom:8px}
+.ch-detail-panel .ch-bar{margin-bottom:6px;align-items:center}
+.ch-detail-lbl{font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px}
+.ch-ac-empty{padding:12px 14px;font-size:13px;font-weight:700;color:var(--quiet)}
+@media (max-width:430px){.ch-main-strip{gap:3px}.ch-main-strip .ch-chip{padding:7px 7px;font-size:11px;min-height:34px}}
 .ch-card{background:#0F141C;border-radius:16px;overflow:hidden;color:#E6ECF5;position:relative}
 .ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:nowrap}
 #ch-hud-info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -374,13 +383,17 @@ body{
         <h3 class="sec-title" style="margin:0">📊 차트 <small id="ch-subtitle" style="font-size:12px;color:var(--quiet);font-weight:700"></small></h3>
         <button class="chip" onclick="chartLoad(true)">🔄 새로고침</button>
       </div>
-      <div class="search-row" style="margin-bottom:8px">
-        <input id="ch-q" class="search-input" placeholder="종목 검색 (예: 비트, 삼성, TSLA)" autocomplete="off" style="min-height:42px;padding:10px 14px;font-size:15px">
+      <div class="search-row" style="margin-bottom:8px;position:relative">
+        <input id="ch-q" class="search-input" placeholder="종목 검색 (한 글자도 OK · 예: 도, 비트, 삼성, TSLA)" autocomplete="off" style="min-height:42px;padding:10px 14px;font-size:15px">
         <button class="btn-primary" onclick="chartSearchGo()" style="min-height:42px;padding:0 16px;font-size:15px">이동</button>
+        <div id="ch-ac-box" class="ac-list hidden" style="position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;margin-top:0;max-height:320px;overflow-y:auto;background:var(--card);border:1px solid rgba(128,128,128,.22);box-shadow:0 14px 36px rgba(0,0,0,.35)"></div>
       </div>
       <div class="ch-bar" id="ch-tf-strip"></div>
-      <div class="ch-bar" id="ch-layer-strip"></div>
-      <div class="ch-bar" id="ch-sub-strip" style="margin-bottom:8px;align-items:center"></div>
+      <div class="ch-bar ch-main-strip" id="ch-layer-strip"></div>
+      <div class="ch-detail-panel" id="ch-detail-panel" style="display:none">
+        <div class="ch-bar" id="ch-layer-extra"></div>
+        <div class="ch-bar" id="ch-sub-strip" style="align-items:center"></div>
+      </div>
       <div class="ch-card">
         <div class="ch-hud" id="ch-hud">
           <div id="ch-hud-info" style="flex:1;min-width:0">터치/드래그 이동 · 차트 누르면 값 확인</div>
@@ -1790,9 +1803,6 @@ function renderResult(d){
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
         </div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-        <button class="fav-btn" onclick="openChartFromAnalyze()" title="이 종목 차트를 지금 고른 모드에 맞는 시간봉으로 바로 열어요" style="background:rgba(34,211,238,.22);border-color:rgba(56,189,248,.6)">📊 차트 바로 보기</button>
-      </div>
       <div class="hero-price" id="hero-live-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
       ${usdLine}
       <div class="hero-sub">${subTxt}</div>
@@ -1831,7 +1841,10 @@ function renderResult(d){
     </div>
 
     <div class="card">
-      <h3 class="sec-title">매수존 · 목표가 (${isCoin ? ((d.exchange_label || '업비트') + ' 원화') : '주식'})</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <h3 class="sec-title" style="margin:0">매수존 · 목표가 (${isCoin ? ((d.exchange_label || '업비트') + ' 원화') : '주식'})</h3>
+        <button class="chip pick-chart-btn" onclick="openChartFromAnalyze()" title="이 종목 차트를 지금 고른 모드에 맞는 시간봉으로 바로 열어요" style="background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45);font-weight:800;flex-shrink:0">📊 차트 바로 보기</button>
+      </div>
       <div class="mode-tabs">
         <button class="mode-btn ${(currentMode==='day'||currentMode==='scalp')?'active':''}" id="m-day" onclick="setMode('day')">⚡ 단타</button>
         <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">🌊 스윙</button>
@@ -4377,14 +4390,16 @@ const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
 const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보'],['tl','추세선'],['zone','타점'],['liq','청산 자석']];
 const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:true};
+const CH_MAIN_LAYERS = ['s_zone','tl','zone'];
 let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
-  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
+  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], detailOpen: false, viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
 (function(){ try{ const raw = localStorage.getItem('hyodo_chart_cfg_v1'); if(raw){ const c = JSON.parse(raw);
   if(c && c.layers) CH.layers = Object.assign({}, CH_DEF_LAYERS, c.layers);
   if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
+  if(typeof c.detailOpen === 'boolean') CH.detailOpen = c.detailOpen;
   if(Array.isArray(c.subs)) CH.subs = c.subs.filter(x => CH_SUBS.some(s => s[0] === x));
 } }catch(_){}})();
-function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs})); }catch(_){} }
+function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, detailOpen: CH.detailOpen})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
 function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
 function _chMode(){ return CH_TFMODE[CH.tf] || 'day'; }
@@ -5785,11 +5800,18 @@ function chRenderControls(){
   const tfBox = _chEl('ch-tf-strip');
   if(tfBox) tfBox.innerHTML = CH_TFS.map(t => '<button class="ch-chip' + (CH.tf === t[0] ? ' on' : '') + '" onclick="chartSetTf(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
   const lyBox = _chEl('ch-layer-strip');
+  const mainLbl = k => { const f = CH_LAYERS.filter(l => l[0] === k)[0]; return f ? f[1] : k; };
   if(lyBox) lyBox.innerHTML = '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
-    CH_LAYERS.map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
+    CH_MAIN_LAYERS.map(k => '<button class="ch-chip' + (CH.layers[k] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + k + '\')">' + mainLbl(k) + '</button>').join('') +
+    '<button class="ch-chip ch-detail-btn' + (CH.detailOpen ? ' on' : '') + '" onclick="chartToggleDetail()">세부 지표 ' + (CH.detailOpen ? '▴' : '▾') + '</button>';
+  const exBox = _chEl('ch-layer-extra');
+  if(exBox) exBox.innerHTML = '<span class="ch-detail-lbl">레이어</span>' +
+    CH_LAYERS.filter(l => CH_MAIN_LAYERS.indexOf(l[0]) < 0).map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
   const sbBox = _chEl('ch-sub-strip');
   if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">보조 지표</span>' +
     CH_SUBS.map(s => { const on = CH.subs.indexOf(s[0]) >= 0; return '<button class="ch-chip' + (on ? ' on' : '') + '" onclick="chartToggleSub(\'' + s[0] + '\')">' + (on ? '✓ ' : '') + s[1] + '</button>'; }).join('');
+  const dpBox = _chEl('ch-detail-panel');
+  if(dpBox) dpBox.style.display = CH.detailOpen ? '' : 'none';
   const lg = _chEl('ch-legend');
   if(lg) lg.innerHTML = '<span><i class="ch-dot" style="background:#22D3EE"></i>과매도(반등)</span><span><i class="ch-dot" style="background:#FF4D6D"></i>하락</span><span><i class="ch-dot" style="background:#64748B"></i>횡보</span><span><i class="ch-dot" style="background:#00D084"></i>상승</span><span><i class="ch-dot" style="background:#FBBF24"></i>과열(눌림)</span><span><i class="ch-dot" style="background:#F7A600"></i>타점</span><span><i class="ch-dot" style="background:#F6465D"></i>손절</span><span><i class="ch-dot" style="background:#0ECB81"></i>목표가·지지 추세선</span>';
 }
@@ -6043,6 +6065,10 @@ function chartToggleColor(){
   CH.colorMode = !CH.colorMode;
   _chSaveCfg(); chRenderControls(); chRender();
 }
+function chartToggleDetail(){
+  CH.detailOpen = !CH.detailOpen;
+  _chSaveCfg(); chRenderControls();
+}
 function chartToggleSub(k){
   const i = CH.subs.indexOf(k);
   if(i >= 0) CH.subs.splice(i, 1); else CH.subs.push(k);
@@ -6058,12 +6084,150 @@ function chartSearchGo(){
   const inp = _chEl('ch-q');
   const v = (inp && inp.value || '').trim();
   if(!v) return;
+  chCloseSuggest();
   CH.q = v; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
-  if(inp) inp.value = '';
+  if(inp){ inp.value = ''; if(inp.blur) inp.blur(); }
   chartLoad(true);
 }
 
+// ===== 차트 종목 검색 — 한 글자부터 시작/포함 연관 검색 =====
+let chAcTimer = null, chAcSeq = 0, _chPoolTried = false, _chAcBound = false;
+function _chNormQ(s){ return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+function _chEnsurePool(){
+  let has = false;
+  try{ const p = JSON.parse(localStorage.getItem('hyodo_symbol_pool') || '[]'); has = Array.isArray(p) && p.length > 0; }catch(_){}
+  if(has || _chPoolTried) return;
+  _chPoolTried = true;
+  fetch('api/symbols').then(r => r.json()).then(js => {
+    if(js && js.items && js.items.length){
+      try{ localStorage.setItem('hyodo_symbol_pool', JSON.stringify(js.items)); }catch(_){}
+      const inp = _chEl('ch-q');
+      if(inp && (inp.value || '').trim()) chAcRun();
+    }
+  }).catch(() => { _chPoolTried = false; });
+}
+function _chSortRel(items, q){
+  const qc = _chNormQ(q);
+  const starts = [], contains = [];
+  for(const it of items){
+    const lc = _chNormQ(it.label), qu = _chNormQ(it.query);
+    if(lc.startsWith(qc) || qu.startsWith(qc)) starts.push(it); else contains.push(it);
+  }
+  return starts.concat(contains);
+}
+function chLocalSuggest(q, limit){
+  const qc = _chNormQ(q);
+  if(!qc) return [];
+  const starts = [], contains = [], seen = {};
+  for(const it of getSearchPool()){
+    if(!it || !it.query) continue;
+    const key = String(it.query).toUpperCase();
+    if(seen[key]) continue;
+    const lc = _chNormQ(it.label), qu = _chNormQ(it.query);
+    if(lc.startsWith(qc) || qu.startsWith(qc)){ seen[key] = 1; starts.push({query: it.query, label: it.label || it.query, tag: it.tag || ''}); }
+    else if(lc.indexOf(qc) >= 0 || qu.indexOf(qc) >= 0){ seen[key] = 1; contains.push({query: it.query, label: it.label || it.query, tag: it.tag || ''}); }
+  }
+  return starts.concat(contains).slice(0, limit || 15);
+}
+function chRenderSuggest(items, q){
+  const box = _chEl('ch-ac-box');
+  if(!box) return;
+  if(!items || !items.length){
+    if(q){
+      const safe = String(q).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      box.innerHTML = '<div class="ch-ac-empty">“<b style="color:var(--text)">' + safe + '</b>” 검색 결과가 없어요. 티커(예: BTC)나 정확한 이름으로 검색해 보세요.</div>';
+      box.classList.remove('hidden');
+    } else { box.classList.add('hidden'); box.innerHTML = ''; }
+    return;
+  }
+  box.innerHTML = items.map(it => {
+    const qj = String(it.query).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<button class="ac-item" onclick="chartPickSuggest(\'' + qj + '\')"><span>' + (it.label || it.query) + '</span><span class="ac-tag">' + (it.tag || '종목') + '</span></button>';
+  }).join('');
+  box.classList.remove('hidden');
+}
+function chCloseSuggest(){
+  chAcSeq++;
+  const box = _chEl('ch-ac-box');
+  if(box){ box.classList.add('hidden'); box.innerHTML = ''; }
+}
+function chAcRun(){
+  const inp = _chEl('ch-q');
+  const val = (inp && inp.value || '').trim();
+  if(!val){ chCloseSuggest(); return []; }
+  const local = chLocalSuggest(val, 15);
+  chRenderSuggest(local, val);
+  return local;
+}
+function chMergeSuggest(q, remote){
+  const local = chLocalSuggest(q, 40);
+  const seen = {}, all = [];
+  for(const it of local.concat(remote || [])){
+    if(!it || !it.query) continue;
+    const key = String(it.query).toUpperCase();
+    if(seen[key]) continue;
+    seen[key] = 1;
+    all.push({query: it.query, label: it.label || it.query, tag: it.tag || ''});
+  }
+  return _chSortRel(all, q).slice(0, 15);
+}
+function chAcRemote(q, seq){
+  fetch('api/search?q=' + encodeURIComponent(q)).then(r => r.json()).then(js => {
+    if(seq !== chAcSeq) return;
+    chRenderSuggest(chMergeSuggest(q, (js && js.items) || []), q);
+  }).catch(() => {});
+}
+function chartPickSuggest(q){
+  chCloseSuggest();
+  const inp = _chEl('ch-q');
+  if(inp){ inp.value = ''; if(inp.blur) inp.blur(); }
+  if(!q) return;
+  CH.q = q; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  chartLoad(true);
+}
+function chartBindSearch(){
+  if(_chAcBound) return;
+  const inp = _chEl('ch-q');
+  if(!inp || !inp.addEventListener) return;
+  _chAcBound = true;
+  inp.addEventListener('input', function(){
+    const val = inp.value.trim();
+    clearTimeout(chAcTimer);
+    if(!val){ chCloseSuggest(); return; }
+    _chEnsurePool();
+    chAcSeq++;
+    chAcRun();
+    chAcTimer = setTimeout(function(){
+      const v2 = (inp.value || '').trim();
+      if(!v2) return;
+      const seq = ++chAcSeq;
+      chAcRemote(v2, seq);
+    }, 160);
+  });
+  inp.addEventListener('keydown', function(e){
+    if(!e) return;
+    if(e.key === 'Enter'){
+      if(e.preventDefault) e.preventDefault();
+      const val = inp.value.trim();
+      if(!val) return;
+      const list = chLocalSuggest(val, 15);
+      if(list.length && (_chNormQ(list[0].label).startsWith(_chNormQ(val)) || _chNormQ(list[0].query).startsWith(_chNormQ(val)))) chartPickSuggest(list[0].query);
+      else chartSearchGo();
+    } else if(e.key === 'Escape'){ chCloseSuggest(); }
+  });
+  inp.addEventListener('focus', function(){ if((inp.value || '').trim()){ _chEnsurePool(); chAcRun(); } });
+  document.addEventListener('click', function(e){
+    const box = _chEl('ch-ac-box');
+    if(!box || box.classList.contains('hidden')) return;
+    const t = e && e.target;
+    if(t === inp) return;
+    if(t && box.contains && box.contains(t)) return;
+    chCloseSuggest();
+  });
+}
+
 function chartEnsure(){
+  chartBindSearch();
   if(!CH.inited){
     CH.inited = true;
     CH.q = currentQuery || 'BTC';
@@ -6079,6 +6243,7 @@ function chartEnsure(){
 
 function chartTfForMode(m){ return m === 'swing' ? '1d' : (m === 'long' ? '1w' : '15m'); }
 function openChartForMode(q, mode, kind, catOverride){
+  chartBindSearch();
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11' || q === '^KQ11';
   const cat = catOverride || (kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks'));
   const md = (mode === 'swing') ? 'swing' : ((mode === 'long') ? 'long' : 'day');
@@ -6619,6 +6784,7 @@ function toggleTheme(){
   }
   const inp = document.getElementById('q-input');
   inp.addEventListener('keydown', e => { if(e.key==='Enter') runAnalyze(); });
+  chartBindSearch();
   inp.addEventListener('input', () => {
     const val = inp.value.trim();
     if(!val){ document.getElementById('ac-box').classList.add('hidden'); return; }

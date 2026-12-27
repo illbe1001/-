@@ -3633,6 +3633,261 @@ def _fib_support_below(fib_ref: Any):
     return out
 
 
+# 🔗 핵심 지지·저항(천장1~6 / 바닥1~6) ↔ 타점(매수존·손절·익절) 연동 (2026-12-27)
+#    차트 탭 chCompute()의 keyZones와 같은 기준: 피보 되돌림·확산·추세기반 피보 + 매물대(VPVR 65%↑)
+#    + 파동 고저(±4 프랙탈) + 전고/전저·시가·VWAP·라운드(겹칠 때만 힘 보탬) + (코인만) 청산 자석
+#    → 0.65% 안 병합 → 겹침 2개↑ 또는 무게 1.5↑ → 현재가 위 천장1~6 · 아래 바닥1~6 (가까운 순)
+_KZ_PAD = 0.0025
+_KZ_MERGE = 0.0065
+_KZ_LIQ_W = 2.2        # 코인 청산 자석 참고 무게(파동 고저와 같은 급)
+_KZ_SNAP_TOL = 0.015   # 기존 타점 ±1.5% 안의 ★/★★ 바닥으로 타점을 끌어당김
+
+
+def _key_zones_raw(cs, is_coin=False, liq_prices=None, mult=1.0):
+    """차트 keyZones와 같은 계산(가격은 원 통화 그대로). cs = 오래된→최신 [{o,h,l,c,v}]. mult = 표시 통화 배율(라운드 넘버용)."""
+    n = len(cs)
+    out = {"zones": [], "vp": None, "fib_tb": None, "price": 0.0}
+    if n < 20:
+        return out
+    try:
+        hs = [float(c["h"]) for c in cs]; ls = [float(c["l"]) for c in cs]
+        cl = [float(c["c"]) for c in cs]; op = [float(c["o"]) for c in cs]
+        vol = [float(c.get("v") or 0.0) for c in cs]
+    except Exception:
+        return out
+    last = cl[-1]
+    if last <= 0 or not math.isfinite(last):
+        return out
+    fs = max(0, n - 120); fhi = max(hs[fs:]); flo = min(ls[fs:]); frng = max(fhi - flo, 1e-9)
+    C = []
+
+    def A(p, w, t):
+        if p > 0 and math.isfinite(p):
+            C.append({"p": p, "w": w, "tag": t})
+
+    for r in (0.236, 0.382, 0.5, 0.618, 0.786):
+        A(fhi - frng * r, 3.0 if r in (0.5, 0.618) else 2.0, "피보 %g" % r)
+    for r, w in ((1.272, 2.0), (1.618, 2.6)):
+        A(fhi + frng * (r - 1), w, "확산 %g" % r)
+        A(flo - frng * (r - 1), w, "확산 %g" % r)
+    # 추세기반 피보(A→B→C 교대 피벗) + 파동 고저(±4 프랙탈 마지막 4개씩)
+    pivs = []; sh = []; sl = []
+    for i in range(max(4, n - 140), n - 4):
+        hi = all(hs[j] < hs[i] for j in range(i - 4, i + 5) if j != i)
+        lo = all(ls[j] > ls[i] for j in range(i - 4, i + 5) if j != i)
+        if hi:
+            sh.append(hs[i])
+        if lo:
+            sl.append(ls[i])
+        if hi:
+            if pivs and pivs[-1][2] == "H":
+                if hs[i] > pivs[-1][1]: pivs[-1] = [i, hs[i], "H"]
+            else:
+                pivs.append([i, hs[i], "H"])
+        elif lo:
+            if pivs and pivs[-1][2] == "L":
+                if ls[i] < pivs[-1][1]: pivs[-1] = [i, ls[i], "L"]
+            else:
+                pivs.append([i, ls[i], "L"])
+    fib_tb = None
+    if len(pivs) >= 3:
+        (_, a, ta), (_, b, tb), (_, c, tc) = pivs[-3], pivs[-2], pivs[-1]
+        wave = abs(b - a)
+        d = 1 if (ta, tb, tc) == ("L", "H", "L") else (-1 if (ta, tb, tc) == ("H", "L", "H") else 0)
+        if wave > 0 and d:
+            lv = []
+            for r in (0.618, 1.0, 1.272, 1.618, 2.618):
+                p = c + d * wave * r
+                if p > 0:
+                    lv.append({"r": r, "p": p})
+                    if r in (1.0, 1.272, 1.618):
+                        A(p, 3.0 if r == 1.618 else 2.4, "추세 %g" % r)
+            fib_tb = {"dir": d, "levels": lv}
+    for p in sh[-4:]:
+        A(p, 2.2, "파동고")
+    for p in sl[-4:]:
+        A(p, 2.2, "파동저")
+    # 매물대(VPVR) — 최근 120봉 종가 분포 20칸 + POC/VAH/VAL
+    B = 20; bv = [0.0] * B
+    for i in range(max(0, n - 120), n):
+        bv[min(B - 1, max(0, int((cl[i] - flo) / frng * B)))] += vol[i]
+    mx = max(bv) or 1.0; tot = sum(bv) or 1.0
+    pc = bv.index(mx); vlo = vhi = pc; acc = bv[pc]
+    while acc < tot * 0.7 and (vlo > 0 or vhi < B - 1):
+        up = bv[vhi + 1] if vhi < B - 1 else -1.0
+        dn = bv[vlo - 1] if vlo > 0 else -1.0
+        if up >= dn and vhi < B - 1:
+            vhi += 1; acc += bv[vhi]
+        elif vlo > 0:
+            vlo -= 1; acc += bv[vlo]
+        else:
+            break
+    vp = {"poc": flo + (pc + 0.5) / B * (fhi - flo), "vah": flo + (vhi + 1.0) / B * (fhi - flo), "val": flo + vlo / B * (fhi - flo)}
+    for i in range(B):
+        if bv[i] >= mx * 0.65:
+            A(flo + (i + 0.5) / B * (fhi - flo), 2.5, "매물")
+    # 전고/전저(최근 96봉, 직전 봉 제외) · 시가(24봉 전) · VWAP · 라운드
+    a0 = min(n, 96)
+    A(max(hs[n - a0:n - 1]), 0.9, "전고"); A(min(ls[n - a0:n - 1]), 0.9, "전저")
+    A(op[n - min(n, 24)], 0.7, "시가")
+    vv = sum(vol)
+    A((sum((hs[i] + ls[i] + cl[i]) / 3 * vol[i] for i in range(n)) / vv) if vv > 0 else cl[-1], 0.9, "VWAP")
+    _m = mult if (mult and mult > 0) else 1.0
+    _d0 = last * _m
+    mag = 10.0 ** (3 if _d0 >= 10000 else (2 if _d0 >= 1000 else (1 if _d0 >= 100 else (0 if _d0 >= 10 else (-1 if _d0 >= 1 else -2)))))
+    r0 = math.floor(_d0 / mag) * mag / _m
+    A(r0, 0.7, "라운드"); A(r0 + mag / _m, 0.7, "라운드")
+    # 코인만: 청산 자석(큰 돈이 강제청산당하기 쉬운 자리 — 가격이 쓸렸다 반등·슈팅 나오는 참고 자리)
+    if is_coin and liq_prices:
+        for lp in liq_prices:
+            try:
+                A(float(lp), _KZ_LIQ_W, "청산")
+            except Exception:
+                pass
+    C.sort(key=lambda z: z["p"])
+    mg = []
+    for z in C:
+        q = mg[-1] if mg else None
+        if q and abs(z["p"] - q["p"]) / last < _KZ_MERGE:
+            tw = q["w"] + z["w"]
+            q["p"] = (q["p"] * q["w"] + z["p"] * z["w"]) / tw
+            q["pMin"] = min(q["pMin"], z["p"]); q["pMax"] = max(q["pMax"], z["p"]); q["w"] = tw
+            if z["tag"] not in q["tags"]:
+                q["tags"].append(z["tag"])
+        else:
+            pad = z["p"] * _KZ_PAD
+            mg.append({"p": z["p"], "pMin": z["p"] - pad, "pMax": z["p"] + pad, "w": z["w"], "tags": [z["tag"]]})
+    mains = [z for z in mg if len(z["tags"]) >= 2 or z["w"] >= 1.5]
+
+    def Z(q, lb, sd):
+        h = len(q["tags"])
+        return {"label": lb, "side": sd, "p": q["p"], "pMin": q["pMin"], "pMax": q["pMax"], "w": round(float(q["w"]), 2),
+                "hits": h, "stars": "★★" if h >= 3 else ("★" if h == 2 else ""), "tags": list(q["tags"])}
+
+    rs = sorted([z for z in mains if z["p"] > last * 1.0015], key=lambda z: z["p"])[:6]
+    ss = sorted([z for z in mains if z["p"] < last * 0.9985], key=lambda z: -z["p"])[:6]
+    out["zones"] = [Z(z, "천장%d" % (i + 1), "R") for i, z in enumerate(rs)] + [Z(z, "바닥%d" % (i + 1), "S") for i, z in enumerate(ss)]
+    out["vp"] = vp; out["fib_tb"] = fib_tb; out["price"] = last
+    return out
+
+
+def _kz_disp(kz, mult):
+    """원 통화 존 목록 → 표시 통화(mult) 사본."""
+    m = mult if (mult and mult > 0) else 1.0
+    f = lambda v: round(float(v) * m, 4 if abs(float(v) * m) < 1000 else 2)
+    return [dict(z, p=f(z["p"]), pMin=f(z["pMin"]), pMax=f(z["pMax"])) for z in ((kz or {}).get("zones") or [])]
+
+
+def calc_key_zones(cs, is_coin=False, liq_prices=None, mult=1.0):
+    """차트 탭 keyZones(천장1~6 / 바닥1~6)와 같은 계산을 돌려준다(가격 = mult 적용 표시 통화).
+    코인이면 liq_prices(위·아래 청산 자석, 원 통화)도 참고 요인에 넣는다."""
+    m = mult if (mult and mult > 0) else 1.0
+    kz = _key_zones_raw(cs, is_coin, liq_prices, m)
+    f = lambda v: round(float(v) * m, 4 if abs(float(v) * m) < 1000 else 2)
+    return {"zones": _kz_disp(kz, m), "vp": ({k: f(v) for k, v in kz["vp"].items()} if kz.get("vp") else None),
+            "price": f(kz.get("price") or 0)}
+
+
+def _kz_atr(cs):
+    """해당 봉의 ATR(14) — 손절을 지지 경계(벽) 바로 너머로 밀어 둘 여백."""
+    if not cs or len(cs) < 17:
+        return None
+    try:
+        return calc_atr(np.array([float(c["h"]) for c in cs]), np.array([float(c["l"]) for c in cs]),
+                        np.array([float(c["c"]) for c in cs]), 14)
+    except Exception:
+        return None
+
+
+def _kz_pick_support(zones, near_p, tol=_KZ_SNAP_TOL, below_p=None, hits_min=2):
+    """near_p ±tol 안의 바닥(S) 중 ★/★★(겹침 2개↑)를 겹침 수 → 가까운 순으로. below_p보다 낮은 것만."""
+    best = None; bk = None
+    try: near_p = float(near_p)
+    except Exception: return None
+    if near_p <= 0: return None
+    for z in zones or []:
+        p = float(z.get("p") or 0); h = int(z.get("hits") or 0)
+        if z.get("side") != "S" or p <= 0 or h < hits_min or abs(p - near_p) / near_p > tol or (below_p is not None and p >= below_p):
+            continue
+        k = (h, -abs(p - near_p) / near_p)
+        if bk is None or k > bk: bk = k; best = z
+    return best
+
+
+def _kz_wall_stop(zone, atr_u, atr_k=0.25):
+    """바닥 존의 아래쪽 경계(pMin) 바로 너머 + ATR 여백."""
+    return float(zone.get("pMin") or (float(zone.get("p") or 0) * (1.0 - _KZ_PAD))) - max(0.0, float(atr_u or 0.0)) * atr_k
+
+
+def _kz_clamp(v, lo, hi):
+    return min(hi, max(lo, v))
+
+
+def _kz_res_cands(zones, fib_ref=None, liq_up_u=None, is_coin=False, min_p=0.0):
+    """목표가 후보: 천장(저항) 존 + 추세기반 피보·피보 확산(1.0·1.272·1.618) + (코인) 위 청산 자석."""
+    out = []
+    for z in zones or []:
+        if z.get("side") == "R" and float(z.get("p") or 0) > min_p:
+            out.append({"p": float(z["p"]), "name": str(z.get("stars") or "") + str(z.get("label") or "천장"), "tags": list(z.get("tags") or [])})
+    if isinstance(fib_ref, dict):
+        for key, role, pre in (("extension", "target_up", "피보 확장 "), ("retracement", "resistance", "피보 되돌림 ")):
+            for x in (fib_ref.get(key) or []):
+                rt = round(float(x.get("ratio") or 0), 3); px = float(x.get("price_raw") or 0)
+                if str(x.get("role") or "") == role and px > min_p and rt in (0.382, 0.5, 0.618, 1.0, 1.272, 1.618):
+                    out.append({"p": px, "name": pre + ("%g" % rt)})
+    if is_coin and liq_up_u and float(liq_up_u) > min_p:
+        out.append({"p": float(liq_up_u), "name": "위 청산 자석", "tags": ["청산"]})
+    out.sort(key=lambda x: x["p"])
+    return out
+
+
+def _kz_aim_target(tv, cands, lo, hi, tol=0.06):
+    """목표가 tv 근처(±tol, lo~hi 안)의 저항·피보·청산 자석 후보 중 가장 가까운 것으로 맞춘다."""
+    pool = [c for c in cands if lo <= c["p"] <= hi]
+    if not pool:
+        return tv, None
+    best = min(pool, key=lambda c: abs(c["p"] - tv))
+    return (float(best["p"]), best) if abs(best["p"] - tv) / max(tv, 1e-9) <= tol else (tv, None)
+
+
+def _kz_lnode(node, mult):
+    if not node:
+        return None
+    nm = str(node.get("name") or node.get("label") or "")
+    st = str(node.get("stars") or "") or ("★★" if nm.startswith("★★") else ("★" if nm.startswith("★") else ""))
+    v = float(node.get("p") or 0) * (mult or 1)
+    return {"label": nm.replace("★", ""), "stars": st, "p": round(v, 4 if abs(v) < 1000 else 2), "tags": list(node.get("tags") or [])}
+
+
+def _kz_link(zctx, mult, **kw):
+    d = {"tf": (zctx or {}).get("tf")}
+    for k, v in kw.items():
+        d[k] = _kz_lnode(v, mult)
+    return d
+
+
+def _kz_znode(pairs):
+    """[(존, '1차'), ...] → ' · ★★바닥1 바닥에 1차 맞춤' 근거 문구."""
+    return "".join(" · " + str(z.get("stars") or "") + str(z["label"]) + " 바닥에 " + nm + " 맞춤" for z, nm in pairs if z is not None)
+
+
+def _kz_tnote(zs):
+    return "".join(" · 목표%d = %s" % (i + 1, str(z.get("name") or "")) for i, z in enumerate(zs) if z is not None)
+
+
+def _kz_ctx(cs, is_coin, liq_list, tf, liq_up=None, liq_dn=None, mult=1.0):
+    return {"kz": _key_zones_raw(cs, is_coin, liq_list, mult), "atr": _kz_atr(cs), "liq_up": liq_up, "liq_dn": liq_dn, "tf": tf}
+
+
+def _kz_attach(plan, zctx, mult, link):
+    """모드 응답에 key_zones(표시 통화)·zone_link(어느 바닥/천장에 맞췄는지) 기록."""
+    zs = _kz_disp((zctx or {}).get("kz"), mult)
+    if zs:
+        plan["key_zones"] = zs
+    plan["zone_link"] = link
+    return plan
+
+
 def build_tight_short_plan(
     trend_cs: List[Dict[str, Any]],
     entry_cs: List[Dict[str, Any]],
@@ -3648,6 +3903,7 @@ def build_tight_short_plan(
     dxy_tone: str = "neu",
     max_entry_u: float = 0.0,
     fib_ref: Optional[Dict[str, Any]] = None,
+    zctx: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     # 1) Moving average trend vs counter-trend filter
     # 초단타(5분봉)·단타(15분봉)는 반응이 빠른 EMA, 스윙·장기(일·주·월봉)는 SMA(sma) 사용
@@ -3697,6 +3953,21 @@ def build_tight_short_plan(
     if not is_scalp and max_entry_u > 0 and entry_u * (1.0 + entry_buf) > max_entry_u:
         entry_u = max_entry_u / (1.0 + entry_buf)
 
+    # 🔗 핵심 지지·저항 연동: 기존 타점 ±1.5% 안에 ★/★★ 바닥(바닥1~6)이 있으면 그 벽으로 타점을 끌어당긴다
+    #    (코인은 아래 청산 자석이 근접하면 한 번 쓸고 반등하는 자리로 참고)
+    zc = zctx or {}
+    zzones = (zc.get("kz") or {}).get("zones") or []
+    zone_entry = None
+    zone_entry_liq = False
+    if zzones:
+        _zk = _kz_pick_support(zzones, entry_u, tol=_KZ_SNAP_TOL, below_p=cur_price * 0.9985)
+        if _zk is not None:
+            entry_u = float(_zk["p"]); zone_entry = _zk
+    if zone_entry is None and is_coin and zc.get("liq_dn"):
+        _ld = float(zc["liq_dn"])
+        if _ld > 0 and abs(_ld - entry_u) / entry_u <= _KZ_SNAP_TOL and _ld < cur_price * 0.9985:
+            entry_u = _ld; zone_entry_liq = True
+
     # Enforce realistic stop distance for spot (coin vs stock, scalp vs day)
     if is_coin:
         min_sl, max_sl = (0.008, 0.015) if is_scalp else (0.018, 0.030)
@@ -3705,10 +3976,17 @@ def build_tight_short_plan(
         min_sl, max_sl = (0.010, 0.015) if is_scalp else (0.025, 0.040)
         rr = 1.5 if is_scalp else 2.2
 
-    stop_u = min(fib786, entry_u * (1.0 - min_sl))
-    stop_u = max(stop_u, entry_u * (1.0 - max_sl))
-    sl_dist = max(entry_u * min_sl, entry_u - stop_u)
-    stop_u = entry_u - sl_dist
+    if zone_entry is not None or zone_entry_liq:
+        # 바닥 존 아래쪽 경계(pMin) 바로 너머(+ATR 여백)로 잡되, 모드별 안전 손절 상·하한 안으로 클램프
+        # (아래 청산 자석에 쓸고 반등한 자리라면 자석 바로 아래 + ATR 여백)
+        _wall = _kz_wall_stop(zone_entry, zc.get("atr")) if zone_entry is not None else (float(zc["liq_dn"]) - max(0.0, float(zc.get("atr") or 0.0)) * 0.30)
+        stop_u = _kz_clamp(_wall, entry_u * (1.0 - max_sl), entry_u * (1.0 - min_sl))
+        sl_dist = entry_u - stop_u
+    else:
+        stop_u = min(fib786, entry_u * (1.0 - min_sl))
+        stop_u = max(stop_u, entry_u * (1.0 - max_sl))
+        sl_dist = max(entry_u * min_sl, entry_u - stop_u)
+        stop_u = entry_u - sl_dist
 
     # Target: RR-based target capped/guided by Fib resistance or swing high
     rr_tp = entry_u + sl_dist * rr
@@ -3719,9 +3997,6 @@ def build_tight_short_plan(
     else:
         tp_u = max(rr_tp, min(hi_u, entry_u + sl_dist * (rr + 0.3)))
         tp_lbl = "손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
-
-    actual_stop_pct = (stop_u - entry_u) / entry_u * 100.0
-    actual_tp_pct = (tp_u - entry_u) / entry_u * 100.0
 
     # 3점 추세 기반 확장 피보나치 참고
     #  - 상승 추세: 1.272배 확장 목표가 현실적인 범위(손절폭×(rr+1.5), 현재가 +18% 이내)면 목표가를 거기까지 열어준다
@@ -3749,6 +4024,25 @@ def build_tight_short_plan(
             fib_bits.append(f"1차 반등 저항 {_fib_ref_txt(rn_s, mult, fmt_fn, is_coin)}")
         if fe_s.get(1.0, 0) > 0:
             fib_bits.append(f"아래 목표 {_fib_ref_txt(fe_s[1.0], mult, fmt_fn, is_coin)}")
+
+    # 🔗 목표가 = 다음 저항(천장1~6) + 추세기반 피보 + 피보 확산 + (코인) 위 청산 자석 중 가까운 자리에 맞춤
+    zone_tp = None
+    if zzones or (is_coin and zc.get("liq_up")):
+        _rc = _kz_res_cands(zzones, fib_ref, zc.get("liq_up"), is_coin, min_p=entry_u * 1.001)
+        _lo = entry_u + sl_dist * (1.0 if is_counter_ma else max(1.1, rr * 0.8))
+        _hi = (max(tp_u * 1.06, entry_u + sl_dist * 1.2) if is_counter_ma
+               else min(entry_u + sl_dist * (rr + 1.8), cur_price * 1.20))
+        tp_u, zone_tp = _kz_aim_target(tp_u, _rc, _lo, _hi, tol=0.06)
+        if zone_tp is not None:
+            tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
+    actual_stop_pct = (stop_u - entry_u) / entry_u * 100.0
+    actual_tp_pct = (tp_u - entry_u) / entry_u * 100.0
+    if zone_entry is not None:
+        fib_bits.append("타점 = " + str(zone_entry.get("stars") or "") + str(zone_entry["label"]) + " 바닥 지지")
+    elif zone_entry_liq:
+        fib_bits.append("타점 = 아래 청산 자석(한 번 쓸고 반등하는 자리)")
+    if zone_tp is not None:
+        fib_bits.append("목표 = " + str(zone_tp.get("name") or ""))
 
     # 3) 5m / 15m / 1H / 4H RSI divergence & MACD cross summary
     tf_notes = []
@@ -3827,10 +4121,16 @@ def build_tight_short_plan(
         if any(abs(px - p0) / max(px, 1e-9) < 0.003 for p0 in b2_ok):
             continue
         b2_ok.append(px)
+    zone_b2 = None
     if b2_ok:
         b2_ok.sort(reverse=True)
         buy2_u = b2_ok[0]
         buy2_lbl = "2차 타점(50%)"
+        # 🔗 기존 2차 타점 ±1.5% 안에 ★/★★ 바닥이 있으면 그 벽을 향해 끌어당긴다
+        if zzones:
+            _zb2 = _kz_pick_support(zzones, buy2_u, tol=_KZ_SNAP_TOL, below_p=entry_u * 0.993)
+            if _zb2 is not None:
+                buy2_u = float(_zb2["p"]); zone_b2 = _zb2
     out_plan = {
         "split": False,
         "mode_note": mode_note,
@@ -3853,7 +4153,11 @@ def build_tight_short_plan(
         b2_lo = max(buy2_u * (1.0 - entry_buf), stop_u * 1.002)
         b2_hi = min(buy2_u * (1.0 + entry_buf), entry_lo * 0.999)
         stop2_u = buy2_u * (1.0 - min_sl)
+        if zone_b2 is not None and zc.get("atr"):
+            # 2차 타점이 바닥에 걸쳤으면 그 벽 바로 너머로 손절(안전 상·하한 안)
+            stop2_u = _kz_clamp(_kz_wall_stop(zone_b2, zc.get("atr")), buy2_u * (1.0 - max_sl), buy2_u * (1.0 - min_sl))
         stop2_pct = (stop2_u - entry_u) / entry_u * 100.0
+        _kz_attach(out_plan, zc, mult, _kz_link(zc, mult, entry=zone_entry, buy2=zone_b2, stop=zone_entry, tp=zone_tp))
         out_plan["entry_lbl"] = "1차 타점(50%)"
         out_plan["buy2"] = _fmt_range(b2_lo, b2_hi, mult, fmt_fn, is_coin)
         out_plan["buy2_lbl"] = buy2_lbl
@@ -3862,6 +4166,8 @@ def build_tight_short_plan(
         out_plan["zones"]["stop2"] = stop2_u * mult
         out_plan["stop1"] = f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 1차 타점 이탈 시)"
         out_plan["stop2"] = f"{_p(stop2_u)}\n(약 {stop2_pct:.1f}% · 2차 지지 이탈 시 · 1차 대비)"
+    if "zone_link" not in out_plan:
+        _kz_attach(out_plan, zc, mult, _kz_link(zc, mult, entry=zone_entry, buy2=None, stop=zone_entry, tp=zone_tp))
     return out_plan
 
 
@@ -3880,7 +4186,7 @@ def _fmt_range(lo_u: float, hi_u: float, mult: float, fmt_fn, is_coin: bool) -> 
     return f"{fmt_fn(lo_u * mult)} ~ {fmt_fn(hi_u * mult)}"
 
 
-def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_d: Dict[str, Any], is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None, zctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """1~4주 스윙 전용 타점 (일봉·4시간봉 파동 + 피보나치 기준)."""
     sub = d_cs[-90:] if len(d_cs) >= 30 else (c4h[-120:] if len(c4h) >= 30 else d_cs)
     hi = max(float(c["h"]) for c in sub)
@@ -3942,9 +4248,27 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
             tidy.append((l, v))
         picked = tidy
 
+    # 🔗 핵심 지지·저항 연동: 기존 1·2차 타점 ±1.5% 안에 ★/★★ 바닥(바닥1~6)이 있으면 그 벽으로 끌어당긴다
+    zc = zctx or {}
+    zzones = (zc.get("kz") or {}).get("zones") or []
+    zone_b1 = zone_b2 = None
+    if zzones:
+        _pl = list(picked)
+        _z1 = _kz_pick_support(zzones, _pl[0][1], tol=_KZ_SNAP_TOL, below_p=cur_price * 0.9985)
+        if _z1 is not None:
+            zone_b1 = _z1
+            _pl[0] = (str(_pl[0][0]) + " · " + str(_z1.get("stars") or "") + str(_z1["label"]) + " 지지", float(_z1["p"]))
+        _z2 = _kz_pick_support(zzones, _pl[1][1], tol=_KZ_SNAP_TOL, below_p=float(_pl[0][1]) * 0.985)
+        if _z2 is not None:
+            zone_b2 = _z2
+            _pl[1] = (str(_pl[1][0]) + " · " + str(_z2.get("stars") or "") + str(_z2["label"]) + " 지지", float(_z2["p"]))
+        picked = _pl
     b1_lbl, b1_v = picked[0]
     b2_lbl, b2_v = picked[1]
     st_v = b2_v * 0.94
+    if zone_b2 is not None:
+        # 마지막(2차) 바닥 벽 바로 너머 + ATR 여백 — 안전 범위(2차 매수존 -1.5% ~ -12%) 안
+        st_v = _kz_clamp(_kz_wall_stop(zone_b2, zc.get("atr")), b2_v * 0.88, b2_v * 0.985)
     st_pct = (st_v - b1_v) / max(1e-9, b1_v) * 100.0
     rebound_mid = _log_or_lin_fib(hi, b2_v, 0.382, False, use_log)
     tg1 = max(b1_v * 1.10, rebound_mid)
@@ -3977,6 +4301,14 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         fib_note = ("눌림 지지 " if ftr_sw == "up_leg" else "반등 저항 ") + " · ".join(
             f"{n_i}차 {_fib_ref_txt(fr_sw.get(k_f, 0), mult, fmt_fn, is_coin)}"
             for n_i, k_f in ((1, 0.382), (2, 0.618)) if fr_sw.get(k_f, 0) > 0)
+    # 🔗 목표가 = 다음 천장(저항) + 추세기반 피보 + 피보 확산 + (코인) 위 청산 자석 중 가까운 자리
+    zone_tp1 = zone_tp2 = None
+    if zzones or (is_coin and zc.get("liq_up")):
+        _rc = _kz_res_cands(zzones, fib_ref, zc.get("liq_up"), is_coin, min_p=b1_v * 1.02)
+        tg1, zone_tp1 = _kz_aim_target(tg1, _rc, max(b1_v * 1.08, tg1 * 0.80), min(tg1 * 1.08, cur_price * 1.35), tol=0.08)
+        tg2 = max(tg2, tg1 * 1.12)
+        tg2, zone_tp2 = _kz_aim_target(tg2, _rc, max(tg1 * 1.10, tg2 * 0.82), max(tg2 * 1.08, cur_price * 1.85), tol=0.08)
+        tg2 = max(tg2, tg1 * 1.12)
     p1 = (tg1 - b1_v) / max(1e-9, b1_v) * 100.0
     p2 = (tg2 - b1_v) / max(1e-9, b1_v) * 100.0
     # 📐 피보나치를 타점 안으로: 매수존·목표가가 일반 되돌림/3점 확장 피보와 겹치면 라벨에 표시
@@ -3988,14 +4320,19 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         stop1_v = max(b1_v * 0.97, b2_v * 1.015 * 1.005)
         if stop1_v >= b1_v * 0.985:
             stop1_v = None
+    if stop1_v is not None and zone_b1 is not None:
+        # 1차 바닥 벽 바로 너머 + ATR 여백 (기존 안전 범위: 1차 -3% ~ -1.5% 안)
+        _w1 = _kz_wall_stop(zone_b1, zc.get("atr"))
+        stop1_v = _kz_clamp(_w1, stop1_v, b1_v * 0.9849) if stop1_v < b1_v * 0.9849 else stop1_v
     stop1_pct = ((stop1_v - b1_v) / max(1e-9, b1_v) * 100.0) if stop1_v else 0.0
     sw_warn = "일봉 추세가 아직 조정 중이라 1~2차 분할과 손절선을 꼭 지켜 주세요." if wave_d.get("bias") != "bull" else None
     if conservative:
         cw = "달러가 강세라 매수존을 한 단계 깊은 지지로 낮춰 잡았어요. 서두르지 말고 나눠서 접근하세요."
         sw_warn = (cw + (" " + sw_warn if sw_warn else "")).strip()
-    return {
+    znote = _kz_znode([(zone_b1, "1차"), (zone_b2, "2차")]) + _kz_tnote([zone_tp1, zone_tp2])
+    _sw_out = {
         "split": True,
-        "basis": "일봉·4시간봉 흐름 + 피보나치 자리 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else ""),
+        "basis": "일봉·4시간봉 흐름 + 피보나치 자리 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else "") + znote,
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
         "buy1_lbl": "1차 타점",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
@@ -4016,10 +4353,13 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
             "tp1": tg1 * mult, "tp2": tg2 * mult,
         },
     }
+    return _kz_attach(_sw_out, zc, mult, _kz_link(zc, mult, entry=zone_b1, buy2=zone_b2, stop=zone_b2, tp=zone_tp1, tp2=zone_tp2))
 
 
-def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, Any]], mult: float, cur_price: float, fmt_fn, wave_w: Dict[str, Any], is_btc: bool = False, is_coin: bool = True, dxy_tone: str = "neu", fib_ref: Optional[Dict[str, Any]] = None, zctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     # 3점 추세 기반 확장 피보나치 참고 메모 (상승 추세 확장 목표 · 하락 추세 반등 저항/아래 바닥 대기)
+    zc = zctx or {}
+    zzones = (zc.get("kz") or {}).get("zones") or []
     fib_note = ""
     ftr_lg, fr_lg, fe_lg = _fib_ref_maps(fib_ref)
     if ftr_lg == "up":
@@ -4046,14 +4386,37 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         b1_mid = (b1_u + b1_hi) / 2.0
         b2_mid = (b2_u + b2_hi) / 2.0
         b3_mid = (b3_u + b3_hi) / 2.0
+        # 🔗 주봉 핵심 바닥(★/★★)이 ±1.5% 안이면 그 가격으로 타점을 끌어당긴다 (구간 폭은 유지)
+        zone_b1 = zone_b2 = zone_b3 = None
+        if zzones:
+            _zb = _kz_pick_support(zzones, b1_mid, tol=_KZ_SNAP_TOL, below_p=cur_price * 0.9985)
+            if _zb is not None:
+                _d = float(_zb["p"]) - b1_mid; b1_u += _d; b1_hi += _d; b1_mid = float(_zb["p"]); zone_b1 = _zb
+            _zb = _kz_pick_support(zzones, b2_mid, tol=_KZ_SNAP_TOL, below_p=(b1_u if zone_b1 is not None else b1_mid) * 0.985)
+            if _zb is not None:
+                _d = float(_zb["p"]) - b2_mid; b2_u += _d; b2_hi += _d; b2_mid = float(_zb["p"]); zone_b2 = _zb
+            _zb = _kz_pick_support(zzones, b3_mid, tol=_KZ_SNAP_TOL, below_p=(b2_u if zone_b2 is not None else b2_mid) * 0.985)
+            if _zb is not None:
+                _d = float(_zb["p"]) - b3_mid; b3_u += _d; b3_hi += _d; b3_mid = float(_zb["p"]); zone_b3 = _zb
+        # 🔗 목표가 = 주봉 천장(저항) + 추세기반 피보 + 피보 확산 + (코인) 위 청산 자석
         sc1_mid = (sc1_lo + sc1_hi) / 2.0
+        zone_tp1 = zone_tp2 = None
+        if zzones or (is_coin and zc.get("liq_up")):
+            _rc = _kz_res_cands(zzones, fib_ref, zc.get("liq_up"), is_coin, min_p=cur_price * 1.01)
+            _sc1n, zone_tp1 = _kz_aim_target(sc1_mid, _rc, max(cur_price * 1.03, sc1_mid * 0.85), sc1_mid * 1.12, tol=0.10)
+            if zone_tp1 is not None:
+                _d = _sc1n - sc1_mid; sc1_lo += _d; sc1_hi += _d; sc1_mid = _sc1n
+            _sc2n, zone_tp2 = _kz_aim_target(sc2_u, _rc, max(sc1_mid * 1.15, sc2_u * 0.85), sc2_u * 1.15, tol=0.10)
+            if zone_tp2 is not None:
+                sc2_u = _sc2n
         p1 = (sc1_mid - b2_mid) / b2_mid * 100.0
         p2 = (sc2_u - b2_mid) / b2_mid * 100.0
         btc_stop1_u = max(b1_mid * 0.97, b2_hi * 1.015 * 1.005)
         btc_stop1_pct = (btc_stop1_u - b1_mid) / b1_mid * 100.0
-        return {
+        _btc_znote = _kz_znode([(zone_b1, "1차"), (zone_b2, "2차"), (zone_b3, "3차")]) + _kz_tnote([zone_tp1, zone_tp2])
+        _btc_out = {
             "split": True,
-            "basis": "월봉 큰 흐름(피보나치) + 장기 이평선·매물대" + (" · " + fib_note if fib_note else ""),
+            "basis": "월봉 큰 흐름(피보나치) + 장기 이평선·매물대" + (" · " + fib_note if fib_note else "") + _btc_znote,
             "buy1": _fmt_range(b1_u, b1_hi, mult, fmt_fn, True),
             "buy1_lbl": "1차 타점",
             "buy2": _fmt_range(b2_u, b2_hi, mult, fmt_fn, True),
@@ -4075,6 +4438,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
                 "tp1": sc1_mid * mult, "tp2": sc2_u * mult,
             },
         }
+        return _kz_attach(_btc_out, zc, mult, _kz_link(zc, mult, entry=zone_b1, buy2=zone_b2, buy3=zone_b3, stop=None, tp=zone_tp1, tp2=zone_tp2))
 
     # General coins & stocks: Monthly/Weekly macro wave + Log Fibonacci + Volume Profile + Spike filter
     sub = macro_cs[-60:] if len(macro_cs) >= 18 else d_cs[-180:]
@@ -4155,12 +4519,30 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             vn = picked[-1][1] * 0.88
             picked.append((f"추가 깊은 눌림 (-12%){_ma_tag(vn)}", vn))
 
+    # 🔗 핵심 지지·저항 연동: 기존 1·2·3차 타점 ±1.5% 안에 ★/★★ 바닥(바닥1~6)이 있으면 그 벽으로 끌어당긴다
+    zone_b1 = zone_b2 = zone_b3 = None
+    if zzones and len(picked) >= 2:
+        _pl = list(picked)
+        for _i in range(min(3, len(_pl))):
+            _up = cur_price * 0.9985 if _i == 0 else float(_pl[_i - 1][1]) * 0.985
+            _z = _kz_pick_support(zzones, _pl[_i][1], tol=_KZ_SNAP_TOL, below_p=_up)
+            if _z is not None:
+                _pl[_i] = (str(_pl[_i][0]) + " · " + str(_z.get("stars") or "") + str(_z["label"]) + " 지지", float(_z["p"]))
+                if _i == 0: zone_b1 = _z
+                elif _i == 1: zone_b2 = _z
+                else: zone_b3 = _z
+        picked = _pl
+
     b1_lbl, b1_v = picked[0]
     b2_lbl, b2_v = picked[1]
     b3_lbl, b3_v = picked[2] if len(picked) >= 3 else (None, None)
 
     deepest = b3_v if b3_v is not None else b2_v
     st_v = deepest * 0.93
+    _zd = zone_b3 if zone_b3 is not None else (zone_b2 if b3_v is None else None)
+    if _zd is not None:
+        # 마지막 바닥 벽 바로 너머 + ATR 여백 — 안전 범위(마지막 매수존 -1.5% ~ -12%) 안
+        st_v = _kz_clamp(_kz_wall_stop(_zd, zc.get("atr")), deepest * 0.88, deepest * 0.985)
     st_pct = (st_v - b1_v) / b1_v * 100.0
 
     # Realistic 1·2·3·4차 목표가 (Volume Profile 매물대 + 피보나치 되돌림/확장, 상장 빔 제외)
@@ -4226,6 +4608,22 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     tg3, tg3_note = raw_tgs[2] if len(raw_tgs) >= 3 else (None, None)
     tg4, tg4_note = raw_tgs[3] if len(raw_tgs) >= 4 else (None, None)
 
+    # 🔗 목표가 = 천장(저항) + 추세기반 피보 + 피보 확산 + (코인) 위 청산 자석 중 가까운 자리
+    zone_tgs: List[Optional[Dict[str, Any]]] = [None, None, None, None]
+    if zzones or (is_coin and zc.get("liq_up")):
+        _rc = _kz_res_cands(zzones, fib_ref, zc.get("liq_up"), is_coin, min_p=cur_price * 1.01)
+        _arr = [tg1, tg2, tg3, tg4]
+        _prev = cur_price * 1.01
+        for _i in range(4):
+            _tv = _arr[_i]
+            if _tv is None:
+                continue
+            _lo = max(_prev * 1.04, _tv * 0.91)
+            _hi = _tv * 1.10
+            _nv, _zn = _kz_aim_target(_tv, _rc, _lo, _hi, tol=0.09)
+            _arr[_i] = _nv; zone_tgs[_i] = _zn; _prev = _nv
+        tg1, tg2, tg3, tg4 = _arr
+
     def _fmt_tg(tv, note=None):
         p = (tv - b1_v) / max(1e-9, b1_v) * 100.0
         return f"{_fmt_range(tv * 0.985, tv * 1.015, mult, fmt_fn, is_coin)}\n(약 +{p:.0f}%)"
@@ -4248,10 +4646,15 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         stop1_v = max(b1_v * 0.97, b2_v * 1.015 * 1.005)
         if stop1_v >= b1_v * 0.985:
             stop1_v = None
+    if stop1_v is not None and zone_b1 is not None:
+        # 1차 바닥 벽 바로 너머 + ATR 여백 (기존 안전 범위: 1차 -3% ~ -1.5% 안)
+        _w1 = _kz_wall_stop(zone_b1, zc.get("atr"))
+        stop1_v = _kz_clamp(_w1, stop1_v, b1_v * 0.9849) if stop1_v < b1_v * 0.9849 else stop1_v
     stop1_pct = ((stop1_v - b1_v) / max(1e-9, b1_v) * 100.0) if stop1_v else 0.0
-    return {
+    znote = _kz_znode([(zone_b1, "1차"), (zone_b2, "2차"), (zone_b3, "3차")]) + _kz_tnote(zone_tgs)
+    _lg_out = {
         "split": True,
-        "basis": f"월봉·주봉 큰 흐름 + {'로그 ' if use_log else ''}피보나치 자리 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else ""),
+        "basis": f"월봉·주봉 큰 흐름 + {'로그 ' if use_log else ''}피보나치 자리 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else "") + znote,
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": "1차 타점",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": "2차 타점",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
@@ -4275,6 +4678,8 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             "sc4": tg4 * mult if (two_way and tg4 is not None) else None,
         },
     }
+    return _kz_attach(_lg_out, zc, mult, _kz_link(zc, mult, entry=zone_b1, buy2=zone_b2, buy3=zone_b3, stop=_zd,
+                                                 tp=zone_tgs[0], tp2=zone_tgs[1], tp3=zone_tgs[2], tp4=zone_tgs[3]))
 
 
 def _trail_swing_low(candles: List[Dict[str, Any]], lookback: int, wing: int, cur: float, buffer_pct: float):
@@ -4902,9 +5307,28 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, ref_last, mult, "KRW")
         except Exception:
             fib_levels = {}
-        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("day"))
-        swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True, fib_ref=fib_levels.get("swing"))
-        long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True, fib_ref=fib_levels.get("long"))
+        # 🔗 핵심 지지·저항(천장1~6 / 바닥1~6) — 모드별 봉(단타 15분 · 스윙 일봉 · 장기 주봉)으로 계산해 타점과 연동
+        _liq_up_raw = _liq_dn_raw = None
+        _liq_list: List[float] = []
+        _fs_l = futures_sentiment or {}
+        if mult and mult > 0:
+            for _lk in ("liq_above", "liq_below"):
+                try:
+                    _lv = float((_fs_l.get(_lk) or {}).get("price_krw"))
+                except Exception:
+                    _lv = None
+                if _lv and _lv > 0:
+                    _liq_list.append(_lv / mult)
+                    if _lk == "liq_above":
+                        _liq_up_raw = _lv / mult
+                    else:
+                        _liq_dn_raw = _lv / mult
+        _zc_day = _kz_ctx(c15, True, _liq_list, "15m", _liq_up_raw, _liq_dn_raw, mult)
+        _zc_swing = _kz_ctx(d_cs, True, _liq_list, "1d", _liq_up_raw, _liq_dn_raw, mult)
+        _zc_long = _kz_ctx(c1w, True, _liq_list, "1w", _liq_up_raw, _liq_dn_raw, mult)
+        day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("day"), zctx=_zc_day)
+        swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True, fib_ref=fib_levels.get("swing"), zctx=_zc_swing)
+        long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True, fib_ref=fib_levels.get("long"), zctx=_zc_long)
         modes = {
             "scalp": day_plan,
             "day": day_plan,
@@ -5103,9 +5527,13 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         fib_levels = calc_fib_extension(c5m, c15, d_cs, c1w, price, 1.0, cur)
     except Exception:
         fib_levels = {}
-    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("day"))
-    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("swing"))
-    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("long"))
+    # 🔗 핵심 지지·저항(천장1~6 / 바닥1~6) — 모드별 봉(단타 15분 · 스윙 일봉 · 장기 주봉)으로 계산해 타점과 연동 (주식은 청산 자석 없음)
+    _zc_day = _kz_ctx(c15, False, None, "15m")
+    _zc_swing = _kz_ctx(d_cs, False, None, "1d")
+    _zc_long = _kz_ctx(c1w, False, None, "1w")
+    day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("day"), zctx=_zc_day)
+    swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("swing"), zctx=_zc_swing)
+    long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("long"), zctx=_zc_long)
     modes = {
         "scalp": day_plan,
         "day": day_plan,

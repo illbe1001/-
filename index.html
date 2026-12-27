@@ -261,6 +261,8 @@ body{
 .ch-chip.on-soft{background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .ch-main-strip{gap:5px;align-items:center}
 .ch-main-strip .ch-chip{padding:8px 10px;font-size:12px}
+#ch-tf-strip{flex-wrap:wrap;overflow-x:visible;row-gap:5px}
+@media (max-width:430px){#ch-tf-strip{gap:4px;row-gap:5px}#ch-tf-strip .ch-chip{padding:7px 7px;font-size:11.5px;min-height:32px}}
 .ch-detail-btn{margin-left:auto;color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45)}
 .ch-detail-btn.on{background:var(--key);color:var(--on-key);box-shadow:none}
 .ch-detail-panel{background:var(--fill);border-radius:14px;padding:10px 10px 10px;margin-bottom:8px}
@@ -4383,7 +4385,7 @@ function openFromPick(q, kind){
 // ---------------------------------------------------------------------------
 // 📊 차트 탭 (올인원 수급 차트 + 타점 프로·효도타점 차트 기능)
 // ---------------------------------------------------------------------------
-const CH_TFS = [['5m','5분'],['15m','15분'],['1h','1시간'],['4h','4시간'],['1d','일봉'],['1w','주봉'],['1M','월봉']];
+const CH_TFS = [['5m','5분'],['15m','15분(단타)'],['1h','1시간'],['4h','4시간'],['1d','일봉(스윙)'],['1w','주봉(장기)'],['1M','월봉']];
 const CH_TFMODE = {'5m':'day','15m':'day','1h':'day','4h':'swing','1d':'swing','1w':'long','1M':'long'};
 const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
@@ -4909,6 +4911,7 @@ function chCompute(){
     zoneCands.push({p: lv.p, w: (lv.r===0.618||lv.r===0.5) ? 3 : 2, tag: '피보 ' + lv.r});
   }
   for(const lv of [].concat(fibExp.up, fibExp.dn)){
+    if(lv.p <= 0) continue;
     if(lv.r === 1.272 || lv.r === 1.618) zoneCands.push({p: lv.p, w: lv.r===1.618 ? 2.6 : 2.0, tag: '확산 ' + lv.r});
   }
   if(fibTb){
@@ -4970,6 +4973,11 @@ function chCompute(){
   const rnDn = Math.floor(lpNow / mag) * mag, rnUp = rnDn + mag;
   zoneCands.push({p: rnDn, w: 0.7, tag: '라운드'});
   zoneCands.push({p: rnUp, w: 0.7, tag: '라운드'});
+  // 코인만: 청산 자석(위/아래)도 참고 요인 — 백엔드 calc_key_zones()와 같은 기준
+  if(CH.kind === 'coin'){
+    const _fsL = ((_chA() || {}).easy_signals || {}).futures_sentiment || {};
+    [_fsL.liq_above, _fsL.liq_below].forEach(x => { const lp = Number((x || {}).price_krw); if(isFinite(lp) && lp > 0) zoneCands.push({p: lp, w: 2.2, tag: '청산'}); });
+  }
   zoneCands.sort((a,b) => a.p - b.p);
   const merged = [];
   for(const z of zoneCands){
@@ -5801,11 +5809,12 @@ function chRenderControls(){
   if(tfBox) tfBox.innerHTML = CH_TFS.map(t => '<button class="ch-chip' + (CH.tf === t[0] ? ' on' : '') + '" onclick="chartSetTf(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
   const lyBox = _chEl('ch-layer-strip');
   const mainLbl = k => { const f = CH_LAYERS.filter(l => l[0] === k)[0]; return f ? f[1] : k; };
-  if(lyBox) lyBox.innerHTML = '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
+  if(lyBox) lyBox.innerHTML =
     CH_MAIN_LAYERS.map(k => '<button class="ch-chip' + (CH.layers[k] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + k + '\')">' + mainLbl(k) + '</button>').join('') +
     '<button class="ch-chip ch-detail-btn' + (CH.detailOpen ? ' on' : '') + '" onclick="chartToggleDetail()">세부 지표 ' + (CH.detailOpen ? '▴' : '▾') + '</button>';
   const exBox = _chEl('ch-layer-extra');
   if(exBox) exBox.innerHTML = '<span class="ch-detail-lbl">레이어</span>' +
+    '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
     CH_LAYERS.filter(l => CH_MAIN_LAYERS.indexOf(l[0]) < 0).map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
   const sbBox = _chEl('ch-sub-strip');
   if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">보조 지표</span>' +

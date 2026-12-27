@@ -5073,7 +5073,7 @@ function chRender(){
   }
   const lastP = cs[cs.length-1][4];
   const span0 = Math.max(mx - mn, lastP * 0.002);
-  const nearV = v => (v != null && isFinite(v) && v > 0 && Math.abs(v - lastP) <= Math.max(span0 * 1.5, lastP * 0.09));
+  const nearV = v => (v != null && isFinite(v) && v > 0 && Math.abs(v - lastP) <= Math.max(span0 * 0.5, lastP * 0.06));
   for(const v of ov.levels){ if(nearV(v)){ if(v < mn) mn = v; if(v > mx) mx = v; } }
   const span = Math.max(mx - mn, lastP * 0.002);
   mn -= span * 0.06; mx += span * 0.06;

@@ -5062,6 +5062,7 @@ function chRender(){
   const step = cw / Math.max(1, count + (rightPad || 0));
   const bw = Math.max(2, Math.min(12, step * 0.68));
   const toX = i => padL + (i - start + 0.5) * step;
+  const dense = count > 110;   // 봉이 빽빽할 땐 글자 라벨 생략(선만) — 지저분해지지 않게
 
   const ov = _chOv();
   let mn = Infinity, mx = -Infinity;
@@ -5166,7 +5167,7 @@ function chRender(){
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
         ctx.globalAlpha = 1; ctx.setLineDash([]);
         ctx.fillStyle = col; ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'right';
-        ctx.fillText(lv.label + ' ' + chFmtP(v), w - padR - 4, yy - 3);
+        if(!dense) ctx.fillText(lv.label + ' ' + chFmtP(v), w - padR - 4, yy - 3);
       });
     } else {
       ind.fib.levels.forEach(lv => {
@@ -5177,7 +5178,7 @@ function chRender(){
         ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = (lv.r===0.618||lv.r===0.5) ? '#F5B041' : '#8B9AB5';
         ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
-        ctx.fillText('되돌림 ' + lv.r + ' ' + chFmtP(lv.p), padL + 4, yy - 2);
+        if(!dense) ctx.fillText('되돌림 ' + lv.r + ' ' + chFmtP(lv.p), padL + 4, yy - 2);
       });
     }
   }
@@ -5238,7 +5239,7 @@ function chRender(){
     });
     let maxBot = h - 10;
     for(let i = placed.length - 1; i >= 0; i--){ if(placed[i].yLbl > maxBot) placed[i].yLbl = maxBot; maxBot = placed[i].yLbl - 15; }
-    for(const item of placed){
+    if(!dense) for(const item of placed){
       const z = item.z, hits = (z.tags && z.tags.length) ? z.tags.length : 1;
       const isStrong = hits >= 2;
       const text = isStrong ? ((hits>=3?'★★':'★') + item.shortLbl + ' ' + chFmtP(z.p)) : (item.shortLbl + ' ' + chFmtP(z.p));
@@ -5369,6 +5370,7 @@ function chRender(){
       ctx.setLineDash(d.type.indexOf('h') === 0 ? [3,2] : []);
       ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
       ctx.setLineDash([]);
+      if(dense) continue;
       const tw = ctx.measureText(d.lbl).width + 8;
       const lx = Math.max(padL + tw/2 + 2, Math.min(w - padR - tw/2 - 2, xb));
       const ly = isBull ? Math.min(h - padB - 10, yb + 12) : Math.max(padT + 10, yb - 7);
@@ -5386,7 +5388,7 @@ function chRender(){
     const badgeIdx = new Set();
     for(const sm of ind.sigMarks){
       badgeIdx.add(sm.i);
-      if(sm.i < start || sm.i >= end) continue;
+      if(dense || sm.i < start || sm.i >= end) continue;
       const x = toX(sm.i);
       const isL = sm.side === 'L';
       const y = isL ? Math.min(h - padB - 14, toY(cs[sm.i][3]) + 18) : Math.max(padT + 14, toY(cs[sm.i][2]) - 18);
@@ -5440,7 +5442,7 @@ function chRender(){
       ctx.strokeStyle = col; ctx.lineWidth = bold ? 1.6 : 1.1; ctx.setLineDash(dashed ? [5,4] : []);
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
-      ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
+      if(!dense) ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
     };
     if(!mo.split){
       const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);

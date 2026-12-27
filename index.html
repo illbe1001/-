@@ -5436,13 +5436,17 @@ function chRender(){
   if(CH.layers.zone && ov.modeData){
     const mo = ov.modeData, z = mo.zones || {};
     const AMB = '#F7A600', RED = '#F6465D', GRN = '#0ECB81';
+    const _placedY = [];
+    const _canPlace = y => { for(let i=0;i<_placedY.length;i++){ if(Math.abs(_placedY[i] - y) < 12) return false; } return true; };
     const lvLine = (v, col, label, dashed, bold) => {
       v = Number(v); if(!nearV(v)) return;
       const yy = toY(v);
       ctx.strokeStyle = col; ctx.lineWidth = bold ? 1.6 : 1.1; ctx.setLineDash(dashed ? [5,4] : []);
       ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
+      if(dense || !_canPlace(yy)) return;
+      _placedY.push(yy);
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
-      if(!dense) ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
+      ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
     };
     if(!mo.split){
       const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);

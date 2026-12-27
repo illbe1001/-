@@ -324,6 +324,26 @@ body{
 .ch-tag-up{background:var(--green-bg);color:var(--green)}
 .ch-tag-dn{background:var(--red-bg);color:var(--red)}
 .ch-tag-neu{background:var(--amber-bg);color:var(--amber)}
+/* 🎯 수급 핵심 요약 맨 위 한눈 요약 — 큰 추세 · 수급 추세 · 추세 강도 + 합친 결론 */
+.ch-sup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ch-sup-cell{background:var(--fill);border:1.5px solid transparent;border-radius:12px;padding:7px 4px 8px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px}
+.ch-sup-k{font-size:11px;font-weight:800;color:var(--quiet);white-space:nowrap}
+.ch-sup-s{font-size:9.5px;font-weight:700;color:var(--faint);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ch-sup-v{font-size:12px;font-weight:900;line-height:1.28;margin-top:3px;word-break:keep-all}
+.ch-sup-cell.t-up,.ch-sup-cell.f-buy{border-color:rgba(5,150,105,.45);background:var(--green-bg)}
+.ch-sup-cell.t-down,.ch-sup-cell.f-sell{border-color:rgba(225,29,72,.45);background:var(--red-bg)}
+.ch-sup-cell.t-range,.ch-sup-cell.f-mixed{border-color:rgba(217,119,6,.4);background:var(--amber-bg)}
+.ch-sup-cell.s-strong{border-color:rgba(5,150,105,.45)}
+.ch-sup-cell.s-mid{border-color:rgba(217,119,6,.4)}
+.ch-sup-v.ch-up{color:var(--green)}
+.ch-sup-v.ch-dn{color:var(--red)}
+.ch-sup-v.ch-am{color:var(--amber)}
+.ch-sup-v.ch-neu{color:var(--quiet)}
+.ch-sup-concl{border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;font-weight:900;line-height:1.45;background:var(--fill);color:var(--text);border:1.5px solid transparent;word-break:keep-all}
+.ch-sup-concl.same{background:var(--green-bg);border-color:rgba(5,150,105,.45)}
+.ch-sup-concl.clash{background:var(--amber-bg);border-color:rgba(217,119,6,.4)}
+.ch-sup-more{margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)}
+.ch-sup-more>summary{font-size:13.5px;font-weight:800;cursor:pointer;list-style:none}
 .ch-lv{display:flex;justify-content:space-between;gap:10px;background:var(--fill);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px}
 .ch-lv-l{font-weight:700;color:var(--text)}
 .ch-lv-v{font-weight:800;text-align:right;line-height:1.35}
@@ -439,7 +459,7 @@ body{
         <div><b style="color:#C026D3">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>• <b style="color:var(--text)">일반</b>(추세 반전) · <b style="color:var(--text)">히든</b>(추세 지속) · <b style="color:var(--text)">과장</b>(이중 바닥·천장 반전: 가격은 비슷한데 RSI 힘이 빠지거나 버팀)<br>• <b style="color:var(--text)">2중 / 3중 / 4중(중첩)</b> = 반전 다이버전스가 연속으로 뜰수록 반전 신뢰도 ↑<br>• <b style="color:var(--text)">★ 표시</b> = RSI 30 이하 / 70 이상 과매도·과매수 구간에서 뜬 고신뢰 신호</div>
         <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6) · 노란 매물대</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리<br>• <b style="color:var(--text)">노란 POC</b> = 돈이 제일 많이 쌓인 핵심 가격 · <b style="color:var(--text)">VAL~VAH</b> = 거래량 70% 몰린 경계 (밖 나갔다 복귀 = 가짜 돌파, 거래량 돌파 = 새 추세)</div>
         <div><b style="color:#7C3AED">6. 추세선 · 차트 모양 · 타점 · 청산 자석</b><br>• <b style="color:var(--text)">추세선</b> = 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이고 “지지 안착 / 가짜 돌파” 같은 상태를 함께 보여줘요<br>• 차트 위 <b style="color:var(--text)">📐 이름</b> = 17종 도형 패턴(쌍봉·삼중천정·상승 삼각수렴 등)<br>• <b style="color:var(--text)">1·2·3차 타점</b>(주황) = 살 자리 · <b style="color:var(--text)">손절가</b>(빨강) = 잘라낼 자리 · <b style="color:var(--text)">목표가</b>(초록) = 익절 자리<br>• 코인은 위·아래 <b style="color:var(--text)">청산 자석</b>(주황 띠) = 큰 돈이 청산당하기 쉬운 자리라 가격이 끌리는 곳이에요</div>
-        <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (🎯 수급 핵심 요약 카드 안)</b><br>외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율이에요. 외국인·기관이 함께 사면 힘이 실린 거예요. 카드 아래 <b style="color:var(--text)">📊 최근 6일 일별 수급 표 보기</b>를 누르면 하루하루 숫자를 펼쳐 볼 수 있어요.</div>
+        <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (🎯 수급 핵심 요약 카드 안)</b><br>카드 맨 위에 <b style="color:var(--text)">큰 추세 · 수급 추세 · 추세 강도 · 합친 결론</b>이 한눈에 나와요. 외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율은 <b style="color:var(--text)">📊 수급 자세히 보기</b>를 누르면 펼쳐지고, 그 안 <b style="color:var(--text)">📊 최근 6일 일별 수급 표 보기</b>를 누르면 하루하루 숫자를 펼쳐 볼 수 있어요.</div>
         <div><b style="color:var(--text)">8. 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고(최대 500봉), 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요(기본 60봉).</div>
       </div>
     </details>
@@ -4396,7 +4416,7 @@ const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
 const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보나치'],['fib_tb','추세기반 피보'],['tl','추세선'],['channel','평행 채널'],['zone','타점'],['liq','청산 자석']];
-const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, fib_tb:false, tl:true, channel:true, zone:true, liq:false};
+const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, fib_tb:false, tl:true, channel:false, zone:true, liq:false};
 const CH_MAIN_LAYERS = ['s_zone','tl','zone'];
 // 세부 지표 패널 = 4개 종류별 소제목 그룹 (기본 상단 줄 레이어도 포함해 양쪽 ON/OFF 동기화)
 const CH_DETAIL_GROUPS = [
@@ -4412,9 +4432,13 @@ let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[
   if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
   if(typeof c.detailOpen === 'boolean') CH.detailOpen = c.detailOpen;
   if(Array.isArray(c.subs)) CH.subs = c.subs.filter(x => CH_SUBS.some(s => s[0] === x));
-  if(c && !c._liqDefOff){ CH.layers.liq = false; _chSaveCfg(); }
+  // 1회성 마이그레이션: 청산 자석 OFF · 세부 지표 접힘 · 평행 채널 OFF (이후 사용자가 바꾼 값은 유지)
+  if(c && !c._liqDefOff){ CH.layers.liq = false; }
+  if(c && !c._detOffV2){ CH.detailOpen = false; }
+  if(c && !c._chOffV2){ CH.layers.channel = false; }
+  if(c && (!c._liqDefOff || !c._detOffV2 || !c._chOffV2)) _chSaveCfg();
 } }catch(_){}})();
-function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, detailOpen: CH.detailOpen, _liqDefOff: true})); }catch(_){} }
+function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, detailOpen: CH.detailOpen, _liqDefOff: true, _detOffV2: true, _chOffV2: true})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
 function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
 function _chMode(){ return CH_TFMODE[CH.tf] || 'day'; }
@@ -5915,6 +5939,95 @@ function chRenderControls(){
   if(lg) lg.innerHTML = '<span><i class="ch-dot" style="background:#22D3EE"></i>과매도(반등)</span><span><i class="ch-dot" style="background:#FF4D6D"></i>하락</span><span><i class="ch-dot" style="background:#64748B"></i>횡보</span><span><i class="ch-dot" style="background:#00D084"></i>상승</span><span><i class="ch-dot" style="background:#FBBF24"></i>과열(눌림)</span><span><i class="ch-dot" style="background:#F7A600"></i>타점</span><span><i class="ch-dot" style="background:#F6465D"></i>손절</span><span><i class="ch-dot" style="background:#0ECB81"></i>목표가·지지 추세선</span>';
 }
 function chKrDetails(el){ CH.krOpen = !!(el && el.open); }
+function chSupDetails(el){ CH.supOpen = !!(el && el.open); }
+// 차트 봉 기준 큰 추세 (EMA20·50·200 배열 + 기울기 → 상승/하락/횡보)
+function chSupplyTrendDir(ind, cs){
+  let dir = 'range';
+  if(!ind || !cs || cs.length < 30) return dir;
+  const l = cs.length - 1, p = (cs[l] && cs[l][4]) || 0;
+  const e20 = ind.e20 ? ind.e20[l] : null, e50 = ind.e50 ? ind.e50[l] : null, e200 = ind.e200 ? ind.e200[l] : null;
+  let bull = 0, bear = 0;
+  if(e20 != null){ if(p > e20) bull++; else if(p < e20) bear++; }
+  if(e20 != null && e50 != null){ if(e20 > e50) bull++; else if(e20 < e50) bear++; }
+  if(e50 != null && e200 != null){ if(e50 > e200) bull++; else if(e50 < e200) bear++; }
+  const e20p = ind.e20 ? ind.e20[l-6] : null, e50p = ind.e50 ? ind.e50[l-11] : null;
+  if(e20 != null && e20p != null && e20p > 0){ const s = (e20 / e20p - 1) * 100; if(s > 0.05) bull++; else if(s < -0.05) bear++; }
+  if(e50 != null && e50p != null && e50p > 0){ const s = (e50 / e50p - 1) * 100; if(s > 0.05) bull++; else if(s < -0.05) bear++; }
+  const tot = bull + bear;
+  if(tot && bull >= Math.max(3, tot - 1) && bull > bear) dir = 'up';
+  else if(tot && bear >= Math.max(3, tot - 1) && bear > bull) dir = 'down';
+  return dir;
+}
+// 차트 봉 ADX 기준 추세 강도 (25+: 강함 · 20+: 보통 · 20 미만: 약함(횡보))
+function chSupplyStrength(ind, cs){
+  let adxVal = null;
+  if(ind && ind.adx && ind.adx.adx && cs && cs.length){
+    const v = ind.adx.adx[cs.length - 1];
+    if(v !== null && v !== undefined && isFinite(v)) adxVal = +v;
+  }
+  let lvl = 'none', txt = '🤔 추세 강도 —';
+  if(adxVal !== null){
+    const av = Math.round(adxVal);
+    if(adxVal >= 25){ lvl = 'strong'; txt = '💪 강함 (ADX ' + av + ')'; }
+    else if(adxVal >= 20){ lvl = 'mid'; txt = '⚡ 보통 (ADX ' + av + ')'; }
+    else { lvl = 'weak'; txt = '😴 약함(횡보 · ADX ' + av + ')'; }
+  }
+  return {adxVal: adxVal, lvl: lvl, txt: txt};
+}
+// 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 추세 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
+function chSupplySummaryHtml(sc, isKr){
+  const cs = CH.rows || [], ind = CH.ind;
+  const tdir = chSupplyTrendDir(ind, cs);
+  const tIcon = tdir === 'up' ? '📈' : (tdir === 'down' ? '📉' : '➡️');
+  const tTxt = tdir === 'up' ? '상승 추세' : (tdir === 'down' ? '하락 추세' : '횡보');
+  const tCls = tdir === 'up' ? 't-up' : (tdir === 'down' ? 't-down' : 't-range');
+  const str = chSupplyStrength(ind, cs);
+  const fdir = sc >= 2 ? 'buy' : (sc <= -2 ? 'sell' : 'mixed');
+  const fIcon = fdir === 'buy' ? '🟢' : (fdir === 'sell' ? '🔴' : '🟡');
+  const fTxt = fdir === 'buy' ? '매수 우세' : (fdir === 'sell' ? '매도 우세' : '엇갈림(중립)');
+  const fCls = fdir === 'buy' ? 'f-buy' : (fdir === 'sell' ? 'f-sell' : 'f-mixed');
+  const tfNm = CH_TFLABEL[CH.tf] || CH.tf || '';
+  const weak = str.lvl === 'weak';
+  let cCls = 'wait', cMain = '';
+  if(fdir === 'buy'){
+    if(tdir === 'up'){
+      cCls = 'same';
+      cMain = weak ? '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'
+                   : '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.';
+    } else if(tdir === 'down'){
+      cCls = 'clash';
+      cMain = '🟡 큰 추세는 하락인데 수급은 매수 우세 → 엇갈림 · 짧은 반등만, 추격 금지.';
+    } else {
+      cCls = 'clash';
+      cMain = '🟡 큰 추세는 횡보인데 수급은 매수 우세 → 방향이 정해질 때까지 짧게만 대응하세요.';
+    }
+  } else if(fdir === 'sell'){
+    if(tdir === 'down'){
+      cCls = 'same';
+      cMain = weak ? '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'
+                   : '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.';
+    } else if(tdir === 'up'){
+      cCls = 'clash';
+      cMain = '🟡 큰 추세는 상승인데 수급은 매도 우세 → 엇갈림 · 추격하지 말고 눌림을 기다려요.';
+    } else {
+      cCls = 'clash';
+      cMain = '🟡 큰 추세는 횡보인데 수급은 매도 우세 → 지금은 사지 말고 방향을 기다려요.';
+    }
+  } else {
+    if(tdir === 'up') cMain = '🟡 큰 추세는 상승이지만 수급은 엇갈림(중립) → 확인될 때까지 조금만, 추격 금지.';
+    else if(tdir === 'down') cMain = '🟡 큰 추세는 하락이고 수급도 엇갈림(중립) → 반등은 짧게만, 손절선 꼭 지켜요.';
+    else cMain = '🟡 큰 추세도 횡보, 수급도 엇갈림(중립) → 방향이 나올 때까지 관망이 좋아요.';
+  }
+  const tValCls = tdir === 'up' ? 'ch-up' : (tdir === 'down' ? 'ch-dn' : 'ch-am');
+  const fValCls = fdir === 'buy' ? 'ch-up' : (fdir === 'sell' ? 'ch-dn' : 'ch-am');
+  const sValCls = str.lvl === 'strong' ? 'ch-up' : ((str.lvl === 'mid' || str.lvl === 'weak') ? 'ch-am' : 'ch-neu');
+  return '<div class="ch-sup-grid" id="ch-sup-summary">' +
+      '<div class="ch-sup-cell ' + tCls + '" id="ch-sup-trend"><div class="ch-sup-k">큰 추세</div><div class="ch-sup-s">차트 기준 · ' + tfNm + '</div><div class="ch-sup-v ' + tValCls + '">' + tIcon + ' ' + tTxt + '</div></div>' +
+      '<div class="ch-sup-cell ' + fCls + '" id="ch-sup-flow"><div class="ch-sup-k">수급 추세</div><div class="ch-sup-s">' + (isKr ? '외국인·기관 순매수' : 'VWAP·OBV·세력봉·맥박') + '</div><div class="ch-sup-v ' + fValCls + '">' + fIcon + ' ' + fTxt + '</div></div>' +
+      '<div class="ch-sup-cell s-' + str.lvl + '" id="ch-sup-strength"><div class="ch-sup-k">추세 강도</div><div class="ch-sup-s">ADX · ' + tfNm + '</div><div class="ch-sup-v ' + sValCls + '">' + str.txt + '</div></div>' +
+    '</div>' +
+    '<div class="ch-sup-concl ' + cCls + '" id="ch-sup-concl">' + cMain + '</div>';
+}
 function chRenderSupply(){
   const body = _chEl('ch-supply-body'), meta = _chEl('ch-supply-meta');
   if(!body) return;
@@ -5964,11 +6077,15 @@ function chRenderSupply(){
         const dd = d.length === 8 ? (d.slice(4,6) + '/' + d.slice(6,8)) : d;
         return '<tr><td>' + dd + '</td><td class="' + dCls(r.foreign) + '">' + fK(r.foreign) + '</td><td class="' + dCls(r.organ) + '">' + fK(r.organ) + '</td><td class="' + dCls(r.individual) + '">' + fK(r.individual) + '</td><td>' + (r.hold_ratio || '-') + '</td></tr>';
       }).join('') + '</tbody></table></div></details>';
-    body.innerHTML = head(emoji, title, badge, cls, desc,
+    const inner = head(emoji, title, badge, cls, desc,
       row('🏢 외국인 · 오늘', fK(r0.foreign) + ' (최근 ' + nD + '일 ' + fK(f5) + ')', Number(r0.foreign) > 0 ? 1 : (Number(r0.foreign) < 0 ? -1 : 0)) +
       row('🏛️ 기관 · 오늘', fK(r0.organ) + ' (최근 ' + nD + '일 ' + fK(o5) + ')', Number(r0.organ) > 0 ? 1 : (Number(r0.organ) < 0 ? -1 : 0)) +
       row('👤 개인 · 오늘', fK(r0.individual) + ' (최근 ' + nD + '일 ' + fK(i5) + ')', Number(r0.individual) > 0 ? 1 : (Number(r0.individual) < 0 ? -1 : 0)) +
       row('📌 외국인 보유율', (r0.hold_ratio || '-') + (kr.type === 'index' ? ' · 지수는 억원 단위예요' : ''), 0)) + tbl;
+    body.innerHTML = chSupplySummaryHtml(sc, true) +
+      '<details class="ch-sup-more" id="ch-sup-more"' + (CH.supOpen ? ' open' : '') + ' ontoggle="chSupDetails(this)">' +
+        '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none">📊 수급 자세히 보기 (눌러서 펼치기)</summary>' +
+        '<div style="margin-top:8px">' + inner + '</div></details>';
     return;
   }
 
@@ -6024,7 +6141,10 @@ function chRenderSupply(){
   if(sc >= 2){ emoji = '🟢'; title = '큰손이 모으는 중'; badge = '매수 대기'; cls = 'ch-tag-up'; desc = '돈 들어온 평균선·거래량 누적선·맥박이 사는 쪽으로 기울었어요. 큰손이 모으는 중이니 1차 타점에 나눠 담아보세요.'; }
   else if(sc <= -2){ emoji = '🔴'; title = '큰손이 파는 중'; badge = '관망'; cls = 'ch-tag-dn'; desc = '돈이 빠져나가고 큰손이 파는 쪽이에요. 지금은 사지 말고 바닥이 잡히기를 기다려요.'; }
   else { emoji = '🟡'; title = '큰손끼리 엇갈리는 중'; badge = '관망'; cls = 'ch-tag-neu'; desc = '사는 힘과 파는 힘이 비슷해요. 방향이 정해질 때까지 관망이 좋아요.'; }
-  body.innerHTML = head(emoji, title, badge, cls, desc, detail.join(''));
+  body.innerHTML = chSupplySummaryHtml(sc, false) +
+    '<details class="ch-sup-more" id="ch-sup-more"' + (CH.supOpen ? ' open' : '') + ' ontoggle="chSupDetails(this)">' +
+      '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none">📊 수급 자세히 보기 (눌러서 펼치기)</summary>' +
+      '<div style="margin-top:8px">' + head(emoji, title, badge, cls, desc, detail.join('')) + '</div></details>';
 }
 function chPanel(){
   const A = _chA();
@@ -6369,7 +6489,7 @@ async function chartLoad(force){
   const q = (CH.q || 'BTC').trim();
   const tf = CH.tf;
   const seq = ++CH.seq;
-  if(CH._qKey !== q.toUpperCase()){ CH._qKey = q.toUpperCase(); CH.krOpen = false; }
+  if(CH._qKey !== q.toUpperCase()){ CH._qKey = q.toUpperCase(); CH.krOpen = false; CH.supOpen = false; }
   CH.loading = true;
   const pill = _chEl('ch-load'), errb = _chEl('ch-err');
   if(pill) pill.classList.add('show');

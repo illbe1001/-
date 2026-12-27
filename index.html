@@ -673,6 +673,18 @@ let acTimer = null;
 let acAbort = null;
 let analyzeAbort = null;
 let analyzeReqId = 0;
+// 🧭 마지막으로 보던 화면 기억 (hyodo_last_view) — 탭·종목·모드·차트 시간봉·스크롤 위치
+const LAST_VIEW_KEY = 'hyodo_last_view';
+function _lvModeNorm(m){ return (m === 'scalp') ? 'day' : ((m === 'swing_long') ? 'long' : (m || 'swing')); }
+function _lvSaveView(){
+  try{
+    const sy = (typeof window !== 'undefined' && isFinite(window.scrollY)) ? Math.round(Number(window.scrollY) || 0) : 0;
+    localStorage.setItem(LAST_VIEW_KEY, JSON.stringify({ cat: currentCat, q: currentQuery, mode: _lvModeNorm(currentMode), tf: (typeof CH !== 'undefined' && CH.tf) ? CH.tf : '15m', scrollY: sy }));
+  }catch(_){}
+}
+function _lvLoadView(){
+  try{ const raw = localStorage.getItem(LAST_VIEW_KEY); if(!raw) return null; const v = JSON.parse(raw); return (v && typeof v === 'object') ? v : null; }catch(_){ return null; }
+}
 const LOCAL_SEARCH_POOL = [
   {query:'BTC',label:'비트코인 (BTC)',tag:'코인'},{query:'ETH',label:'이더리움 (ETH)',tag:'코인'},
   {query:'XRP',label:'엑스알피(리플) (XRP)',tag:'코인'},{query:'SOL',label:'솔라나 (SOL)',tag:'코인'},
@@ -844,6 +856,7 @@ function switchCat(cat){
       runAnalyze(list[0].query);
     }
   }
+  _lvSaveView();
 }
 
 function renderChips(){
@@ -982,6 +995,7 @@ async function runAnalyze(qOverride, silent=false){
     lastData = cached.data;
     renderChips();
     renderResult(cached.data);
+    _lvSaveView();
     loadEl.classList.add('hidden');
     bodyEl.classList.remove('hidden');
     return;
@@ -1008,6 +1022,7 @@ async function runAnalyze(qOverride, silent=false){
     lastData = js.data;
     renderChips();
     renderResult(js.data);
+    _lvSaveView();
     bodyEl.classList.remove('hidden');
   }catch(e){
     if((e && e.name === 'AbortError') || myReqId !== analyzeReqId) return;
@@ -1020,6 +1035,7 @@ async function runAnalyze(qOverride, silent=false){
 function setMode(m){
   if(m === 'scalp') m = 'day';
   currentMode = m;
+  _lvSaveView();
   if(lastData){
     renderPlanBox();
     drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
@@ -6335,6 +6351,7 @@ function chartIdxFromX(clientX){
 function chartSetTf(tf){
   if(CH.tf === tf) return;
   CH.tf = tf; CH.offsetRight = 0; CH.crossIdx = -1;
+  _lvSaveView();
   chartLoad(false);
 }
 function chartToggleLayer(k){
@@ -6511,8 +6528,10 @@ function chartEnsure(){
   if(!CH.inited){
     CH.inited = true;
     CH.q = currentQuery || 'BTC';
-    CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : '15m';
+    if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : '15m';
+    CH._keepTf = false;
     CH.offsetRight = 0; CH.crossIdx = -1;
+    _lvSaveView();
     chartLoad(false);
     return;
   }
@@ -6537,6 +6556,7 @@ function openChartForMode(q, mode, kind, catOverride){
   CH.inited = true;
   CH.q = q; CH.tf = chartTfForMode(md);
   CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  _lvSaveView();
   if(window.scrollTo) window.scrollTo(0, 0);
   chartLoad(true);
 }
@@ -6565,6 +6585,7 @@ function chartGoAnalyze(){
   const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
   ['view-chart','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
   const vm = document.getElementById('view-main'); if(vm) vm.classList.remove('hidden');
+  _lvSaveView();
   if(window.scrollTo) window.scrollTo(0, 0);
   runAnalyze(q);
 }
@@ -7041,6 +7062,15 @@ function toggleTheme(){
   applyTheme(next);
 }
 
+(function _lvBindScroll(){
+  try{
+    if(typeof window === 'undefined' || !window.addEventListener) return;
+    let _lvT = null;
+    window.addEventListener('scroll', function(){ try{ clearTimeout(_lvT); _lvT = setTimeout(_lvSaveView, 250); }catch(_){} }, {passive: true});
+    window.addEventListener('pagehide', function(){ _lvSaveView(); });
+    if(typeof document !== 'undefined' && document.addEventListener){ document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') _lvSaveView(); }); }
+  }catch(_){}
+})();
 (function init(){
   try{ applyTheme(localStorage.getItem('hyodo_theme') || 'light'); }catch(_){ applyTheme('light'); }
   const initData = window.initialData || {};
@@ -7077,8 +7107,23 @@ function toggleTheme(){
     acTimer = setTimeout(() => fetchSuggest(val), 180);
   });
   renderChips();
+  // 🧭 마지막으로 보던 화면 그대로 열기 (hyodo_last_view) — URL ?q= 가 따로 지정되면 그쪽 우선
+  const _lvUsp = (typeof URLSearchParams !== 'undefined' && typeof location !== 'undefined' && location && location.search) ? new URLSearchParams(location.search) : null;
+  const _lvHasQ = !!(_lvUsp && _lvUsp.get('q'));
+  const lv = _lvHasQ ? null : _lvLoadView();
+  const _lvCats = ['coins','kr_stocks','us_stocks','favs','scalp','swing','holds','auto','paper','journal','alerts','chart'];
+  let _lvCatOk = null;
+  if(lv){
+    if(lv.cat && _lvCats.indexOf(lv.cat) >= 0) _lvCatOk = lv.cat;
+    if(_lvCatOk) currentCat = _lvCatOk;
+    if(lv.q) currentQuery = String(lv.q);
+    if(lv.mode && ['day','swing','long','scalp','swing_long'].indexOf(lv.mode) >= 0) currentMode = lv.mode;
+    if(_lvCatOk === 'chart' && lv.tf && CH_TFS.some(t => t[0] === lv.tf)){ CH.tf = lv.tf; CH._keepTf = true; }
+  }
+  const _lvExplicitQ = _lvHasQ ? String(_lvUsp.get('q') || '').trim() : '';
+  if(_lvExplicitQ) currentQuery = _lvExplicitQ;
   // 저장된 BTC 스냅샷이 있으면 0ms 즉시 표시 후 뒤에서 최신 시세로 조용히 갱신
-  const defQ = initData.default_query || 'BTC';
+  const defQ = _lvExplicitQ || ((lv && lv.q) ? String(lv.q) : (initData.default_query || 'BTC'));
   let showedInstant = false;
   if(defQ === 'BTC'){
     try{
@@ -7092,7 +7137,15 @@ function toggleTheme(){
       }
     }catch(_){}
   }
+  if(_lvCatOk && _lvCatOk !== 'coins'){
+    try{ switchCat(_lvCatOk); }catch(_){}
+  }
   runAnalyze(defQ, showedInstant);
+  if(lv && Number(lv.scrollY) > 0){
+    const _lvY = Number(lv.scrollY) || 0;
+    setTimeout(function(){ try{ window.scrollTo(0, _lvY); }catch(_){} }, 350);
+    setTimeout(function(){ try{ window.scrollTo(0, _lvY); }catch(_){} }, 1100);
+  }
   // 전체 코인·주요 주식 검색 목록을 백그라운드에서 1회 캐싱 (0ms 검색)
   setTimeout(() => {
     fetch('api/symbols').then(r=>r.json()).then(js=>{

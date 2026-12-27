@@ -1334,30 +1334,46 @@ def fetch_usdkrw() -> float:
 
 
 def fetch_upbit_candles(coin: str, tf: str, count: int = 180) -> List[Dict[str, Any]]:
-    ep = {
-        "1m": f"minutes/1?market=KRW-{coin}&count={count}",
-        "5m": f"minutes/5?market=KRW-{coin}&count={count}",
-        "15m": f"minutes/15?market=KRW-{coin}&count={count}",
-        "1h": f"minutes/60?market=KRW-{coin}&count={count}",
-        "1d": f"days?market=KRW-{coin}&count={count}",
-        "1w": f"weeks?market=KRW-{coin}&count={count}",
-        "1M": f"months?market=KRW-{coin}&count={min(count, 60)}",
+    base = {
+        "1m": ("minutes/1", 200), "5m": ("minutes/5", 200), "15m": ("minutes/15", 200), "1h": ("minutes/60", 200),
+        "1d": ("days", 200), "1w": ("weeks", 200), "1M": ("months", 60),
     }[tf]
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    to = None
     try:
-        _upbit_throttle()
-        r = requests.get(f"https://api.upbit.com/v1/candles/{ep}", timeout=4)
-        if r.status_code == 200 and isinstance(r.json(), list):
+        while len(out) < count:
+            n = max(1, min(base[1], count - len(out)))
+            params = {"market": f"KRW-{coin}", "count": n}
+            if to:
+                params["to"] = to
+            _upbit_throttle()
+            r = requests.get(f"https://api.upbit.com/v1/candles/{base[0]}", params=params, timeout=4)
+            if r.status_code != 200 or not isinstance(r.json(), list) or not r.json():
+                break
             rows = list(reversed(r.json()))
-            return [{
-                "t": row["candle_date_time_kst"][:16].replace("T", " ") if tf in ("1m", "5m", "15m", "1h") else row["candle_date_time_kst"][:10],
-                "o": float(row["opening_price"]), "h": float(row["high_price"]),
-                "l": float(row["low_price"]), "c": float(row["trade_price"]),
-                "v": float(row["candle_acc_trade_volume"]),
-                "v_krw": float(row.get("candle_acc_trade_price") or 0),
-            } for row in rows]
+            chunk = []
+            for row in rows:
+                raw_t = str(row.get("candle_date_time_kst") or "")
+                if raw_t in seen:
+                    continue
+                seen.add(raw_t)
+                chunk.append({
+                    "t": raw_t[:16].replace("T", " ") if tf in ("1m", "5m", "15m", "1h") else raw_t[:10],
+                    "o": float(row["opening_price"]), "h": float(row["high_price"]),
+                    "l": float(row["low_price"]), "c": float(row["trade_price"]),
+                    "v": float(row["candle_acc_trade_volume"]),
+                    "v_krw": float(row.get("candle_acc_trade_price") or 0),
+                })
+            out = chunk + out
+            if not chunk or len(rows) < n:
+                break
+            to = str(rows[0].get("candle_date_time_kst") or "")
+            if not to:
+                break
     except Exception:
         pass
-    return []
+    return out[-count:]
 
 
 def fetch_bitstamp_btc_macro() -> Dict[str, List[Dict[str, Any]]]:
@@ -1403,7 +1419,7 @@ def fetch_bitstamp_btc_macro() -> Dict[str, List[Dict[str, Any]]]:
 def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "upbit") -> Dict[str, Any]:
     iv_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d", "1w": "1w", "1M": "1M"}
     try:
-        r = requests.get("https://data-api.binance.vision/api/v3/klines", params={"symbol": f"{coin}USDT", "interval": iv_map[tf], "limit": limit}, timeout=4)
+        r = requests.get("https://data-api.binance.vision/api/v3/klines", params={"symbol": f"{coin}USDT", "interval": iv_map[tf], "limit": min(1000, max(1, limit))}, timeout=4)
         if r.status_code == 200 and isinstance(r.json(), list) and r.json():
             out = []
             for row in r.json():
@@ -1418,7 +1434,7 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "up
     bar_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W", "1M": "1M"}
     for inst in (f"{coin}-USDT", f"{coin}-USDT-SWAP"):
         try:
-            r = requests.get("https://www.okx.com/api/v5/market/candles", params={"instId": inst, "bar": bar_map[tf], "limit": "180"}, headers=HEADERS, timeout=4)
+            r = requests.get("https://www.okx.com/api/v5/market/candles", params={"instId": inst, "bar": bar_map[tf], "limit": str(min(300, max(1, limit)))}, headers=HEADERS, timeout=4)
             data = r.json().get("data") or []
             if data:
                 data.reverse()
@@ -1433,10 +1449,10 @@ def fetch_coin_candles(coin: str, tf: str, limit: int = 200, exchange: str = "up
         except Exception:
             pass
     if tf == "4h" and exchange == "bithumb":
-        return {"is_usd": False, "rows": fetch_bithumb_candles(coin, "4h", 200)}
+        return {"is_usd": False, "rows": fetch_bithumb_candles(coin, "4h", min(200, limit))}
     if tf == "4h":
-        return {"is_usd": False, "rows": resample_candles(fetch_upbit_candles(coin, "1h", 200), 4)}
-    return {"is_usd": False, "rows": fetch_krw_candles(coin, tf, exchange=exchange)}
+        return {"is_usd": False, "rows": resample_candles(fetch_upbit_candles(coin, "1h", min(1200, limit * 4)), 4)}
+    return {"is_usd": False, "rows": fetch_krw_candles(coin, tf, count=min(limit, 2000), exchange=exchange)}
 
 
 _KR_RANK_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
@@ -1636,9 +1652,12 @@ def fetch_naver_kr_basic(symbol: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def fetch_yahoo_candles(symbol: str, tf: str) -> List[Dict[str, Any]]:
+def fetch_yahoo_candles(symbol: str, tf: str, limit: int = 200, wide: bool = False) -> List[Dict[str, Any]]:
     tf_params = {"1m": ("1m", "2d"), "5m": ("5m", "5d"), "15m": ("15m", "1mo"), "1h": ("60m", "6mo"), "1d": ("1d", "2y"), "1w": ("1wk", "5y"), "1M": ("1mo", "10y")}
+    wide_rng = {"1m": "2d", "5m": "1mo", "15m": "1mo", "1h": "1y", "1d": "5y", "1w": "10y", "1M": "max"}
     iv, rng = tf_params[tf]
+    if wide:
+        rng = wide_rng[tf]
     r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}", params={"interval": iv, "range": rng}, headers=HEADERS, timeout=5)
     if r.status_code != 200:
         return []
@@ -1659,7 +1678,7 @@ def fetch_yahoo_candles(symbol: str, tf: str) -> List[Dict[str, Any]]:
             "o": float(os_[i]), "h": float(hs[i]), "l": float(ls[i]), "c": float(cs[i]),
             "v": float(vs[i] or 0.0) if i < len(vs) else 0.0,
         })
-    return out[-200:]
+    return out[-limit:]
 
 
 def _gap_round(v: float, currency: str = "USD") -> float:
@@ -3592,11 +3611,8 @@ def _fib_overlap_hits(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL,
 
 
 def _fib_overlap_paren(fib_ref: Any, price_raw: float, tol: float = FIB_ZONE_TOL, side: str = "buy") -> str:
-    """타점 이름 뒤 괄호: ' (📐 피보 겹침)' / ' (📐 피보 2중 겹침)' / ''."""
-    hits = _fib_overlap_hits(fib_ref, price_raw, tol, side)
-    if not hits:
-        return ""
-    return " (📐 피보 2중 겹침)" if len(hits) >= 2 else " (📐 피보 겹침)"
+    """타점 이름 뒤 괄호 꼬리표. 아일비 요청(2026-12-27)으로 화면 라벨엔 붙이지 않는다(계산은 그대로 피보·지지선 사용)."""
+    return ""
 
 
 def _fib_ratio_txt(rt: float) -> str:
@@ -3791,38 +3807,36 @@ def build_tight_short_plan(
     # (0.7% 미만으로 붙어 있으면 억지로 쪼개지 않고 1차 한 번으로 깔끔하게 표시)
     buy2_u = None
     buy2_lbl = None
-    b2_cands = [(c["price_raw"], _fib_overlap_paren(fib_ref, c["price_raw"])) for c in _fib_support_below(fib_ref)]
+    b2_cands = [c["price_raw"] for c in _fib_support_below(fib_ref)]
     if not is_scalp:
         try:
             for pv in zigzag_pivots(trend_cs[-90:], 0.015):
                 if pv.get("type") == "L":
-                    v = float(pv.get("price") or 0)
-                    b2_cands.append((v, _fib_overlap_paren(fib_ref, v) or " (15분봉 저점 지지)"))
+                    b2_cands.append(float(pv.get("price") or 0))
             if trend_cs:
-                v = min(float(c["l"]) for c in trend_cs[-20:])
-                b2_cands.append((v, _fib_overlap_paren(fib_ref, v) or " (15분봉 최근 저점 지지)"))
+                b2_cands.append(min(float(c["l"]) for c in trend_cs[-20:]))
         except Exception:
             pass
         for v in (ma20, ma60):
             if v:
-                b2_cands.append((float(v), _fib_overlap_paren(fib_ref, v) or " (15분 이평선 지지)"))
+                b2_cands.append(float(v))
     b2_ok = []
-    for px, hint in b2_cands:
+    for px in b2_cands:
         if not (stop_u * 1.0015 < px <= entry_u * (1.0 - 0.007)):
             continue
-        if any(abs(px - p0) / max(px, 1e-9) < 0.003 for p0, _ in b2_ok):
+        if any(abs(px - p0) / max(px, 1e-9) < 0.003 for p0 in b2_ok):
             continue
-        b2_ok.append((px, hint))
+        b2_ok.append(px)
     if b2_ok:
-        b2_ok.sort(key=lambda x: x[0], reverse=True)
-        buy2_u, b2_hint = b2_ok[0]
-        buy2_lbl = f"2차 타점(50%){b2_hint}"
+        b2_ok.sort(reverse=True)
+        buy2_u = b2_ok[0]
+        buy2_lbl = "2차 타점(50%)"
     out_plan = {
         "split": False,
         "mode_note": mode_note,
         "basis": basis_str,
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
-        "entry_lbl": f"1차 타점{entry_fib_tag}",
+        "entry_lbl": "1차 타점",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
         "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
         "warn": None,
@@ -3840,9 +3854,12 @@ def build_tight_short_plan(
         b2_hi = min(buy2_u * (1.0 + entry_buf), entry_lo * 0.999)
         stop2_u = buy2_u * (1.0 - min_sl)
         stop2_pct = (stop2_u - entry_u) / entry_u * 100.0
-        out_plan["entry_lbl"] = f"1차 타점(50%){entry_fib_tag}"
+        out_plan["entry_lbl"] = "1차 타점(50%)"
         out_plan["buy2"] = _fmt_range(b2_lo, b2_hi, mult, fmt_fn, is_coin)
         out_plan["buy2_lbl"] = buy2_lbl
+        out_plan["zones"]["buy2"] = buy2_u * mult
+        out_plan["zones"]["stop1"] = stop_u * mult
+        out_plan["zones"]["stop2"] = stop2_u * mult
         out_plan["stop1"] = f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 1차 타점 이탈 시)"
         out_plan["stop2"] = f"{_p(stop2_u)}\n(약 {stop2_pct:.1f}% · 2차 지지 이탈 시 · 1차 대비)"
     return out_plan
@@ -3980,9 +3997,9 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "split": True,
         "basis": "일봉·4시간봉 흐름 + 피보나치 자리 (보통 1~4주 보유)" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative else "") + (" · " + fib_note if fib_note else ""),
         "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin),
-        "buy1_lbl": f"1차 타점{b1_fib_tag}",
+        "buy1_lbl": "1차 타점",
         "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin),
-        "buy2_lbl": f"2차 타점{b2_fib_tag}",
+        "buy2_lbl": "2차 타점",
         "buy3": None, "buy3_lbl": None,
         "stop": f"{fmt_fn(st_v * mult)}\n(약 {st_pct:.1f}% · 일봉 핵심 지지 이탈 시)",
         "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
@@ -3994,7 +4011,8 @@ def build_swing_plan(d_cs: List[Dict[str, Any]], c4h: List[Dict[str, Any]], mult
         "warn": sw_warn,
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult, "buy3": None,
-            "stop": st_v * mult, "sc1": tg1 * mult, "sc2": tg2 * mult,
+            "stop": st_v * mult, "stop1": (stop1_v * mult if stop1_v else None),
+            "sc1": tg1 * mult, "sc2": tg2 * mult,
             "tp1": tg1 * mult, "tp2": tg2 * mult,
         },
     }
@@ -4037,11 +4055,11 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             "split": True,
             "basis": "월봉 큰 흐름(피보나치) + 장기 이평선·매물대" + (" · " + fib_note if fib_note else ""),
             "buy1": _fmt_range(b1_u, b1_hi, mult, fmt_fn, True),
-            "buy1_lbl": "1차 타점" + _fib_overlap_paren(fib_ref, b1_mid),
+            "buy1_lbl": "1차 타점",
             "buy2": _fmt_range(b2_u, b2_hi, mult, fmt_fn, True),
-            "buy2_lbl": "2차 타점" + _fib_overlap_paren(fib_ref, b2_mid),
+            "buy2_lbl": "2차 타점",
             "buy3": _fmt_range(b3_u, b3_hi, mult, fmt_fn, True),
-            "buy3_lbl": "3차 타점" + _fib_overlap_paren(fib_ref, b3_mid),
+            "buy3_lbl": "3차 타점",
             "stop": f"{fmt_krw_str(st_u * mult)} 이탈 시\n({fmt_usd_str(st_u)} · 대세 2파 무효)",
             "stop1": f"{fmt_krw_str(btc_stop1_u * mult)}\n({fmt_usd_str(btc_stop1_u)} · 약 {btc_stop1_pct:.1f}% · 1차 매수존 이탈 시)",
             "target1": _fmt_range(sc1_lo, sc1_hi, mult, fmt_fn, True),
@@ -4052,7 +4070,8 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
             "warn": None,
             "zones": {
                 "buy1": b1_mid * mult, "buy2": b2_mid * mult, "buy3": b3_mid * mult,
-                "stop": st_u * mult, "sc1": sc1_mid * mult, "sc2": sc2_u * mult,
+                "stop": st_u * mult, "stop1": btc_stop1_u * mult,
+                "sc1": sc1_mid * mult, "sc2": sc2_u * mult,
                 "tp1": sc1_mid * mult, "tp2": sc2_u * mult,
             },
         }
@@ -4233,10 +4252,10 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
     return {
         "split": True,
         "basis": f"월봉·주봉 큰 흐름 + {'로그 ' if use_log else ''}피보나치 자리 · 매물대 · 이평선" + (" · 💵 달러 강세 반영(매수존 한 단계 아래)" if conservative_long else "") + (" · " + fib_note if fib_note else ""),
-        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": f"1차 타점{b1_fib_tag}",
-        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": f"2차 타점{b2_fib_tag}",
+        "buy1": _fmt_range(b1_v * 0.985, b1_v * 1.015, mult, fmt_fn, is_coin), "buy1_lbl": "1차 타점",
+        "buy2": _fmt_range(b2_v * 0.985, b2_v * 1.015, mult, fmt_fn, is_coin), "buy2_lbl": "2차 타점",
         "buy3": _fmt_range(b3_v * 0.985, b3_v * 1.015, mult, fmt_fn, is_coin) if b3_v is not None else None,
-        "buy3_lbl": f"3차 타점{b3_fib_tag}" if b3_lbl else None,
+        "buy3_lbl": "3차 타점" if b3_lbl else None,
         "stop": f"{fmt_fn(st_v * mult)} (약 {st_pct:.1f}% · 마지막 매수존 이탈 시)",
         "stop1": (f"{fmt_fn(stop1_v * mult)}\n(약 {stop1_pct:.1f}% · 1차 매수존 이탈 시)") if stop1_v else None,
         "target1": t1_str, "target2": t2_str, "target3": t3_str, "target4": t4_str,
@@ -4247,7 +4266,7 @@ def build_fib_swing_long(macro_cs: List[Dict[str, Any]], d_cs: List[Dict[str, An
         "zones": {
             "buy1": b1_v * mult, "buy2": b2_v * mult,
             "buy3": b3_v * mult if b3_v is not None else None,
-            "stop": st_v * mult,
+            "stop": st_v * mult, "stop1": (stop1_v * mult if stop1_v else None),
             "tp1": tg1 * mult, "tp2": tg2 * mult,
             "tp3": tg3 * mult if tg3 is not None else None,
             "tp4": tg4 * mult if tg4 is not None else None,
@@ -4506,6 +4525,7 @@ def calc_trendlines(
                 up.update({
                     "valid": True,
                     "price": disp,
+                    "pts": {"b1": i1 - (n - 1), "b2": i2 - (n - 1), "p1": _disp(float(p1["price"])), "p2": _disp(float(p2["price"]))},
                     "price_text": _price_text(disp),
                     "status": st,
                     "state": state,
@@ -4579,6 +4599,7 @@ def calc_trendlines(
                 down.update({
                     "valid": True,
                     "price": disp,
+                    "pts": {"b1": i1 - (n - 1), "b2": i2 - (n - 1), "p1": _disp(float(p1["price"])), "p2": _disp(float(p2["price"]))},
                     "price_text": _price_text(disp),
                     "status": st,
                     "state": state,
@@ -4976,6 +4997,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "market_warning_reasons": list(coin_meta.get("reasons") or []),
             "price_usd": round(ref_last, 4) if is_usd_src else (round(display_krw / usdkrw, 4) if usdkrw else None),
             "kimp_pct": kimp_pct, "chg_pct": round(chg_pct, 2), "currency": "KRW",
+            "mult": mult,
             "mcap_info": mcap_info,
             "small_cap_warn": small_cap_warn,
             "is_kimchi": bool(kimchi["is_kimchi"]), "kimchi_kind": kimchi["kimchi_kind"],
@@ -5170,6 +5192,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     return {
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
         "chg_pct": round(chg_pct, 2), "currency": cur,
+        "mult": 1.0,
         "mcap_info": mcap_info,
         "small_cap_warn": small_cap_warn,
         "is_kimchi": False, "kimchi_kind": "", "kimchi_reason": "", "kimchi_note": "",
@@ -6153,535 +6176,130 @@ if not _os.environ.get("HYODO_NO_WARM"):
 
 
 # ---------------------------------------------------------------------------
-# 🐎 경주마 픽 (업비트 + 빗썸 김치코인 전용 · 고위험 초단타)
+# 📊 차트 탭 (캔들 + 한국주식 외국인·기관·개인 수급)
 # ---------------------------------------------------------------------------
-KST_TZ = datetime.timezone(datetime.timedelta(hours=9))
-_RACE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
-
-# 시총 무거운 글로벌 메이저 코인은 경주마 후보에서 제외
-_RACE_EXCLUDE_MAJOR = {
-    "BTC", "ETH", "XRP", "SOL", "ADA", "DOGE", "AVAX", "DOT", "LINK", "SUI", "TRX", "BCH", "ETC", "LTC",
-    "BNB", "TON", "SHIB", "PEPE", "NEAR", "APT", "ARB", "OP", "ATOM", "FIL", "UNI", "AAVE", "XLM", "ALGO",
-    "VET", "ICP", "HBAR", "INJ", "TIA", "SEI", "STX", "IMX", "RENDER", "WLD", "FET", "ONDO", "ENA", "KAVA",
-    "CRO", "MKR", "TAO", "DASH", "ZEC", "QTUM", "BTG", "COMP", "SNX", "GRT", "SAND", "MANA", "CHZ", "BAT",
-    "OMG", "AXS", "EOS", "XTZ", "THETA", "NEO", "IOTA", "QNT", "KSM", "WAVES", "OKB", "LEO", "MNT", "JUP",
-    "PYTH", "JTO", "DYM", "OM", "STRK", "W", "ZRO", "ZK", "ETHFI", "EIGEN", "BERA", "LAYER", "KAITO", "IP",
-    "MOVE", "ME", "USUAL", "PENGU", "FLOKI", "BONK", "BRETT", "POPCAT", "XAUT", "PAXG",
-}
-_RACE_EXCLUDE_STABLE = _PICKS_EXCLUDE_STABLE | {"USDS", "USD1", "XUSD", "USDG", "RLUSD", "EUR", "JPY", "WBTC", "STETH"}
+_CHART_CACHE: Dict[str, Dict[str, Any]] = {}
+_MAX_CHART = 48
+_KR_FLOW_CACHE: Dict[str, Dict[str, Any]] = {}
+_MAX_KR_FLOW = 60
+_CHART_TFS = ("5m", "15m", "1h", "4h", "1d", "1w", "1M")
+_CHART_ROWS = 500   # 차트 봉 수 — 받아올 수 있는 한 많이(아일비 요청 2026-12-27)
 
 
-def _fmt_eok_krw(v: float) -> str:
-    if v >= 1e8:
-        return f"{v / 1e8:.1f}억"
-    if v >= 1e4:
-        return f"{round(v / 1e4):,}만"
-    return f"{round(v):,}원"
-
-
-def _bb_width_pct(closes: List[float], period: int = 20) -> Optional[float]:
-    if len(closes) < period:
-        return None
-    arr = np.array(closes[-period:], dtype=float)
-    mid = float(np.mean(arr))
-    if mid <= 0:
-        return None
-    sd = float(np.std(arr, ddof=0))
-    return (4.0 * sd) / mid * 100.0
-
-
-def _fetch_upbit_daily_rows(coin: str, count: int = 3) -> List[Dict[str, Any]]:
-    for _ in range(2):
-        _upbit_throttle()
-        try:
-            r = requests.get("https://api.upbit.com/v1/candles/days", params={"market": f"KRW-{coin}", "count": count}, timeout=5)
-            if r.status_code == 200 and isinstance(r.json(), list):
-                rows = list(reversed(r.json()))
-                return [{
-                    "t": str(x.get("candle_date_time_kst", ""))[:10],
-                    "o": float(x["opening_price"]), "h": float(x["high_price"]),
-                    "l": float(x["low_price"]), "c": float(x["trade_price"]),
-                    "v_krw": float(x.get("candle_acc_trade_price") or 0),
-                } for x in rows]
-            if r.status_code == 429:
-                time.sleep(0.45)
-                continue
-            break
-        except Exception:
-            break
-    return []
-
-
-def _bithumb_session_metrics(coin: str, anchor: datetime.datetime, cur_price: float) -> Optional[Dict[str, Any]]:
-    """빗썸은 일봉·누적거래대금 기준이 00:00 KST라서, 60분봉에서 09:00 KST 시가/고점/09시 이후 거래대금/전일 세션 거래대금을 직접 계산한다."""
+@app.get("/api/chart")
+def api_chart():
+    q = (request.args.get("q") or "BTC").strip()
+    tf = (request.args.get("tf") or "15m").strip()
+    if tf not in _CHART_TFS:
+        tf = "15m"
+    key = f"{q.upper()}|{tf}"
+    now = time.time()
+    ent = _CHART_CACHE.get(key)
+    if ent and (now - ent["ts"]) < 15:
+        return jsonify(ok=True, data=ent["data"])
     try:
-        r = requests.get("https://api.bithumb.com/v1/candles/minutes/60", params={"market": f"KRW-{coin}", "count": 72}, timeout=5)
-        if r.status_code != 200 or not isinstance(r.json(), list):
-            return None
-        rows = []
-        for row in r.json():
-            kst = str(row.get("candle_date_time_kst") or "")
-            dt = datetime.datetime.strptime(kst[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=KST_TZ)
-            rows.append({
-                "dt": dt, "o": float(row["opening_price"]), "h": float(row["high_price"]),
-                "l": float(row["low_price"]), "c": float(row["trade_price"]),
-                "v_krw": float(row.get("candle_acc_trade_price") or 0),
-            })
-        rows.sort(key=lambda x: x["dt"])
-        sess = [x for x in rows if x["dt"] >= anchor]
-        if not sess or sess[0]["dt"] != anchor:
-            return None
-        prev = [x for x in rows if anchor - datetime.timedelta(hours=24) <= x["dt"] < anchor]
-        return {
-            "open": sess[0]["o"],
-            "high": max(x["h"] for x in sess),
-            "low": min(x["l"] for x in sess),
-            "since09": sum(x["v_krw"] for x in sess),
-            "prev_vol": sum(x["v_krw"] for x in prev) if prev else 0.0,
-            "cur": cur_price or sess[-1]["c"],
-        }
-    except Exception:
-        return None
-
-
-def _race_is_major(coin: str, major_rank: Dict[str, int]) -> bool:
-    if coin in _RACE_EXCLUDE_MAJOR or coin in _RACE_EXCLUDE_STABLE:
-        return True
-    rk = major_rank.get(coin)
-    return bool(rk is not None and rk <= 35)
-
-
-_RACE_TINGLE_VOL_RATIO = 2.0
-_RACE_TINGLE_CHG_PCT = 0.5
-
-
-def _race_tingle_metrics(coin: str, venue: str, now_kst: datetime.datetime) -> Optional[Dict[str, Any]]:
-    """08:50~08:59 출발 직전 꿈틀 감지.
-    최근 1분봉 거래대금이 직전 30분 평균의 2배 이상이거나 직전 봉 대비 +0.5% 이상 오르면 꿈틀."""
-    rows = fetch_krw_candles(coin, "1m", 32, exchange=venue)
-    if not rows or len(rows) < 5:
-        return None
-    last = rows[-1]
-    base = rows[-31:-1] if len(rows) >= 31 else rows[:-1]
-    base_vols = [float(r.get("v_krw") or 0.0) for r in base]
-    avg_vol = (sum(base_vols) / len(base_vols)) if base_vols else 0.0
-    last_vol = float(last.get("v_krw") or 0.0)
-    # 마지막 봉이 지금 진행 중인 분이면 지난 시간만큼 분당 페이스로 환산해서 평균과 비교한다.
-    vol_proj = last_vol
-    try:
-        lt = datetime.datetime.strptime(str(last.get("t") or ""), "%Y-%m-%d %H:%M").replace(tzinfo=KST_TZ)
-        if lt == now_kst.replace(second=0, microsecond=0):
-            elapsed = max(6.0, (now_kst - lt).total_seconds())
-            vol_proj = last_vol * min(60.0 / elapsed, 10.0)
-    except Exception:
-        pass
-    if avg_vol > 0:
-        vol_ratio = vol_proj / avg_vol
-    else:
-        vol_ratio = 99.0 if vol_proj > 0 else 0.0
-    prev_c = float(rows[-2].get("c") or 0.0)
-    last_c = float(last.get("c") or 0.0)
-    chg_pct = ((last_c / prev_c) - 1.0) * 100.0 if prev_c > 0 else 0.0
-    vol_up = vol_ratio >= _RACE_TINGLE_VOL_RATIO
-    price_up = chg_pct >= _RACE_TINGLE_CHG_PCT
-    return {
-        "vol_ratio": round(vol_ratio, 2), "chg_pct": round(chg_pct, 2),
-        "vol_up": bool(vol_up), "price_up": bool(price_up), "tingle": bool(vol_up or price_up),
-    }
-
-
-def _race_tingle_scan(picks: List[tuple], now_kst: datetime.datetime) -> Dict[str, Dict[str, Any]]:
-    out: Dict[str, Dict[str, Any]] = {}
-    if not picks:
-        return out
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=8)
-    try:
-        futs = {ex.submit(_race_tingle_metrics, x["coin"], x["venue"], now_kst): x["coin"] for (x, _bw) in picks}
-        concurrent.futures.wait(list(futs.keys()), timeout=8.0)
-        for f, cc in futs.items():
-            if f.done() and not f.exception():
-                m = f.result()
-                if m:
-                    out[cc] = m
-    finally:
-        ex.shutdown(wait=False, cancel_futures=True)
-    return out
-
-
-def build_racehorse_data(fresh: bool = False) -> Dict[str, Any]:
-    now = datetime.datetime.now(KST_TZ)
-    now_ts = time.time()
-    hm = now.hour * 60 + now.minute
-    preopen = (8 * 60 + 30) <= hm < (9 * 60)
-    tingle_window = (8 * 60 + 50) <= hm < (9 * 60)
-    phase = "preopen_tingle" if (preopen and tingle_window) else ("preopen_early" if preopen else "live")
-    cache_ttl = 45.0 if phase == "preopen_tingle" else (90.0 if phase == "preopen_early" else 45.0)
-    if not fresh and _RACE_CACHE["data"] and (now_ts - _RACE_CACHE["ts"]) < cache_ttl and _RACE_CACHE["data"].get("phase") == phase:
-        return _RACE_CACHE["data"]
-
-    uni = get_coin_universe()
-    tickers = fetch_merged_coin_tickers(max_age=12.0)
-    try:
-        if (not _MCAP_CACHE.get("map")) or (now_ts - float(_MCAP_CACHE.get("ts") or 0.0) > 3600.0):
-            get_coin_mcap_map()
-    except Exception:
-        pass
-    major_rank: Dict[str, int] = _MCAP_CACHE.get("rank") or {}
-
-    excluded_major = 0
-    excluded_warn = 0
-    eligible: List[tuple] = []
-    for c, meta in uni.items():
-        tk = tickers.get(c)
-        if not tk:
-            continue
-        if meta.get("warning"):
-            excluded_warn += 1
-            continue
-        if _race_is_major(c, major_rank):
-            excluded_major += 1
-            continue
-        eligible.append((c, meta, tk))
-
-    notes_base = [
-        "BTC·ETH·XRP·SOL 등 시총 무거운 글로벌 메이저와 스테이블·거래유의(상폐주의) 코인은 후보에서 뺐어요.",
-        "업비트·빗썸 동시 상장 코인은 24시간 거래대금이 큰 거래소 기준으로 표시해요.",
-    ]
-
-    if preopen:
-        # 08:30~08:59 출발 전 압축 후보: 전일 거래대금 5억 미만 + 일봉 볼린저밴드 폭 20% 이하
-        cands = []
-        for c, meta, tk in eligible:
-            venue = _pick_primary_venue(tk)
-            row = tk.get(venue) or tk.get("upbit") or tk.get("bithumb")
-            if not row:
-                continue
-            vol24 = float(row.get("acc_trade_price_24h") or 0)
-            cur = float(row.get("trade_price") or 0)
-            if cur <= 0 or vol24 <= 0:
-                continue
-            if vol24 < 30_000_000 or vol24 >= 500_000_000:
-                continue
-            cands.append({"coin": c, "meta": meta, "venue": venue, "row": row, "vol24": vol24})
-        pref = [x for x in cands if x["vol24"] >= 100_000_000]
-        if len(pref) < 5:
-            pref = cands
-
-        def _calc_bw(x):
-            rows = fetch_krw_candles(x["coin"], "1d", 25, exchange=x["venue"])
-            if not rows or len(rows) < 20:
-                return None
-            bw = _bb_width_pct([r["c"] for r in rows], 20)
-            if bw is None:
-                return None
-            return (x, bw)
-
-        out_bw = []
-        if pref:
-            ex = concurrent.futures.ThreadPoolExecutor(max_workers=10)
-            try:
-                futs = [ex.submit(_calc_bw, x) for x in pref]
-                concurrent.futures.wait(futs, timeout=45.0)
-                for f in futs:
-                    if f.done() and not f.exception():
-                        rr = f.result()
-                        if rr:
-                            out_bw.append(rr)
-            finally:
-                ex.shutdown(wait=False, cancel_futures=True)
-
-        comp = [(x, bw) for (x, bw) in out_bw if bw <= 20.0]
-        comp.sort(key=lambda t: t[1])
-        # 08:30~08:49는 분봉 추가 호출 없이 압축률 순, 08:50~08:59에만 🔥 꿈틀 감지를 돌린다.
-        picks_src = comp[:8]
-        tingle_map: Dict[str, Dict[str, Any]] = {}
-        if tingle_window and picks_src:
-            tingle_map = _race_tingle_scan(picks_src, now)
-            picks_src.sort(key=lambda t: (0 if (tingle_map.get(t[0]["coin"]) or {}).get("tingle") else 1, t[1]))
-        items = []
-        for i, (x, bw) in enumerate(picks_src):
-            row = x["row"]
-            cur = float(row.get("trade_price") or 0)
-            chg = float(row.get("signed_change_rate") or 0) * 100.0
-            vol_txt = _fmt_eok_krw(x["vol24"])
-            tm = tingle_map.get(x["coin"]) or {}
-            tingled = bool(tm.get("tingle"))
-            badges = (["🔥 출발 직전 꿈틀"] if tingled else []) + [f"🔋 압축 {bw:.1f}%", "🌅 09:00 출발 대기"]
-            if tingled:
-                parts = []
-                if tm.get("vol_up"):
-                    parts.append(f"거래대금 직전 30분 평균의 {tm.get('vol_ratio', 0):.1f}배")
-                if tm.get("price_up"):
-                    parts.append(f"직전 봉 대비 +{tm.get('chg_pct', 0):.2f}%")
-                state_txt = "🔥 출발 직전 꿈틀 — " + (" · ".join(parts) if parts else "거래량·가격 움직임 감지")
-                meta_txt = f"최근 1분봉 거래대금 직전 30분 평균의 {tm.get('vol_ratio', 0):.1f}배 · 직전 봉 대비 {tm.get('chg_pct', 0):+.2f}% — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지"
+        info = resolve_input(q)
+        mult = 1.0
+        if info["kind"] == "coin":
+            coin = info["coin"]
+            exchange = info.get("exchange", "upbit")
+            pack = fetch_coin_candles(coin, tf, limit=_CHART_ROWS, exchange=exchange)
+            rows = pack.get("rows") or []
+            cur = "KRW"
+            if rows and pack.get("is_usd"):
+                upbit_krw = fetch_coin_krw_price(coin, exchange)
+                usdkrw = fetch_usdkrw()
+                last = float(rows[-1]["c"])
+                mult = (upbit_krw / last) if (upbit_krw and last > 0) else (usdkrw or 1360.0)
+            name = info.get("name") or coin
+        else:
+            sym = info["symbol"]
+            cur = info.get("currency", "USD")
+            if tf == "4h":
+                rows = resample_candles(fetch_yahoo_candles(sym, "1h", limit=_CHART_ROWS * 4, wide=True), 4)
             else:
-                state_txt = f"🔋 일봉 볼린저 폭 {bw:.1f}% 압축 · 전일 거래대금 {vol_txt}" + (" · 아직 잠잠" if tingle_window else "")
-                meta_txt = "9시 직전까지 좁게 압축된 가벼운 알트 — 09:00 시가 위로 거래대금이 붙는지 확인 후 소액만, +15% 이상 추격 금지"
-            item = {
-                "rank": i + 1, "query": x["coin"], "name": x["meta"]["name"], "kind": "coin",
-                "exchange": x["venue"], "exchange_badge": coin_exchange_badge(x["venue"]),
-                "price_txt": fmt_krw_str(cur), "chg_pct": round(chg, 2),
-                "bb_width_pct": round(float(bw), 2), "prev_vol_txt": vol_txt,
-                "state": "preopen",
-                "state_txt": state_txt,
-                "badges": badges,
-                "meta": meta_txt,
-            }
-            if tingle_window:
-                item["tingle"] = tingled
-                if tm:
-                    item["tingle_vol_ratio"] = tm.get("vol_ratio")
-                    item["tingle_chg_pct"] = tm.get("chg_pct")
-            items.append(item)
-        if tingle_window:
-            mode_title = "🌅 출발 전 압축 후보 (08:30~08:59 · 08:50~08:59 🔥 꿈틀 감지)"
-            mode_desc = "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8 — 08:50~08:59에는 최근 1분봉 거래대금 2배↑·+0.5%↑ 종목에 🔥 꿈틀 배지를 달아 맨 위로 올려요"
-        else:
-            mode_title = "🌅 출발 전 압축 후보 (08:30~08:59)"
-            mode_desc = "09:00 시가 직전까지 좁게 압축된 가벼운 김치·중소형 알트 Top 8 — 08:30~08:49는 압축률 순으로 빠르게 보여줘요"
-        criteria_txt = "전일 거래대금 5억 미만 · 일봉 볼린저밴드 폭 20% 이하 · 메이저/유의종목 제외"
-        if tingle_window:
-            criteria_txt += " · 08:50~08:59 🔥 꿈틀 우선 정렬"
-        notes = [
-            "08:30~08:59 출발 전 후보: 전일 거래대금 1억~5억 미만(부족 시 3천만~) + 일봉 볼린저밴드(20일) 폭 20% 이하 압축 종목 Top 8.",
-            "08:30~08:49는 압축률 순으로 빠르게 보여주고, 08:50~08:59에는 최근 1분봉 거래대금이 직전 30분 평균 대비 2배 이상 늘거나 직전 봉 대비 +0.5% 이상 올라오는 종목에 🔥 꿈틀 배지를 달아 맨 위로 정렬해요.",
-            "09:00 시가가 압축 범위를 위로 뚫고 거래대금이 붙는지 확인한 뒤 들어가세요. 시가 이탈 시 짧은 칼손절, +15% 이상 추격 금지!",
-        ] + notes_base
-        data = {
-            "sub": "coins", "mode": "preopen", "phase": phase,
-            "mode_title": mode_title,
-            "mode_desc": mode_desc,
-            "as_of": now.strftime("%m/%d %H:%M KST"),
-            "anchor": now.strftime("%m/%d 09:00"),
-            "items": items, "notes": notes,
-            "excluded": {"major": excluded_major, "warning": excluded_warn},
-            "criteria": criteria_txt,
-        }
-        _RACE_CACHE["ts"] = now_ts
-        _RACE_CACHE["data"] = data
-        return data
-
-    # 그 외 시간 / 09:00 이후: 실시간 출발 포착 (최근 09:00 KST 시가 기준 세션)
-    if hm >= 9 * 60:
-        anchor = now.replace(hour=9, minute=0, second=0, microsecond=0)
-    else:
-        anchor = (now - datetime.timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
-    elapsed_min = max(15.0, min(1440.0, (now - anchor).total_seconds() / 60.0))
-    MIN_SINCE09 = 100_000_000
-    SURGE_PACE = 1.3
-
-    up_short = []
-    bt_short = []
-    for c, meta, tk in eligible:
-        venue = _pick_primary_venue(tk)
-        if venue == "upbit":
-            row = tk.get("upbit")
-            if not row:
-                continue
-            o, cur, hi = row["opening_price"], row["trade_price"], row["high_price"]
-            since = row["acc_trade_price"]
-            if o <= 0 or cur <= 0 or since < MIN_SINCE09:
-                continue
-            open_chg = (cur / o - 1) * 100.0
-            high_chg = (hi / o - 1) * 100.0
-            if open_chg >= 2.0 or high_chg >= 3.0:
-                up_short.append({"coin": c, "meta": meta, "venue": "upbit", "row": row, "open": o, "high": hi, "cur": cur, "since09": since, "chg_pct": row["signed_change_rate"] * 100.0, "open_chg": open_chg, "high_chg": high_chg})
-        else:
-            row = tk.get("bithumb")
-            if not row:
-                continue
-            cur = row["trade_price"]
-            hi, lo, o = row["high_price"], row["low_price"], row["opening_price"]
-            vol24 = row["acc_trade_price_24h"]
-            if cur <= 0 or vol24 < 100_000_000:
-                continue
-            rng = (hi - lo) / lo * 100.0 if lo > 0 else 0.0
-            if rng >= 2.0 or (o > 0 and (cur / o - 1) * 100.0 >= 2.0):
-                bt_short.append({"coin": c, "meta": meta, "venue": "bithumb", "row": row})
-
-    # 빗썸: 60분봉에서 09:00 KST 시가·고점·09시 이후 거래대금·전일 세션 거래대금 계산 (병렬)
-    bt_metrics: List[tuple] = []
-    if bt_short:
-        ex_bt = concurrent.futures.ThreadPoolExecutor(max_workers=16)
-        try:
-            bt_futs = {ex_bt.submit(_bithumb_session_metrics, x["coin"], anchor, x["row"]["trade_price"]): x for x in bt_short}
-            concurrent.futures.wait(list(bt_futs.keys()), timeout=16.0)
-            for f, x in bt_futs.items():
-                if f.done() and not f.exception():
-                    m = f.result()
-                    if m:
-                        bt_metrics.append((x, m))
-        finally:
-            ex_bt.shutdown(wait=False, cancel_futures=True)
-
-    bt_all: List[Dict[str, Any]] = []
-    for x, m in bt_metrics:
-        o = m["open"]
-        cur = m["cur"]
-        if o <= 0 or cur <= 0:
-            continue
-        open_chg = (cur / o - 1) * 100.0
-        high_chg = (m["high"] / o - 1) * 100.0
-        if not (open_chg >= 2.0 or high_chg >= 3.0):
-            continue
-        bt_all.append({
-            "coin": x["coin"], "meta": x["meta"], "venue": "bithumb", "row": x["row"],
-            "open": o, "high": m["high"], "cur": cur, "since09": m["since09"], "prev_vol": m["prev_vol"],
-            "chg_pct": x["row"]["signed_change_rate"] * 100.0, "open_chg": open_chg, "high_chg": high_chg,
-        })
-
-    def _is_surge(prev_vol: float, since09: float):
-        if prev_vol > 0:
-            pace = since09 / (prev_vol * elapsed_min / 1440.0)
-            return (pace >= SURGE_PACE or since09 >= prev_vol), pace
-        return (since09 > 0), 99.0
-
-    # 업비트: 전일 세션(09:00~09:00) 거래대금은 일봉에서 확인.
-    # 후보가 많으면 요청이 많아지므로 시가대비 상승률 높은 순으로 12개씩 확인해 러너 8종목이 차면 멈춘다.
-    up_by_open = sorted(up_short, key=lambda x: x["open_chg"], reverse=True)
-    up_by_high = sorted(up_short, key=lambda x: x["high_chg"], reverse=True)
-    prev_map: Dict[str, float] = {}
-    up_runners: List[Dict[str, Any]] = []
-    up_records: List[Dict[str, Any]] = []
-    tried: set = set()
-    ex_up = concurrent.futures.ThreadPoolExecutor(max_workers=10)
-
-    def _fetch_prev_batch(batch: List[Dict[str, Any]]):
-        todo = [x for x in batch if x["coin"] not in tried]
-        if not todo:
-            return
-        for x in todo:
-            tried.add(x["coin"])
-        futs = {ex_up.submit(_fetch_upbit_daily_rows, x["coin"], 3): x["coin"] for x in todo}
-        concurrent.futures.wait(list(futs.keys()), timeout=10.0)
-        for f, cc in futs.items():
-            if f.done() and not f.exception():
-                rows_d = f.result()
-                if rows_d and len(rows_d) >= 2:
-                    prev_map[cc] = rows_d[-2]["v_krw"]
-
-    try:
-        idx = 0
-        while idx < len(up_by_open) and len(up_runners) < 8 and idx < 48:
-            batch = up_by_open[idx : idx + 12]
-            idx += 12
-            _fetch_prev_batch(batch)
-            for x in batch:
-                if x["coin"] not in prev_map:
-                    continue
-                ok, pace = _is_surge(prev_map[x["coin"]], x["since09"])
-                if ok and x["open_chg"] >= 2.0:
-                    xx = dict(x)
-                    xx["prev_vol"] = prev_map[x["coin"]]
-                    xx["pace"] = pace
-                    up_runners.append(xx)
-        if len(up_runners) < 8:
-            idx2 = 0
-            while idx2 < len(up_by_high) and len(up_records) < 8 and idx2 < 36:
-                batch = up_by_high[idx2 : idx2 + 12]
-                idx2 += 12
-                _fetch_prev_batch(batch)
-                for x in batch:
-                    if x["open_chg"] >= 2.0 or x["coin"] not in prev_map:
-                        continue
-                    ok, pace = _is_surge(prev_map[x["coin"]], x["since09"])
-                    if ok and x["high_chg"] >= 3.0:
-                        xx = dict(x)
-                        xx["prev_vol"] = prev_map[x["coin"]]
-                        xx["pace"] = pace
-                        up_records.append(xx)
-    finally:
-        ex_up.shutdown(wait=False, cancel_futures=True)
-
-    b_runners, b_records = [], []
-    for d in bt_all:
-        ok, pace = _is_surge(d["prev_vol"], d["since09"])
-        if not ok:
-            continue
-        d["pace"] = pace
-        if d["open_chg"] >= 2.0:
-            b_runners.append(d)
-        elif d["high_chg"] >= 3.0:
-            b_records.append(d)
-    runners = sorted(up_runners + b_runners, key=lambda x: x["open_chg"], reverse=True)
-    records = sorted(up_records + b_records, key=lambda x: x["high_chg"], reverse=True)
-
-    picked: List[tuple] = [(x, "runner") for x in runners[:8]]
-    if len(picked) < 8:
-        picked += [(x, "record") for x in records[: 8 - len(picked)]]
-
-    items = []
-    for i, (d, kind) in enumerate(picked):
-        open_p, cur, hi = d["open"], d["cur"], d["high"]
-        drawdown = (cur / hi - 1) * 100.0 if hi > 0 else 0.0
-        high_chg = d["high_chg"]
-        below_open = cur < open_p
-        if kind == "runner":
-            if drawdown <= -8.0:
-                state_txt = f"🪤 윗꼬리 물림 (고점 대비 {drawdown:.1f}%) · 추격 금지"
-            elif drawdown <= -3.0:
-                state_txt = f"💧 고점 대비 {drawdown:.1f}% 눌림 · 재반등 확인"
-            else:
-                state_txt = f"🔥 시가 +{d['open_chg']:.1f}% 상승 중 (고점 근처)"
-            if below_open:
-                state_txt = f"⚠️ 시가 이탈 ({d['open_chg']:+.1f}%) · 칼손절 필수"
-        else:
-            state_txt = f"📉 한때 시가 +{high_chg:.1f}% → 지금 {d['open_chg']:+.1f}% (눌림/윗꼬리)"
-            if below_open:
-                state_txt += " · 시가 이탈"
-        badges = [coin_exchange_badge(d["venue"])]
-        if d["open_chg"] >= 15.0 or high_chg >= 15.0:
-            badges.append("🚨 +15% 이상 추격 금지")
-        else:
-            badges.append("⚠️ +15% 이상 추격 금지")
-        if below_open:
-            badges.append("시가 이탈")
-        items.append({
-            "rank": i + 1, "query": d["coin"], "name": d["meta"]["name"], "kind": "coin",
-            "exchange": d["venue"], "exchange_badge": coin_exchange_badge(d["venue"]),
-            "price_txt": fmt_krw_str(cur),
-            "open_chg_pct": round(d["open_chg"], 2),
-            "chg_pct": round(d["chg_pct"], 2),
-            "high_chg_pct": round(high_chg, 2),
-            "drawdown_pct": round(drawdown, 2),
-            "since09_vol_txt": _fmt_eok_krw(d["since09"]),
-            "prev_vol_txt": _fmt_eok_krw(d["prev_vol"]) if d["prev_vol"] > 0 else "-",
-            "pace_ratio": round(min(d["pace"], 99.9), 2),
-            "state": kind,
-            "state_txt": state_txt,
-            "badges": badges,
-            "meta": f"09:00 시가 {fmt_krw_str(open_p)} · 09시 이후 거래대금 {_fmt_eok_krw(d['since09'])} (전일 페이스 {min(d['pace'], 99.9):.1f}배)",
-        })
-
-    notes = [
-        f"최근 09:00({anchor.strftime('%m/%d %H:%M')} KST) 시가 대비 +2% 이상 상승 & 09시 이후 거래대금 급증(전일 대비 페이스 {SURGE_PACE}배 이상 또는 전일 세션 거래대금 돌파) 종목 Top 8.",
-        "오후·밤에도 09시 이후 뛴 기록을 계속 보여줘요. 단, 시가를 이탈하면 바로 칼손절, +15% 이상 추격 금지!",
-        "빗썸은 일봉 기준시간이 00:00이라 09:00 시가·09시 이후 거래대금·전일 세션 거래대금을 빗썸 60분봉에서 직접 계산했어요 (현재 등락률은 빗썸 표기 기준).",
-    ] + notes_base
-    data = {
-        "sub": "coins", "mode": "live", "phase": phase,
-        "mode_title": "🏇 실시간 출발 포착 (09:00 이후)",
-        "mode_desc": "09:00 시가 대비 +2% 이상 & 거래대금 급증한 가벼운 김치·중소형 알트 Top 8",
-        "as_of": now.strftime("%m/%d %H:%M KST"),
-        "anchor": anchor.strftime("%m/%d 09:00"),
-        "items": items, "notes": notes,
-        "excluded": {"major": excluded_major, "warning": excluded_warn},
-        "criteria": "09:00 시가 대비 +2% 이상 · 09시 이후 거래대금 급증 · 메이저/유의종목 제외",
-    }
-    _RACE_CACHE["ts"] = now_ts
-    _RACE_CACHE["data"] = data
-    return data
-
-
-@app.get("/api/racehorse")
-def api_racehorse():
-    fresh = request.args.get("fresh") == "1"
-    try:
-        d = build_racehorse_data(fresh=fresh)
-        return jsonify(ok=True, **d)
+                rows = fetch_yahoo_candles(sym, tf, limit=_CHART_ROWS, wide=True)
+            name = info.get("name") or sym
+        if not rows:
+            raise ValueError(f"'{q}' 차트 데이터를 찾지 못했어요.")
+        rows = rows[-_CHART_ROWS:]
+        out_rows = [[str(r.get("t") or ""), float(r["o"]), float(r["h"]), float(r["l"]), float(r["c"]), float(r.get("v") or 0.0)] for r in rows]
+        data = {"q": q, "tf": tf, "kind": info["kind"], "name": name, "cur": cur, "mult": mult, "rows": out_rows}
+        _CHART_CACHE[key] = {"ts": now, "data": data}
+        _prune_ts_cache(_CHART_CACHE, _MAX_CHART, 60.0)
+        return jsonify(ok=True, data=data)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
+
+
+def _parse_kr_int(s: Any) -> int:
+    try:
+        return int(str(s).replace(",", "").replace("+", "").strip())
+    except Exception:
+        return 0
+
+
+def fetch_kr_stock_flow(symbol: str) -> Optional[Dict[str, Any]]:
+    """네이버 모바일 증권 API에서 외국인·기관·개인 순매수 수급(일별)을 가져온다."""
+    su = str(symbol or "").upper()
+    hdr = {**HEADERS, "Referer": "https://m.stock.naver.com/"}
+    if su in ("^KS11", "^KQ11"):
+        idx_code = "KOSPI" if su == "^KS11" else "KOSDAQ"
+        try:
+            r = requests.get(f"https://m.stock.naver.com/api/index/{idx_code}/trend", headers=hdr, timeout=5)
+            d = r.json() if r.status_code == 200 else None
+            if isinstance(d, dict) and d.get("bizdate"):
+                return {"type": "index", "unit": "억원", "rows": [{
+                    "date": str(d.get("bizdate") or ""),
+                    "foreign": _parse_kr_int(d.get("foreignValue")),
+                    "organ": _parse_kr_int(d.get("institutionalValue")),
+                    "individual": _parse_kr_int(d.get("personalValue")),
+                    "hold_ratio": None, "close": None,
+                }]}
+        except Exception:
+            return None
+        return None
+    if su.endswith((".KS", ".KQ")):
+        code = su.split(".")[0]
+        if not code.isdigit():
+            return None
+        try:
+            r = requests.get(f"https://m.stock.naver.com/api/stock/{code}/trend", headers=hdr, timeout=5)
+            arr = r.json() if r.status_code == 200 else None
+            if isinstance(arr, list) and arr:
+                rows = [{
+                    "date": str(it.get("bizdate") or ""),
+                    "foreign": _parse_kr_int(it.get("foreignerPureBuyQuant")),
+                    "organ": _parse_kr_int(it.get("organPureBuyQuant")),
+                    "individual": _parse_kr_int(it.get("individualPureBuyQuant")),
+                    "hold_ratio": str(it.get("foreignerHoldRatio") or ""),
+                    "close": str(it.get("closePrice") or ""),
+                } for it in arr[:10]]
+                return {"type": "stock", "unit": "주", "rows": rows}
+        except Exception:
+            return None
+    return None
+
+
+@app.get("/api/kr_flow")
+def api_kr_flow():
+    q = (request.args.get("q") or "").strip()
+    try:
+        info = resolve_input(q)
+        sym = info.get("symbol", "") if info.get("kind") == "stock" else ""
+        if not (sym.endswith((".KS", ".KQ")) or sym in ("^KS11", "^KQ11")):
+            return jsonify(ok=True, data=None)
+        now = time.time()
+        ent = _KR_FLOW_CACHE.get(sym)
+        if ent and (now - ent["ts"]) < 60:
+            return jsonify(ok=True, data=ent["data"])
+        data = fetch_kr_stock_flow(sym)
+        _KR_FLOW_CACHE[sym] = {"ts": now, "data": data}
+        _prune_ts_cache(_KR_FLOW_CACHE, _MAX_KR_FLOW, 300.0)
+        return jsonify(ok=True, data=data)
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 400
+
 
 
 MACRO_EVENTS_KST = [

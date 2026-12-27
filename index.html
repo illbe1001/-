@@ -252,6 +252,54 @@ body{
   .chat-sheet{height:88vh;max-height:88vh}
   .chat-bubble{font-size:14px}
 }
+.pick-row{display:flex;flex-direction:column;gap:6px}
+.pick-chart-btn{align-self:flex-end;min-height:36px;padding:7px 13px;font:800 12.5px/1 Pretendard,sans-serif;border-radius:999px}
+.ch-bar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-bottom:8px}
+.ch-bar::-webkit-scrollbar{display:none}
+.ch-chip{appearance:none;border:0;background:var(--fill);color:var(--text);border-radius:999px;padding:8px 12px;font:700 12.5px/1 Pretendard,sans-serif;min-height:36px;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.ch-chip.on{background:var(--key);color:var(--on-key)}
+.ch-chip.on-soft{background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
+.ch-card{background:#0F141C;border-radius:16px;overflow:hidden;color:#E6ECF5;position:relative}
+.ch-hud{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid rgba(128,148,180,.18);font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93A1B8;flex-wrap:wrap}
+.ch-hud strong{color:#E6ECF5}
+.ch-zoom{display:flex;gap:4px}
+.ch-zoom button{appearance:none;border:1px solid rgba(128,148,180,.3);background:#172033;color:#E6ECF5;border-radius:7px;padding:3px 10px;font:800 12px/1 Pretendard,sans-serif;cursor:pointer;min-height:28px}
+.ch-wrap{position:relative;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ch-wrap canvas{display:block;width:100%}
+#ch-main{height:360px}
+#ch-sub{height:120px;border-top:1px solid rgba(128,148,180,.18)}
+#ch-sub.tall{height:162px}
+.ch-extra-sub{width:100%;height:120px;display:block;border-top:1px solid rgba(128,148,180,.18)}
+.ch-extra-sub.tall{height:162px}
+@media (min-width:760px){#ch-main{height:480px}#ch-sub{height:150px}}
+.ch-pill{position:absolute;top:8px;right:10px;font:800 11px/1 Pretendard,sans-serif;color:#22D3EE;background:rgba(11,15,23,.85);border:1px solid rgba(34,211,238,.4);border-radius:999px;padding:4px 10px;pointer-events:none;display:none}
+.ch-pill.show{display:block}
+.ch-err{padding:8px 12px;font:700 12px/1.4 Pretendard,sans-serif;color:#FF4D6D;background:rgba(255,77,109,.12);display:none}
+.ch-err.show{display:block}
+.ch-legend{display:flex;gap:10px;font:600 10px/1 Pretendard,sans-serif;color:#93A1B8;padding:6px 10px;border-top:1px solid rgba(128,148,180,.18);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.ch-legend::-webkit-scrollbar{display:none}
+.ch-dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.ch-summary{background:var(--fill);border-radius:14px;padding:12px 14px;margin-top:10px;font:600 13.5px/1.55 Pretendard,sans-serif;color:var(--text)}
+.ch-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.ch-kv .k{background:var(--fill);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
+.ch-kv .kl{font-size:11px;color:var(--quiet);font-weight:700;white-space:nowrap}
+.ch-kv .kv{font-size:14px;font-weight:900;margin-top:3px;white-space:nowrap}
+.ch-up{color:var(--green)}
+.ch-dn{color:var(--red)}
+.ch-neu{color:var(--quiet)}
+.ch-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.ch-table th,.ch-table td{padding:6px 4px;border-bottom:1px solid rgba(128,128,128,.14);text-align:right;white-space:nowrap}
+.ch-table th:first-child,.ch-table td:first-child{text-align:left}
+.ch-table th{color:var(--quiet);font-weight:800;font-size:11px}
+.ch-sec{padding:8px 0;border-bottom:1px solid rgba(128,128,128,.12)}
+.ch-sec:last-child{border-bottom:0}
+.ch-sec-t{font-size:14px;font-weight:800;margin-bottom:4px}
+.ch-row{font-size:13px;line-height:1.45;padding:2px 0}
+.ch-row-sub{font-size:12.5px;color:var(--quiet);line-height:1.5}
+.ch-tag{display:inline-block;background:var(--fill);border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700;color:var(--quiet)}
+.ch-lv{display:flex;justify-content:space-between;gap:10px;background:var(--fill);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px}
+.ch-lv-l{font-weight:700;color:var(--text)}
+.ch-lv-v{font-weight:800;text-align:right;line-height:1.35}
 </style>
 </head>
 <body>
@@ -270,7 +318,7 @@ body{
     <div class="cat-row-4">
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
-      <button class="cat-btn race-btn" id="c-race" onclick="switchCat('race')">🐎 경주마 픽</button>
+      <button class="cat-btn" id="c-chart" onclick="switchCat('chart')">📊 차트</button>
       <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
     </div>
     <div class="cat-row-4">
@@ -314,18 +362,58 @@ body{
     </div>
   </div>
 
-  <div id="view-race" class="hidden">
+  <div id="view-chart" class="hidden">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-        <h3 class="sec-title" style="margin:0">🐎 경주마 픽 <small style="font-size:12px;color:var(--quiet);font-weight:700">(업비트 + 빗썸 김치·중소형 알트)</small></h3>
-        <button class="chip" onclick="loadRacehorse(true)">🔄 새로고침</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <h3 class="sec-title" style="margin:0">📊 차트 <small id="ch-sub" style="font-size:12px;color:var(--quiet);font-weight:700"></small></h3>
+        <button class="chip" onclick="chartLoad(true)">🔄 새로고침</button>
       </div>
-      <div class="race-warn">⚠️ 고위험 초단타(경주마) — 9시 직후 반짝 급등주라 윗꼬리 물리기 쉬워요. +15% 이상 추격 금지 · 시가 이탈 시 짧은 칼손절 필수 (어르신/초보 비추천)</div>
-      <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin:8px 0 10px">🌅 <strong>장전 08:30~08:59</strong>엔 09:00 출발 전 압축 후보를 보여주고, <strong>08:50~08:59</strong>엔 최근 1분봉 거래대금이 직전 30분 평균의 2배 이상 늘거나 +0.5% 이상 오르는 종목에 <strong>🔥 출발 직전 꿈틀</strong> 배지를 달아 맨 위로 올려요. (08:30~08:49는 압축률 순)</div>
-      <div id="race-meta" style="font-size:13px;color:var(--quiet);line-height:1.45;margin-bottom:10px"></div>
-      <div id="race-loading" class="loading hidden">경주마 후보 포착 중... (10~30초 걸릴 수 있어요)</div>
-      <div id="race-body"></div>
+      <div class="search-row" style="margin-bottom:8px">
+        <input id="ch-q" class="search-input" placeholder="종목 검색 (예: 비트, 삼성, TSLA)" autocomplete="off" style="min-height:42px;padding:10px 14px;font-size:15px">
+        <button class="btn-primary" onclick="chartSearchGo()" style="min-height:42px;padding:0 16px;font-size:15px">이동</button>
+      </div>
+      <div class="ch-bar" id="ch-tf-strip"></div>
+      <div class="ch-bar" id="ch-layer-strip"></div>
+      <div class="ch-card">
+        <div class="ch-hud">
+          <div id="ch-hud-info" style="flex:1;min-width:0">터치/드래그 이동 · 차트 누르면 값 확인</div>
+          <div class="ch-zoom">
+            <button onclick="chartZoom(-1)">−</button>
+            <button onclick="chartZoom(1)">+</button>
+            <button onclick="chartZoom(0)">최신</button>
+          </div>
+        </div>
+        <div class="ch-wrap" id="ch-wrap">
+          <canvas id="ch-main"></canvas>
+          <canvas id="ch-sub" style="display:none"></canvas>
+          <div id="ch-extra" style="display:none"></div>
+          <div class="ch-pill" id="ch-load">갱신 중...</div>
+        </div>
+        <div class="ch-legend" id="ch-legend"></div>
+        <div class="ch-err" id="ch-err"></div>
+      </div>
+      <div class="ch-bar" id="ch-sub-strip" style="margin-top:10px;align-items:center"></div>
+      <div class="ch-summary" id="ch-summary"></div>
     </div>
+    <div class="card" id="ch-info-card" style="padding:14px 16px"></div>
+    <div class="card" id="ch-kr-flow" style="display:none;padding:14px 16px">
+      <h3 class="sec-title" style="margin:0 0 8px">🏢 외국인 · 기관 · 개인 큰손 수급 <small id="ch-kr-meta" style="font-size:12px;color:var(--quiet);font-weight:700">네이버 금융 일별 기준</small></h3>
+      <div class="ch-kv" id="ch-kr-kv"></div>
+      <div style="overflow-x:auto"><table class="ch-table" id="ch-kr-table"></table></div>
+    </div>
+    <details class="card" style="padding:14px 16px">
+      <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">📖 차트 보는 법 (눌러서 접기/펼치기)</summary>
+      <div style="margin-top:10px;font-size:12.5px;line-height:1.6;color:var(--quiet);display:flex;flex-direction:column;gap:8px">
+        <div><b style="color:var(--text)">1. 맥박 컬러 · 하단 모멘텀 띠</b><br>캔들 색이 지금 가격을 미는 힘을 보여줘요. <span style="color:#00B87C">초록</span> 상승 힘 · <span style="color:#E5484D">빨강</span> 하락 힘 · 회색은 힘 빠진 횡보 · <span style="color:#0E9BB8">하늘</span>은 너무 많이 빠져 반등 기대 · <span style="color:#D99A00">노랑</span>은 너무 올라 눌림 주의. 차트 맨 아래 띠 색으로 한눈에 봐요.</div>
+        <div><b style="color:var(--text)">2. 맥박선 2줄</b><br>얇은 실선은 지금 봉 추세선(이평선·VWAP 합침), 굵은 점선은 한 단계 큰 봉(상위봉) 추세선이에요. 둘 다 초록이면 진짜 상승, 둘 다 빨강이면 진짜 하락, 색이 다르면 속임수 조심! 굵고 진한 선은 거래량이 평소의 1.15배 이상 실린 움직임, 회색은 횡보(ADX 18 미만)예요.</div>
+        <div><b style="color:var(--text)">3. 맥박 트리거 (LONG / SHORT · ▲▼)</b><br>진한 <b style="color:#059669">LONG</b> / <b style="color:#E11D48">SHORT</b> 배지는 스윕·반전·과매도/과열 꺾임·다이버전스 중 2개 이상이 동시에 맞은 강한 자리예요. 작은 ▲▼는 스윕·반전 또는 두 맥박선과 캔들 색이 처음 일치한 첫 봉이에요.</div>
+        <div><b style="color:var(--text)">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>가격과 RSI가 반대로 움직이는 신호예요. <b>일반</b>은 추세 반전, <b>히든</b>은 추세 지속, <b>과장</b>은 이중 바닥·천장 반전이에요. 2중·3중으로 겹칠수록 신뢰도가 높고, ★는 RSI 30 이하/70 이상에서 나온 고신뢰 신호예요.</div>
+        <div><b style="color:var(--text)">5. 매물대(POC · VAH · VAL) · 핵심 지지·저항(R1~R6 / S1~S6)</b><br>노란 <b>POC</b>는 돈이 제일 많이 쌓인 가격, <b>VAL~VAH</b>는 거래량 70%가 몰린 경계예요. 지지·저항 선은 ★(2중)·★★(3중 이상)일수록 강한 벽이에요.</div>
+        <div><b style="color:var(--text)">6. 추세선 · 차트 모양 · 타점 · 청산 자석</b><br>기울어진 추세선은 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이에요. 차트 위 📐 이름은 17종 도형 패턴이에요. <b>1·2·3차 타점</b>(주황)은 살 자리, <b>손절가</b>(빨강)는 잘라낼 자리, <b>목표가</b>(초록)는 익절 자리예요. 코인은 위·아래 <b>청산 자석</b>(주황 띠)도 보여줘요.</div>
+        <div><b style="color:var(--text)">7. 한국주식 큰손 수급 (차트 아래)</b><br>외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율이에요. 외국인·기관이 함께 사면 힘이 실린 거예요.</div>
+        <div><b style="color:var(--text)">8. 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고, 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요.</div>
+      </div>
+    </details>
   </div>
 
   <div id="view-holds" class="hidden">
@@ -458,7 +546,7 @@ body{
       <div class="row-list">
         <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
           <span class="row-l">🌅 아침 단타 팁 (한국주식 · 코인)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>08:30~08:55 준비</strong> 밤사이 미국장(나스닥) 마감·관심 종목 타점만 체크 (장전 08:30~08:59 경주마 픽 압축 후보 · 08:50~08:59 🔥 꿈틀 체크, 8시대 프리마켓 패스)<br>• <strong>09:00~09:05 구경</strong> 코인 일봉 리셋·주식 개장 갭 흔들림 지나가기<br>• <strong>09:05~09:20 진입</strong> 방향 정해진 뒤 1·5분봉 1차 눌림에서 반등 신호 나올 때 진입</span>
+          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>08:30~08:55 준비</strong> 밤사이 미국장(나스닥) 마감·관심 종목 타점만 체크 (8시대 프리마켓 패스)<br>• <strong>09:00~09:05 구경</strong> 코인 일봉 리셋·주식 개장 갭 흔들림 지나가기<br>• <strong>09:05~09:20 진입</strong> 방향 정해진 뒤 1·5분봉 1차 눌림에서 반등 신호 나올 때 진입</span>
         </div>
         <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
           <span class="row-l">🇰🇷 한국주식 (09:00~15:30)</span>
@@ -643,7 +731,7 @@ function switchCat(cat){
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', paper:'c-paper', journal:'c-journal', alerts:'c-alerts', race:'c-race'};
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', paper:'c-paper', journal:'c-journal', alerts:'c-alerts', chart:'c-chart'};
   document.getElementById(idMap[cat]).classList.add('active');
 
   const isPick = (cat === 'scalp' || cat === 'swing');
@@ -652,22 +740,22 @@ function switchCat(cat){
   const isPaper = (cat === 'paper');
   const isJournal = (cat === 'journal');
   const isAlert = (cat === 'alerts');
-  const isRace = (cat === 'race');
-  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAuto || isPaper || isJournal || isAlert || isRace);
+  const isChart = (cat === 'chart');
+  document.getElementById('view-main').classList.toggle('hidden', isPick || isHold || isAuto || isPaper || isJournal || isAlert || isChart);
   document.getElementById('view-picks').classList.toggle('hidden', !isPick);
   document.getElementById('view-holds').classList.toggle('hidden', !isHold);
   document.getElementById('view-auto').classList.toggle('hidden', !isAuto);
   document.getElementById('view-paper').classList.toggle('hidden', !isPaper);
   document.getElementById('view-journal').classList.toggle('hidden', !isJournal);
   document.getElementById('view-alerts').classList.toggle('hidden', !isAlert);
-  document.getElementById('view-race').classList.toggle('hidden', !isRace);
+  document.getElementById('view-chart').classList.toggle('hidden', !isChart);
 
   if(isPick){
     document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : '오늘의 스윙 추천 (거래량 최상위)';
     if(!picksCache || !picksCache[currentPickSub]) loadPicks(false);
     else renderPicks();
-  } else if(isRace){
-    loadRacehorse(false);
+  } else if(isChart){
+    chartEnsure();
   } else if(isHold){
     renderHoldingsView();
   } else if(isAuto){
@@ -1062,12 +1150,10 @@ function renderPlanBox(){
 
   if(!m.split){
     const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
-    const entryTl = _tlUpInZone(lastData, currentMode, eMin, eMax);
-    const entryBase = m.entry_lbl || '1차 타점';
-    const entryLbl = entryTl ? _appendInParen(entryBase, ' · 📈 지지선 겹침') : entryBase;
+    const entryLbl = _cleanTajLabel(m.entry_lbl, '1차 타점');
     const hasBuy2 = !!m.buy2;
     const buy2Row = hasBuy2
-      ? `<div class="row-item"><span class="row-l">${m.buy2_lbl || '2차 타점'}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
+      ? `<div class="row-item"><span class="row-l">${_cleanTajLabel(m.buy2_lbl, '2차 타점')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
     const stopRows = hasBuy2
       ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
@@ -1084,14 +1170,9 @@ function renderPlanBox(){
       ${hasBuy2 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}`;
   } else {
-    const tlTag = (lbl, zoneVal) => {
-      const v = Number(zoneVal || 0);
-      const hit = v > 0 ? _tlUpInZone(lastData, currentMode, v, v) : null;
-      return hit ? _appendInParen(lbl || '', ' · 📈 지지선 겹침') : (lbl || '');
-    };
-    const buy1Lbl = tlTag(m.buy1_lbl || '1차 타점', z.buy1);
-    const buy2Lbl = tlTag(m.buy2_lbl || '2차 타점', z.buy2);
-    const buy3Lbl = tlTag(m.buy3_lbl || '3차 타점', z.buy3);
+    const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
+    const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
+    const buy3Lbl = _cleanTajLabel(m.buy3_lbl, '3차 타점');
     const buy3Html = m.buy3 ? `<div class="row-item"><span class="row-l">${buy3Lbl}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy3)}</span></div>` : '';
     const isSwingMode = (currentMode === 'swing');
     const t1Period = isSwingMode ? '1~2주' : (isBtc ? '수개월' : '보통 2주~2개월');
@@ -1481,6 +1562,13 @@ function renderWaveKeyLine(d, withTop){
   const top = withTop ? 'margin-top:10px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);' : '';
   return `<div id="wave-key-line" style="${top}font-size:13px;color:var(--text);line-height:1.65;${inner ? '' : 'display:none'}">${inner}</div>`;
 }
+// 타점 라벨은 '1차 타점' / '1차 타점(50%)' / '2차 타점(50%)' / '3차 타점'처럼 이름만 깔끔하게 (괄호 꼬리표 제거 · 2026-12-27)
+function _cleanTajLabel(lbl, fallback){
+  let s = String(lbl || fallback || '');
+  s = s.replace(/\s*\(([^()]*)\)/g, function(mm, inner){ return String(inner).trim() === '50%' ? '(50%)' : ''; });
+  s = s.replace(/\s+/g, ' ').trim();
+  return s || fallback || '';
+}
 // 매수존·목표가 카드: 기준 줄은 기본 풀이만 — 추세선은 아래 `📌 최종 지표 종합 정리` 한 줄에만 표시(중복 제거)
 function _appendInParen(lbl, extra){
   const s = String(lbl || '');
@@ -1663,7 +1751,7 @@ function renderResult(d){
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
-  const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙·경주마)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
+  const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
   body.innerHTML = `
     ${mktWarnHtml}
     ${mcapBoxHtml}
@@ -4214,7 +4302,7 @@ function renderPicks(){
           const pickRiskLine = pickRiskLineParts.length ? `<div style="font-size:12.5px;font-weight:800;color:${it.mcap_level==='ultra'?'var(--red)':'var(--amber)'};margin-top:4px;line-height:1.4">${pickRiskLineParts.join('<br>')}</div>` : '';
           const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
           const statusLine = it.status_txt ? `<div style="font-size:13px;font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
-          return `<button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
+          return `<div class="pick-row"><button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
               <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${pickExBadgeHtml}${pickKimchiHtml}${pickMcapHtml}${probBadge}</div>
               ${statusLine}
@@ -4225,7 +4313,7 @@ function renderPicks(){
               <div style="font-size:15px;font-weight:800">${it.price_txt}</div>
               <span class="badge ${up?'b-bull':'b-bear'}" style="margin-top:4px">${up?'+':''}${it.chg_pct}%</span>
             </div>
-          </button>`;
+          </button><button class="chip pick-chart-btn" onclick="openChartFromPick('${it.query}','${kind}','${currentCat}')">📊 차트 바로 보기</button></div>`;
         }).join('') : '<div style="font-size:14px;color:var(--quiet);padding:12px 0">지금 조건에 맞는 종목을 찾는 중이에요. 잠시 후 새로고침해 보세요.</div>'}
       </div>
     </div>`;
@@ -4241,7 +4329,7 @@ function openFromPick(q, kind){
   document.getElementById(idMap[currentCat]).classList.add('active');
   document.getElementById('view-main').classList.remove('hidden');
   document.getElementById('view-picks').classList.add('hidden');
-  document.getElementById('view-race').classList.add('hidden');
+  document.getElementById('view-chart').classList.add('hidden');
   document.getElementById('view-holds').classList.add('hidden');
   document.getElementById('view-auto').classList.add('hidden');
   document.getElementById('view-paper').classList.add('hidden');
@@ -4251,90 +4339,1656 @@ function openFromPick(q, kind){
 }
 
 // ---------------------------------------------------------------------------
-// 🐎 경주마 픽 (업비트 + 빗썸 김치·중소형 알트 고위험 초단타)
+// 📊 차트 탭 (올인원 수급 차트 + 타점 프로·효도타점 차트 기능)
 // ---------------------------------------------------------------------------
-let racehorseCache = null;
-let racehorseLoading = false;
+const CH_TFS = [['5m','5분'],['15m','15분'],['1h','1시간'],['4h','4시간'],['1d','일봉'],['1w','주봉'],['1M','월봉']];
+const CH_TFMODE = {'5m':'day','15m':'day','1h':'day','4h':'swing','1d':'swing','1w':'long','1M':'long'};
+const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
+const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
+const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
+const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보'],['tl','추세선'],['zone','타점'],['liq','청산 자석']];
+const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:true};
+let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
+  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], viewCount: 68, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
+(function(){ try{ const raw = localStorage.getItem('hyodo_chart_cfg_v1'); if(raw){ const c = JSON.parse(raw);
+  if(c && c.layers) CH.layers = Object.assign({}, CH_DEF_LAYERS, c.layers);
+  if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
+  if(Array.isArray(c.subs)) CH.subs = c.subs.filter(x => CH_SUBS.some(s => s[0] === x));
+} }catch(_){}})();
+function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs})); }catch(_){} }
+function _chEl(id){ return document.getElementById(id); }
+function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
+function _chMode(){ return CH_TFMODE[CH.tf] || 'day'; }
+function chFmtP(v){
+  if(v === null || v === undefined || !isFinite(v)) return '-';
+  if(CH.cur === 'KRW'){
+    const av = Math.abs(v);
+    if(av >= 100) return Math.round(v).toLocaleString('ko-KR');
+    if(av >= 1) return v.toFixed(2);
+    return v.toFixed(4);
+  }
+  const av = Math.abs(v);
+  if(av >= 1000) return v.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1});
+  if(av >= 10) return v.toFixed(2);
+  if(av >= 1) return v.toFixed(3);
+  if(av >= 0.01) return v.toFixed(5);
+  return v.toFixed(7);
+}
+function chFmtTime(t){
+  const s = String(t || '');
+  const dp = s.split(' ')[0].split('-');
+  const mo = dp[1] ? Number(dp[1]) : 0, da = dp[2] ? Number(dp[2]) : 0;
+  const hm = s.indexOf(' ') >= 0 ? s.split(' ')[1] : '';
+  if(['1d','1w','1M'].indexOf(CH.tf) >= 0) return mo + '/' + da;
+  return mo + '/' + da + (hm ? (' ' + hm) : '');
+}
+function chFmtBig(v){
+  const n = Number(v) || 0, av = Math.abs(n);
+  if(av >= 1e9) return (n / 1e9).toFixed(1) + 'B';
+  if(av >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if(av >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return String(Math.round(n));
+}
 
-async function loadRacehorse(force){
-  const loadEl = document.getElementById('race-loading');
-  const bodyEl = document.getElementById('race-body');
-  if(!loadEl || !bodyEl) return;
-  if(racehorseLoading) return;
-  if(!force && racehorseCache && (Date.now() - racehorseCache.ts) < 25000){ renderRacehorse(); return; }
-  racehorseLoading = true;
-  loadEl.classList.remove('hidden');
-  try{
-    const res = await fetch('api/racehorse' + (force ? '?fresh=1' : ''));
-    const js = await res.json();
-    if(js.ok){ racehorseCache = { ts: Date.now(), data: js }; renderRacehorse(); }
-    else bodyEl.innerHTML = `<div class="err-box">${js.error || '경주마 후보를 불러오지 못했어요.'}</div>`;
-  }catch(e){
-    bodyEl.innerHTML = `<div class="err-box">경주마 후보를 불러오지 못했어요. 새로고침을 눌러 주세요.</div>`;
-  }finally{
-    racehorseLoading = false;
-    loadEl.classList.add('hidden');
+// ===== 지표 계산 (올인원 수급 차트 이식) =====
+function chSMA(arr, p){
+  const out = new Array(arr.length).fill(null);
+  let sum = 0;
+  for(let i=0;i<arr.length;i++){
+    sum += arr[i];
+    if(i >= p) sum -= arr[i-p];
+    if(i >= p-1) out[i] = sum / p;
+  }
+  return out;
+}
+function chEMA(arr, p){
+  const out = new Array(arr.length).fill(null);
+  if(arr.length < p) return out;
+  const k = 2 / (p + 1);
+  let e = 0;
+  for(let i=0;i<p;i++) e += arr[i];
+  e /= p;
+  out[p-1] = e;
+  for(let i=p;i<arr.length;i++){ e = arr[i]*k + e*(1-k); out[i] = e; }
+  return out;
+}
+function chStd(arr, sma, p){
+  const out = new Array(arr.length).fill(null);
+  for(let i=p-1;i<arr.length;i++){
+    const m = sma[i];
+    let s = 0;
+    for(let j=i-p+1;j<=i;j++){ const d = arr[j]-m; s += d*d; }
+    out[i] = Math.sqrt(s/p);
+  }
+  return out;
+}
+function chATR(cs, p){
+  p = p || 14;
+  const n = cs.length, tr = new Array(n).fill(0);
+  for(let i=0;i<n;i++){
+    const h=cs[i][2], l=cs[i][3];
+    if(i===0) tr[i] = h-l;
+    else { const pc = cs[i-1][4]; tr[i] = Math.max(h-l, Math.abs(h-pc), Math.abs(l-pc)); }
+  }
+  const out = new Array(n).fill(null);
+  if(n < p) return out;
+  let sum = 0;
+  for(let i=0;i<p;i++) sum += tr[i];
+  out[p-1] = sum / p;
+  for(let i=p;i<n;i++) out[i] = (out[i-1]*(p-1) + tr[i]) / p;
+  return out;
+}
+function chRSI(cl, p){
+  p = p || 14;
+  const n = cl.length, out = new Array(n).fill(null);
+  if(n <= p) return out;
+  let g=0, l=0;
+  for(let i=1;i<=p;i++){ const d = cl[i]-cl[i-1]; if(d>0) g+=d; else l-=d; }
+  let ag=g/p, al=l/p;
+  out[p] = al===0 ? 100 : 100 - 100/(1+ag/al);
+  for(let i=p+1;i<n;i++){
+    const d = cl[i]-cl[i-1];
+    ag = (ag*(p-1) + (d>0?d:0)) / p;
+    al = (al*(p-1) + (d<0?-d:0)) / p;
+    out[i] = al===0 ? 100 : 100 - 100/(1+ag/al);
+  }
+  return out;
+}
+function chCCI(cs, p){
+  p = p || 20;
+  const n = cs.length, tp = cs.map(c => (c[2]+c[3]+c[4])/3);
+  const out = new Array(n).fill(null);
+  for(let i=p-1;i<n;i++){
+    let s=0; for(let j=i-p+1;j<=i;j++) s+=tp[j];
+    const m = s/p;
+    let md=0; for(let j=i-p+1;j<=i;j++) md+=Math.abs(tp[j]-m);
+    md /= p;
+    out[i] = md===0 ? 0 : (tp[i]-m)/(0.015*md);
+  }
+  return out;
+}
+function chMACD(cl, f, s, sp){
+  f = f || 12; s = s || 26; sp = sp || 9;
+  const e1 = chEMA(cl, f), e2 = chEMA(cl, s);
+  const line = cl.map((_, i) => (e1[i]!==null && e2[i]!==null) ? e1[i]-e2[i] : null);
+  const validIdx = line.findIndex(v => v !== null);
+  const sig = new Array(cl.length).fill(null);
+  const hist = new Array(cl.length).fill(null);
+  if(validIdx >= 0){
+    const sub = line.slice(validIdx).map(v => v || 0);
+    const sSub = chEMA(sub, sp);
+    for(let i=0;i<sSub.length;i++){
+      if(sSub[i]!==null){ sig[validIdx+i] = sSub[i]; hist[validIdx+i] = line[validIdx+i] - sSub[i]; }
+    }
+  }
+  return {line: line, sig: sig, hist: hist};
+}
+function chStochSlow(cs, kp, ks, dp){
+  const n = cs.length, fast = new Array(n).fill(null);
+  for(let i = kp - 1; i < n; i++){
+    let lo = Infinity, hi = -Infinity;
+    for(let j = i - kp + 1; j <= i; j++){ if(cs[j][3] < lo) lo = cs[j][3]; if(cs[j][2] > hi) hi = cs[j][2]; }
+    fast[i] = hi === lo ? 50 : (cs[i][4] - lo) / (hi - lo) * 100;
+  }
+  const k = chSMA(fast.map(v => v === null ? 0 : v), ks);
+  for(let i = 0; i < kp - 1 + ks - 1; i++) k[i] = null;
+  const d = chSMA(k.map(v => v === null ? 0 : v), dp);
+  for(let i = 0; i < kp - 1 + ks - 1 + dp - 1; i++) d[i] = null;
+  return {k: k, d: d};
+}
+function chMFI(cs, p){
+  p = p || 14;
+  const n=cs.length, out=new Array(n).fill(null);
+  const tp=cs.map(c=>(c[2]+c[3]+c[4])/3);
+  for(let i=p;i<n;i++){
+    let pos=0, neg=0;
+    for(let j=i-p+1;j<=i;j++){
+      const mf = tp[j]*cs[j][5];
+      if(tp[j]>=tp[j-1]) pos+=mf; else neg+=mf;
+    }
+    out[i] = neg===0 ? 100 : 100 - 100/(1+pos/neg);
+  }
+  return out;
+}
+function chADX(cs, p){
+  p = p || 14;
+  const n=cs.length, adx=new Array(n).fill(null), pdi=new Array(n).fill(null), mdi=new Array(n).fill(null);
+  if(n <= p*2) return {adx:adx, pdi:pdi, mdi:mdi};
+  const tr=[0], pdm=[0], mdm=[0];
+  for(let i=1;i<n;i++){
+    const up = cs[i][2]-cs[i-1][2], dn = cs[i-1][3]-cs[i][3];
+    pdm.push(up>dn && up>0 ? up : 0);
+    mdm.push(dn>up && dn>0 ? dn : 0);
+    tr.push(Math.max(cs[i][2]-cs[i][3], Math.abs(cs[i][2]-cs[i-1][4]), Math.abs(cs[i][3]-cs[i-1][4])));
+  }
+  let str=0, sp=0, sm=0;
+  for(let i=1;i<=p;i++){ str+=tr[i]; sp+=pdm[i]; sm+=mdm[i]; }
+  const dx = new Array(n).fill(null);
+  for(let i=p;i<n;i++){
+    if(i>p){
+      str = str - str/p + tr[i];
+      sp = sp - sp/p + pdm[i];
+      sm = sm - sm/p + mdm[i];
+    }
+    const pi = str>0 ? 100*sp/str : 0;
+    const mi = str>0 ? 100*sm/str : 0;
+    pdi[i]=pi; mdi[i]=mi;
+    dx[i] = (pi+mi)>0 ? 100*Math.abs(pi-mi)/(pi+mi) : 0;
+  }
+  let sdx=0, cnt=0;
+  for(let i=p;i<p*2;i++){ if(dx[i]!==null){sdx+=dx[i];cnt++;} }
+  if(cnt>0){
+    adx[p*2-1] = sdx/cnt;
+    for(let i=p*2;i<n;i++) adx[i] = (adx[i-1]*(p-1) + (dx[i]||0))/p;
+  }
+  return {adx:adx, pdi:pdi, mdi:mdi};
+}
+function chSupertrend(cs, p, mult){
+  p = p || 10; mult = mult || 3.0;
+  const n=cs.length, atr=chATR(cs, p);
+  const val=new Array(n).fill(null), dir=new Array(n).fill(0);
+  let up=0, dn=0, d=1;
+  for(let i=0;i<n;i++){
+    if(atr[i]===null) continue;
+    const hl2 = (cs[i][2]+cs[i][3])/2;
+    const bu = hl2 + mult*atr[i], bd = hl2 - mult*atr[i];
+    if(i===0 || val[i-1]===null){ up=bu; dn=bd; d=1; val[i]=dn; dir[i]=1; continue; }
+    const pc = cs[i-1][4];
+    up = (bu < up || pc > up) ? bu : up;
+    dn = (bd > dn || pc < dn) ? bd : dn;
+    if(d===1 && cs[i][4] < dn) d = -1;
+    else if(d===-1 && cs[i][4] > up) d = 1;
+    dir[i] = d;
+    val[i] = d===1 ? dn : up;
+  }
+  return {val: val, dir: dir};
+}
+function chVWAP(cs){
+  let pv=0, vv=0;
+  return cs.map(c => {
+    const tp=(c[2]+c[3]+c[4])/3, v=c[5]||0;
+    pv += tp*v; vv += v;
+    return vv>0 ? pv/vv : c[4];
+  });
+}
+function chOBV(cs){
+  const out=[0];
+  for(let i=1;i<cs.length;i++){
+    const prev=out[i-1];
+    if(cs[i][4]>cs[i-1][4]) out.push(prev+cs[i][5]);
+    else if(cs[i][4]<cs[i-1][4]) out.push(prev-cs[i][5]);
+    else out.push(prev);
+  }
+  return out;
+}
+function chCVD(cs){
+  let cum=0;
+  return cs.map(c => {
+    const rng = c[2]-c[3];
+    const delta = rng>0 ? ((c[4]-c[3]) - (c[2]-c[4])) / rng * c[5] : 0;
+    cum += delta;
+    return cum;
+  });
+}
+
+function chCompute(){
+  const cs = CH.rows;
+  if(!cs.length){ CH.ind = null; return; }
+  const n = cs.length;
+  const cl = cs.map(c => c[4]);
+  const vol = cs.map(c => c[5]);
+  const ma5 = chSMA(cl, 5), ma10 = chSMA(cl, 10), ma20 = chSMA(cl, 20), ma60 = chSMA(cl, 60), ma120 = chSMA(cl, 120), ma200 = chSMA(cl, 200);
+  const e9 = chEMA(cl, 9), e20 = chEMA(cl, 20), e34 = chEMA(cl, 34), e50 = chEMA(cl, 50), e100 = chEMA(cl, 100), e200 = chEMA(cl, 200);
+  const std20 = chStd(cl, ma20, 20);
+  const bbU = ma20.map((m,i)=>m!==null&&std20[i]!==null?m+2*std20[i]:null);
+  const bbL = ma20.map((m,i)=>m!==null&&std20[i]!==null?m-2*std20[i]:null);
+  const atr = chATR(cs, 14), atr20 = chATR(cs, 20);
+  const kcU = e20.map((m,i)=>m!==null&&atr20[i]!==null?m+1.5*atr20[i]:null);
+  const kcL = e20.map((m,i)=>m!==null&&atr20[i]!==null?m-1.5*atr20[i]:null);
+  const st = chSupertrend(cs, 10, 3.0);
+  const vwap = chVWAP(cs);
+  const rsi = chRSI(cl, 14);
+  const cci = chCCI(cs, 20), cci14 = chCCI(cs, 14);
+  const macd = chMACD(cl);
+  const stoch3 = {s5: chStochSlow(cs, 5, 3, 3), s10: chStochSlow(cs, 10, 6, 6), s20: chStochSlow(cs, 20, 12, 12)};
+  const mfi = chMFI(cs, 14);
+  const adx = chADX(cs, 14);
+  const obv = chOBV(cs), cvd = chCVD(cs);
+  const volSma = chSMA(vol, 20);
+
+  // 스윕·반전 신호 · 캔들 색 상태
+  const ugaSig = new Array(n).fill(0);
+  const atroSig = new Array(n).fill(0);
+  const barMood = new Array(n).fill(0);
+  for(let i=20;i<n;i++){
+    const c=cs[i], o=c[1], h=c[2], l=c[3], clv=c[4], v=c[5];
+    const vs = volSma[i] || 1;
+    const vSpike = v > vs * 1.45;
+    let prevHi=-Infinity, prevLo=Infinity;
+    for(let j=i-15;j<i;j++){ if(cs[j][2]>prevHi) prevHi=cs[j][2]; if(cs[j][3]<prevLo) prevLo=cs[j][3]; }
+    const bullClose = clv > o, bearClose = clv < o;
+    if(l < prevLo && clv > prevLo && bullClose && vSpike) ugaSig[i] = 1;
+    else if(h > prevHi && clv < prevHi && bearClose && vSpike) ugaSig[i] = -1;
+    else if(clv > prevHi && v > vs * 1.8 && bullClose) ugaSig[i] = 2;
+    else if(clv < prevLo && v > vs * 1.8 && bearClose) ugaSig[i] = -2;
+    const r = rsi[i], cc = cci[i];
+    if(r!==null && cc!==null && bbL[i]!==null && bbU[i]!==null){
+      if((l <= bbL[i] || (kcL[i]!==null && l <= kcL[i])) && r < 34 && cc < -110 && bullClose) atroSig[i] = 1;
+      if((h >= bbU[i] || (kcU[i]!==null && h >= kcU[i])) && r > 66 && cc > 110 && bearClose) atroSig[i] = -1;
+    }
+    if(ugaSig[i] > 0 || (st.dir[i]===1 && vSpike && bullClose)) barMood[i] = 2;
+    else if(ugaSig[i] < 0 || (st.dir[i]===-1 && vSpike && bearClose)) barMood[i] = -2;
+    else if(atroSig[i] === 1 || (r!==null && r < 30)) barMood[i] = 1;
+    else if(atroSig[i] === -1 || (r!==null && r > 70)) barMood[i] = -1;
+  }
+
+  // 다이버전스 3종(일반·과장·히든) + 중첩 + ★
+  const divs = [];
+  const pivL = [], pivH = [];
+  for(let i=5;i<n-3;i++){
+    if(rsi[i]===null) continue;
+    let isL=true, isH=true;
+    for(let j=i-4;j<=i+3;j++){
+      if(j===i) continue;
+      if(cs[j][3] <= cs[i][3]) isL=false;
+      if(cs[j][2] >= cs[i][2]) isH=false;
+    }
+    if(isL) pivL.push(i);
+    if(isH) pivH.push(i);
+  }
+  const rsiExt = (idx, isLow) => {
+    let best = rsi[idx], bi = idx;
+    for(let j=Math.max(0,idx-1); j<=Math.min(n-1,idx+1); j++){
+      const rv = rsi[j]; if(rv===null||rv===undefined) continue;
+      if(best===null || (isLow ? rv < best : rv > best)){ best = rv; bi = j; }
+    }
+    return {v: best, i: bi};
+  };
+  const clearBetween = (a, b, isLow) => {
+    const lim = isLow ? Math.min(cs[a][3], cs[b][3]) * 0.9995 : Math.max(cs[a][2], cs[b][2]) * 1.0005;
+    for(let j=a+1;j<b;j++){ if(isLow ? cs[j][3] < lim : cs[j][2] > lim) return false; }
+    return true;
+  };
+  let lastRegBull = -999, bullStreak = 0;
+  for(let k=1;k<pivL.length;k++){
+    const a=pivL[k-1], b=pivL[k];
+    if(b-a < 7 || b-a > 60){ bullStreak = 0; continue; }
+    if(!clearBetween(a, b, true)){ bullStreak = 0; continue; }
+    const ra = rsiExt(a, true), rb = rsiExt(b, true);
+    if(ra.v===null || rb.v===null) continue;
+    const pTol = Math.abs(cs[b][3] - cs[a][3]) / Math.max(cs[a][3], 1e-9);
+    const strong = ra.v <= 30 || rb.v <= 30;
+    const star = strong ? '★' : '';
+    if(cs[b][3] < cs[a][3] && rb.v > ra.v + 4 && Math.min(ra.v, rb.v) <= 45){
+      bullStreak = (lastRegBull === a) ? bullStreak + 1 : 1;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'bull', strong:strong, streak:bullStreak, lbl: bullStreak >= 2 ? (bullStreak + '중 상승' + star) : ('상승 다이버' + star)});
+      lastRegBull = b;
+    } else if(pTol <= 0.001 && rb.v > ra.v + 4 && Math.min(ra.v, rb.v) <= 40){
+      bullStreak = (lastRegBull === a) ? bullStreak + 1 : 1;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'exbull', strong:strong, streak:bullStreak, lbl: bullStreak >= 2 ? (bullStreak + '중 상승' + star) : ('과장 상승' + star)});
+      lastRegBull = b;
+    } else if(cs[b][3] > cs[a][3] && rb.v < ra.v - 4 && Math.min(ra.v, rb.v) <= 50){
+      bullStreak = 0;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'hbull', strong:false, streak:0, lbl:'히든 상승'});
+    } else bullStreak = 0;
+  }
+  let lastRegBear = -999, bearStreak = 0;
+  for(let k=1;k<pivH.length;k++){
+    const a=pivH[k-1], b=pivH[k];
+    if(b-a < 7 || b-a > 60){ bearStreak = 0; continue; }
+    if(!clearBetween(a, b, false)){ bearStreak = 0; continue; }
+    const ra = rsiExt(a, false), rb = rsiExt(b, false);
+    if(ra.v===null || rb.v===null) continue;
+    const pTol = Math.abs(cs[b][2] - cs[a][2]) / Math.max(cs[a][2], 1e-9);
+    const strong = ra.v >= 70 || rb.v >= 70;
+    const star = strong ? '★' : '';
+    if(cs[b][2] > cs[a][2] && rb.v < ra.v - 4 && Math.max(ra.v, rb.v) >= 55){
+      bearStreak = (lastRegBear === a) ? bearStreak + 1 : 1;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'bear', strong:strong, streak:bearStreak, lbl: bearStreak >= 2 ? (bearStreak + '중 하락' + star) : ('하락 다이버' + star)});
+      lastRegBear = b;
+    } else if(pTol <= 0.001 && rb.v < ra.v - 4 && Math.max(ra.v, rb.v) >= 60){
+      bearStreak = (lastRegBear === a) ? bearStreak + 1 : 1;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'exbear', strong:strong, streak:bearStreak, lbl: bearStreak >= 2 ? (bearStreak + '중 하락' + star) : ('과장 하락' + star)});
+      lastRegBear = b;
+    } else if(cs[b][2] < cs[a][2] && rb.v > ra.v + 4 && Math.max(ra.v, rb.v) >= 50){
+      bearStreak = 0;
+      divs.push({a:a, b:b, ra: ra.i, rb: rb.i, type:'hbear', strong:false, streak:0, lbl:'히든 하락'});
+    } else bearStreak = 0;
+  }
+
+  // 최근 120봉 피보 되돌림·확산
+  const fibStart = Math.max(0, n-120);
+  const fibSlice = cs.slice(fibStart);
+  let fHi=-Infinity, fLo=Infinity;
+  for(let k=0;k<fibSlice.length;k++){
+    const c = fibSlice[k];
+    if(c[2]>fHi) fHi=c[2];
+    if(c[3]<fLo) fLo=c[3];
+  }
+  const fRng = Math.max(fHi - fLo, 1e-9);
+  const fib = {hi:fHi, lo:fLo, levels:[0,0.236,0.382,0.5,0.618,0.786,1].map(r=>({r:r, p:fHi-fRng*r}))};
+  const expRatios = [1.272, 1.414, 1.618, 2.0, 2.618];
+  const fibExp = {
+    up: expRatios.map(r => ({r:r, p: fHi + fRng * (r - 1)})),
+    dn: expRatios.map(r => ({r:r, p: Math.max(0, fLo - fRng * (r - 1))}))
+  };
+  // 추세기반 피보 (A→B→C 교대 피벗)
+  const pivs = [];
+  const pw = 4;
+  for(let i=Math.max(pw, n-140); i<n-pw; i++){
+    let isH=true, isL=true;
+    for(let j=i-pw; j<=i+pw; j++){
+      if(j===i) continue;
+      if(cs[j][2] >= cs[i][2]) isH=false;
+      if(cs[j][3] <= cs[i][3]) isL=false;
+    }
+    if(isH){
+      const last = pivs[pivs.length-1];
+      if(!last || last.t !== 'H') pivs.push({i:i, p:cs[i][2], t:'H'});
+      else if(cs[i][2] > last.p){ last.i=i; last.p=cs[i][2]; }
+    } else if(isL){
+      const last = pivs[pivs.length-1];
+      if(!last || last.t !== 'L') pivs.push({i:i, p:cs[i][3], t:'L'});
+      else if(cs[i][3] < last.p){ last.i=i; last.p=cs[i][3]; }
+    }
+  }
+  let fibTb = null;
+  if(pivs.length >= 3){
+    const A = pivs[pivs.length-3], B = pivs[pivs.length-2], C = pivs[pivs.length-1];
+    const wave = Math.abs(B.p - A.p);
+    if(wave > 0){
+      const dir = (A.t === 'L' && B.t === 'H' && C.t === 'L') ? 1 : ((A.t === 'H' && B.t === 'L' && C.t === 'H') ? -1 : 0);
+      if(dir !== 0){
+        fibTb = {A:A, B:B, C:C, dir:dir, levels: [0.618, 1.0, 1.272, 1.618, 2.618].map(r => ({r:r, p: C.p + dir * wave * r})).filter(lv => lv.p > 0)};
+      }
+    }
+  }
+
+  // 맥박선 (현재봉 가중 밴드 + 상위봉 MTF 점선)
+  const tMid = cl.map((_,i) => {
+    const pairs = [
+      [ma5[i], 0.5], [ma10[i], 0.7], [ma20[i], 1.5], [ma60[i], 1.2], [ma120[i], 1.0], [ma200[i], 1.0],
+      [e20[i], 1.5], [e50[i], 1.2], [e200[i], 1.0], [vwap[i], 1.8]
+    ];
+    let sum = 0, wsum = 0;
+    for(const pv of pairs){
+      const v = pv[0], wt = pv[1];
+      if(v !== null && v !== undefined && isFinite(v)){ sum += v * wt; wsum += wt; }
+    }
+    return wsum > 0 ? sum / wsum : null;
+  });
+  const tVolStrong = cl.map((_,i) => (volSma[i] !== null && volSma[i] > 0 && vol[i] >= volSma[i] * 1.15));
+  const tDir = cl.map((_,i) => {
+    if(adx.adx[i] !== null && adx.adx[i] < 18) return 0;
+    let s = 0;
+    if(st.dir[i] === 1) s += 2; else if(st.dir[i] === -1) s -= 2;
+    if(ma20[i]!==null && ma60[i]!==null) s += (ma20[i] > ma60[i] ? 1 : -1);
+    if(ma60[i]!==null && ma120[i]!==null) s += (ma60[i] > ma120[i] ? 1 : -1);
+    if(e20[i]!==null && e50[i]!==null) s += (e20[i] > e50[i] ? 1 : -1);
+    if(e50[i]!==null && e200[i]!==null) s += (e50[i] > e200[i] ? 1 : -1);
+    return s > 0 ? 1 : (s < 0 ? -1 : 0);
+  });
+  const mtfMultMap = {'5m':3, '15m':4, '1h':4, '4h':6, '1d':7, '1w':4, '1M':3};
+  const mtfLabelMap = {'5m':'15m', '15m':'1시간', '1h':'4시간', '4h':'일봉', '1d':'주봉', '1w':'월봉', '1M':'분기'};
+  const mtfMult = mtfMultMap[CH.tf] || 4;
+  const mtfLbl = mtfLabelMap[CH.tf] || '상위봉';
+  const tMidMtf = chEMA(tMid.map((v,i)=>v!==null?v:cl[i]), Math.min(80, Math.max(12, Math.round(12 * mtfMult))));
+  const tDirMtf = tMidMtf.map((v,i) => {
+    if(v === null || i < 2 || tMidMtf[i-2] === null) return 0;
+    return v > tMidMtf[i-2] ? 1 : (v < tMidMtf[i-2] ? -1 : 0);
+  });
+
+  // 맥박 모멘텀 (-100..+100)
+  const comboMom = new Array(n).fill(null);
+  for(let i=0;i<n;i++){
+    let sum=0, cnt=0;
+    if(rsi[i]!==null){ sum += (rsi[i]-50)*2; cnt++; }
+    if(cci[i]!==null){ sum += Math.max(-100, Math.min(100, cci[i]*0.5)); cnt++; }
+    if(mfi[i]!==null){ sum += (mfi[i]-50)*2; cnt++; }
+    if(macd.hist[i]!==null && atr[i]!==null && atr[i]>0){ sum += Math.max(-100, Math.min(100, macd.hist[i]/atr[i]*120)); cnt++; }
+    if(cnt > 0) comboMom[i] = sum / cnt;
+  }
+
+  // 맥박 트리거 (2개↑ 동시 충족)
+  const sigMarks = [];
+  for(let i=20;i<n;i++){
+    let bull=0, bear=0;
+    const tagsB=[], tagsS=[];
+    if(ugaSig[i] > 0){ bull++; tagsB.push('스윕'); }
+    if(ugaSig[i] < 0){ bear++; tagsS.push('스윕'); }
+    if(atroSig[i] === 1){ bull++; tagsB.push('반전'); }
+    if(atroSig[i] === -1){ bear++; tagsS.push('반전'); }
+    if(comboMom[i]!==null && comboMom[i-1]!==null){
+      if(comboMom[i-1] < -45 && comboMom[i] > comboMom[i-1] + 6){ bull++; tagsB.push('과매도'); }
+      if(comboMom[i-1] > 45 && comboMom[i] < comboMom[i-1] - 6){ bear++; tagsS.push('과열'); }
+    }
+    if(divs.some(d => d.b === i && d.type.indexOf('bull') >= 0)){ bull++; tagsB.push('다이버'); }
+    if(divs.some(d => d.b === i && d.type.indexOf('bear') >= 0)){ bear++; tagsS.push('다이버'); }
+    const lastMark = sigMarks[sigMarks.length-1];
+    if(lastMark && i - lastMark.i < 5) continue;
+    if(bull >= 2 && bull > bear) sigMarks.push({i:i, side:'L', txt:'LONG', reason:tagsB.join('+')});
+    else if(bear >= 2 && bear > bull) sigMarks.push({i:i, side:'S', txt:'SHORT', reason:tagsS.join('+')});
+  }
+  const pulseAlign = new Array(n).fill(0);
+  const pulseBull = i => {
+    if(i < 2 || tDir[i] !== 1 || tDirMtf[i] !== 1) return false;
+    const cm = comboMom[i], mood = barMood[i];
+    return mood === 2 || (mood !== -2 && cm !== null && cm >= 12 && cm < 45);
+  };
+  const pulseBear = i => {
+    if(i < 2 || tDir[i] !== -1 || tDirMtf[i] !== -1) return false;
+    const cm = comboMom[i], mood = barMood[i];
+    return mood === -2 || (mood !== 2 && cm !== null && cm <= -12 && cm > -45);
+  };
+  for(let i=20;i<n;i++){
+    if(pulseBull(i) && !pulseBull(i-1) && !pulseBull(i-2) && !pulseBull(i-3)) pulseAlign[i] = 1;
+    else if(pulseBear(i) && !pulseBear(i-1) && !pulseBear(i-2) && !pulseBear(i-3)) pulseAlign[i] = -1;
+  }
+
+  // 핵심 지지·저항 (피보 + 매물대 + 파동 스윙 + 보조 요인 병합)
+  const lpNow = cl[n-1];
+  const zoneCands = [];
+  for(const lv of fib.levels){
+    if(lv.r === 0 || lv.r === 1) continue;
+    zoneCands.push({p: lv.p, w: (lv.r===0.618||lv.r===0.5) ? 3 : 2, tag: '피보 ' + lv.r});
+  }
+  for(const lv of [].concat(fibExp.up, fibExp.dn)){
+    if(lv.r === 1.272 || lv.r === 1.618) zoneCands.push({p: lv.p, w: lv.r===1.618 ? 2.6 : 2.0, tag: '확산 ' + lv.r});
+  }
+  if(fibTb){
+    for(const lv of fibTb.levels){
+      if(lv.r === 1.0 || lv.r === 1.272 || lv.r === 1.618) zoneCands.push({p: lv.p, w: lv.r===1.618 ? 3.0 : 2.4, tag: '추세 ' + lv.r});
+    }
+  }
+  const bins = 20;
+  const bVol = new Array(bins).fill(0);
+  for(let i=Math.max(0,n-120);i<n;i++){
+    const idx = Math.min(bins-1, Math.max(0, Math.floor((cs[i][4]-fLo)/Math.max(fHi-fLo,1e-9)*bins)));
+    bVol[idx] += cs[i][5];
+  }
+  let maxBv = 1; for(let b=0;b<bins;b++) if(bVol[b] > maxBv) maxBv = bVol[b];
+  let totalBv = 0; for(let b=0;b<bins;b++) totalBv += bVol[b]; if(!totalBv) totalBv = 1;
+  const pocIdx = bVol.indexOf(maxBv);
+  let vaLo = pocIdx, vaHi = pocIdx, vaSum = bVol[pocIdx];
+  while(vaSum < totalBv * 0.70 && (vaLo > 0 || vaHi < bins - 1)){
+    const upV = vaHi < bins - 1 ? bVol[vaHi + 1] : -1;
+    const dnV = vaLo > 0 ? bVol[vaLo - 1] : -1;
+    if(upV >= dnV && vaHi < bins - 1){ vaHi++; vaSum += bVol[vaHi]; }
+    else if(vaLo > 0){ vaLo--; vaSum += bVol[vaLo]; }
+    else break;
+  }
+  const vpArea = {
+    poc: fLo + (pocIdx + 0.5) / bins * (fHi - fLo),
+    vah: fLo + (vaHi + 1.0) / bins * (fHi - fLo),
+    val: fLo + (vaLo) / bins * (fHi - fLo)
+  };
+  for(let b=0;b<bins;b++){
+    if(bVol[b] >= maxBv * 0.65) zoneCands.push({p: fLo + (b+0.5)/bins*(fHi-fLo), w: 2.5, tag: '매물'});
+  }
+  const pStart = Math.max(4, n - 140), pEnd = n - 4;
+  const swHighs = [], swLows = [];
+  for(let i = pStart; i < pEnd; i++){
+    let isH = true, isL = true;
+    for(let k = i - 4; k <= i + 4; k++){
+      if(k === i) continue;
+      if(cs[k][2] >= cs[i][2]) isH = false;
+      if(cs[k][3] <= cs[i][3]) isL = false;
+    }
+    if(isH) swHighs.push(cs[i][2]);
+    if(isL) swLows.push(cs[i][3]);
+  }
+  swHighs.slice(-4).forEach(p => zoneCands.push({p:p, w: 2.2, tag: '파동고'}));
+  swLows.slice(-4).forEach(p => zoneCands.push({p:p, w: 2.2, tag: '파동저'}));
+  const auxLook = Math.min(n, 96);
+  let pdh = -Infinity, pdl = Infinity;
+  for(let i = Math.max(0, n - auxLook); i < n - 1; i++){
+    if(cs[i][2] > pdh) pdh = cs[i][2];
+    if(cs[i][3] < pdl) pdl = cs[i][3];
+  }
+  if(isFinite(pdh)) zoneCands.push({p: pdh, w: 0.9, tag: '전고'});
+  if(isFinite(pdl)) zoneCands.push({p: pdl, w: 0.9, tag: '전저'});
+  const dOpen = cs[Math.max(0, n - Math.min(n, 24))][1];
+  if(isFinite(dOpen)) zoneCands.push({p: dOpen, w: 0.7, tag: '시가'});
+  if(vwap[n-1] !== null && isFinite(vwap[n-1])) zoneCands.push({p: vwap[n-1], w: 0.9, tag: 'VWAP'});
+  const mag = lpNow >= 10000 ? 1000 : (lpNow >= 1000 ? 100 : (lpNow >= 100 ? 10 : (lpNow >= 10 ? 1 : (lpNow >= 1 ? 0.1 : 0.01))));
+  const rnDn = Math.floor(lpNow / mag) * mag, rnUp = rnDn + mag;
+  zoneCands.push({p: rnDn, w: 0.7, tag: '라운드'});
+  zoneCands.push({p: rnUp, w: 0.7, tag: '라운드'});
+  zoneCands.sort((a,b) => a.p - b.p);
+  const merged = [];
+  for(const z of zoneCands){
+    const prev = merged[merged.length-1];
+    if(prev && Math.abs(z.p - prev.p) / lpNow < 0.0065){
+      const tw = prev.w + z.w;
+      prev.p = (prev.p*prev.w + z.p*z.w) / tw;
+      prev.pMin = Math.min(prev.pMin, z.p);
+      prev.pMax = Math.max(prev.pMax, z.p);
+      prev.w = tw;
+      if(prev.tags.indexOf(z.tag) < 0) prev.tags.push(z.tag);
+    } else {
+      const pad = z.p * 0.0025;
+      merged.push({p: z.p, pMin: z.p - pad, pMax: z.p + pad, w: z.w, tags: [z.tag]});
+    }
+  }
+  const isMainOrOverlap = z => z.tags.length >= 2 || z.w >= 1.5;
+  const resZones = merged.filter(z => z.p > lpNow * 1.0015 && isMainOrOverlap(z)).sort((a,b)=>a.p-b.p).slice(0,6);
+  const supZones = merged.filter(z => z.p < lpNow * 0.9985 && isMainOrOverlap(z)).sort((a,b)=>b.p-a.p).slice(0,6);
+  const keyZones = resZones.map(z=>({p:z.p, pMin:z.pMin, pMax:z.pMax, w:z.w, tags:z.tags, side:'R'}))
+    .concat(supZones.map(z=>({p:z.p, pMin:z.pMin, pMax:z.pMax, w:z.w, tags:z.tags, side:'S'})));
+
+  // 종합 점수
+  const last = n-1;
+  let score = 50;
+  const reasons = [];
+  if(st.dir[last] === 1){ score += 12; reasons.push('슈퍼트렌드 롱'); }
+  else if(st.dir[last] === -1){ score -= 12; reasons.push('슈퍼트렌드 숏'); }
+  if(e9[last] && e34[last]){
+    if(e9[last] > e34[last]){ score += 8; reasons.push('구름 정배열'); }
+    else { score -= 8; reasons.push('구름 역배열'); }
+  }
+  if(rsi[last] !== null){
+    if(rsi[last] < 32){ score += 14; reasons.push('RSI 과매도(' + rsi[last].toFixed(0) + ')'); }
+    else if(rsi[last] > 68){ score -= 14; reasons.push('RSI 과매수(' + rsi[last].toFixed(0) + ')'); }
+  }
+  if(macd.hist[last] !== null && macd.hist[last-1] !== null){
+    if(macd.hist[last] > macd.hist[last-1]) score += 6; else score -= 6;
+  }
+  const recentDiv = divs.filter(d => d.b >= n-10).slice(-1)[0];
+  if(recentDiv){
+    if(recentDiv.type.indexOf('bull') >= 0){ score += 10; reasons.push(recentDiv.lbl); }
+    else { score -= 10; reasons.push(recentDiv.lbl); }
+  }
+  score = Math.max(5, Math.min(95, Math.round(score)));
+
+  CH.ind = {
+    ma5:ma5, ma10:ma10, ma20:ma20, ma60:ma60, ma120:ma120, ma200:ma200,
+    e9:e9, e20:e20, e34:e34, e50:e50, e100:e100, e200:e200,
+    bbU:bbU, bbL:bbL, kcU:kcU, kcL:kcL, st:st, vwap:vwap,
+    rsi:rsi, cci:cci, cci14:cci14, macd:macd, stoch3:stoch3, mfi:mfi, adx:adx, atr:atr, obv:obv, cvd:cvd, volSma:volSma,
+    ugaSig:ugaSig, atroSig:atroSig, pulseAlign:pulseAlign, barMood:barMood, divs:divs, fib:fib, fibExp:fibExp, fibTb:fibTb,
+    tMid:tMid, tDir:tDir, tVolStrong:tVolStrong, tMidMtf:tMidMtf, tDirMtf:tDirMtf, mtfLbl:mtfLbl, comboMom:comboMom, sigMarks:sigMarks, keyZones:keyZones, vpArea:vpArea,
+    score:score, reasons:reasons
+  };
+}
+
+// ===== 차트 오버레이 데이터 (효도타점 분석 응답 + 타점 프로 스타일) =====
+function _chOv(){
+  const A = _chA();
+  const mode = _chMode();
+  const ov = {A:A, mode:mode, tlUp:null, tlDown:null, tlNode:null, fib:null, modeData:null, pats:[], patsAll:[], liqUp:null, liqDn:null, levels:[]};
+  if(!A) return ov;
+  const tlMode = CH_TFAN[CH.tf] || null;
+  if(tlMode){
+    const tl = (A.trendlines || {})[tlMode] || null;
+    if(tl){
+      ov.tlNode = tl;
+      if(tl.up && tl.up.valid) ov.tlUp = tl.up;
+      if(tl.down && tl.down.valid) ov.tlDown = tl.down;
+    }
+  }
+  const fib = (A.fib_levels || {})[mode] || null;
+  if(fib){
+    ov.fib = fib;
+    [].concat(fib.retracement || [], fib.extension || []).forEach(x => { if(x && x.price != null) ov.levels.push(Number(x.price)); });
+  }
+  const mo = (A.modes || {})[mode] || null;
+  if(mo){
+    ov.modeData = mo;
+    const z = mo.zones || {};
+    ['entry','entry_min','entry_max','buy1','buy2','buy3','stop','stop1','stop2','tp','tp1','tp2','tp3','tp4'].forEach(k => { if(z[k] != null && isFinite(z[k])) ov.levels.push(Number(z[k])); });
+  }
+  const pats = A.patterns || [];
+  const lab = CH_TFLABEL[CH.tf];
+  ov.patsAll = pats;
+  ov.pats = pats.filter(p => p && p.tf === lab);
+  const fs = (A.easy_signals || {}).futures_sentiment || null;
+  if(fs && CH.kind === 'coin'){
+    if(fs.liq_above && fs.liq_above.price_krw){ ov.liqUp = fs.liq_above; ov.levels.push(Number(fs.liq_above.price_krw)); }
+    if(fs.liq_below && fs.liq_below.price_krw){ ov.liqDn = fs.liq_below; ov.levels.push(Number(fs.liq_below.price_krw)); }
+  }
+  if(ov.tlUp && ov.tlUp.price != null) ov.levels.push(Number(ov.tlUp.price));
+  if(ov.tlDown && ov.tlDown.price != null) ov.levels.push(Number(ov.tlDown.price));
+  return ov;
+}
+
+// ===== 캔버스 그리기 =====
+function chSetupCanvas(cv){
+  const dpr = window.devicePixelRatio || 1;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.round(rect.width || 0), h = Math.round(rect.height || 0);
+  if(cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx: ctx, w: w, h: h};
+}
+function chRange(){
+  const n = CH.rows.length;
+  const vc = Math.min(n, Math.max(20, CH.viewCount));
+  const rightPad = Math.max(0, Math.min(Math.round(vc * 0.48), -CH.offsetRight));
+  const end = Math.min(n, Math.max(Math.min(n, 12), n - Math.max(0, CH.offsetRight)));
+  const start = Math.max(0, end - Math.max(1, vc - rightPad));
+  return {start: start, end: end, count: Math.max(1, end - start), rightPad: rightPad};
+}
+function chDrawLine(ctx, arr, start, end, toX, toY, color, lw, dash){
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = lw || 1.3;
+  ctx.setLineDash(dash || []);
+  ctx.beginPath();
+  let started = false;
+  for(let i=start;i<end;i++){
+    const v = arr[i];
+    if(v===null || v===undefined || !isFinite(v)){ started=false; continue; }
+    const x = toX(i), y = toY(v);
+    if(!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function chRender(){
+  const cs = CH.rows, ind = CH.ind;
+  const mc = _chEl('ch-main'); if(!mc || !mc.getContext) return;
+  const {ctx, w, h} = chSetupCanvas(mc);
+  if(w < 40 || h < 40) return;
+  ctx.clearRect(0,0,w,h);
+  if(!cs.length || !ind){
+    ctx.fillStyle = '#8B9AB5'; ctx.font = '13px Pretendard, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(CH.loading ? '차트 데이터를 불러오는 중...' : '차트를 불러오세요', w/2, h/2);
+    return;
+  }
+  const {start, end, count, rightPad} = chRange();
+  const padL=6, padR=64, padT=14, padB=20;
+  const cw = w - padL - padR, chh = h - padT - padB;
+  const step = cw / Math.max(1, count + (rightPad || 0));
+  const bw = Math.max(2, Math.min(12, step * 0.68));
+  const toX = i => padL + (i - start + 0.5) * step;
+
+  const ov = _chOv();
+  let mn = Infinity, mx = -Infinity;
+  for(let i=start;i<end;i++){
+    if(cs[i][3] < mn) mn = cs[i][3];
+    if(cs[i][2] > mx) mx = cs[i][2];
+    if(CH.layers.bb && ind.bbU[i]!==null){ if(ind.bbU[i] > mx) mx = ind.bbU[i]; if(ind.bbL[i] < mn) mn = ind.bbL[i]; }
+    if(CH.layers.st && ind.st.val[i]!==null){ if(ind.st.val[i] > mx) mx = ind.st.val[i]; if(ind.st.val[i] < mn) mn = ind.st.val[i]; }
+  }
+  const lastP = cs[cs.length-1][4];
+  const span0 = Math.max(mx - mn, lastP * 0.002);
+  const nearV = v => (v != null && isFinite(v) && v > 0 && Math.abs(v - lastP) <= Math.max(span0 * 1.5, lastP * 0.09));
+  for(const v of ov.levels){ if(nearV(v)){ if(v < mn) mn = v; if(v > mx) mx = v; } }
+  const span = Math.max(mx - mn, lastP * 0.002);
+  mn -= span * 0.06; mx += span * 0.06;
+  const toY = v => padT + (1 - (v - mn) / (mx - mn)) * chh;
+
+  // 그리드 + 가격 라벨
+  ctx.strokeStyle = 'rgba(120,140,170,0.22)'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#8B9AB5'; ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+  for(let g=0;g<=4;g++){
+    const val = mn + (mx - mn) * (g / 4);
+    const y = toY(val);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+    ctx.fillText(chFmtP(val), w - padR + 5, y + 3);
+  }
+  // 시간 라벨
+  ctx.textAlign = 'center'; ctx.fillStyle = '#7C8AA3';
+  let lastLblX = -999;
+  const minLblGap = 78;
+  const usableW = Math.max(1, w - padL - padR);
+  const approxLabels = Math.max(2, Math.floor(usableW / minLblGap));
+  const tStep = Math.max(1, Math.ceil(count / approxLabels));
+  for(let i=start;i<end;i+=tStep){
+    const lx = toX(i);
+    if(lx < padL + 32 || lx > w - padR - 32) continue;
+    if(lx - lastLblX < minLblGap) continue;
+    ctx.fillText(chFmtTime(cs[i][0]), lx, h - 5);
+    lastLblX = lx;
+  }
+
+  // 매물대 (VPVR + POC/VAH/VAL)
+  if(CH.layers.vpvr){
+    const bins = 22;
+    const bVol = new Array(bins).fill(0);
+    for(let i=start;i<end;i++){
+      const idx = Math.min(bins-1, Math.max(0, Math.floor((cs[i][4]-mn)/(mx-mn)*bins)));
+      bVol[idx] += cs[i][5];
+    }
+    let maxV = 1; for(let b=0;b<bins;b++) if(bVol[b] > maxV) maxV = bVol[b];
+    const maxBarW = cw * 0.24;
+    for(let b=0;b<bins;b++){
+      const bh = chh / bins;
+      const y = padT + (bins - 1 - b) * bh;
+      const bw2 = (bVol[b]/maxV) * maxBarW;
+      const pMid = mn + (b+0.5)/bins*(mx-mn);
+      ctx.fillStyle = pMid > lastP ? 'rgba(255,77,109,0.16)' : 'rgba(34,211,238,0.16)';
+      ctx.fillRect(w - padR - bw2, y + 1, bw2, Math.max(1, bh - 2));
+    }
+    if(ind.vpArea){
+      const yVah = toY(ind.vpArea.vah), yVal = toY(ind.vpArea.val), yPoc = toY(ind.vpArea.poc);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250,204,21,0.50)'; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(padL, yVah); ctx.lineTo(w - padR, yVah); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(padL, yVal); ctx.lineTo(w - padR, yVal); ctx.stroke();
+      ctx.strokeStyle = 'rgba(250,204,21,0.88)'; ctx.lineWidth = 1.3; ctx.setLineDash([6,3]);
+      ctx.beginPath(); ctx.moveTo(padL, yPoc); ctx.lineTo(w - padR, yPoc); ctx.stroke();
+      ctx.restore();
+      ctx.font = 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#FDE047';
+      ctx.fillText('POC ' + chFmtP(ind.vpArea.poc), padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yPoc - 3)));
+      ctx.fillStyle = 'rgba(250,204,21,0.85)';
+      ctx.fillText('VAH', padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yVah - 3)));
+      ctx.fillText('VAL', padL + 4, Math.max(padT + 9, Math.min(h - padB - 4, yVal - 3)));
+    }
+  }
+
+  // 청산 자석 (코인 · 위/아래 핵심 자리)
+  if(CH.layers.liq && (ov.liqUp || ov.liqDn)){
+    [['위 청산 자석', ov.liqUp], ['아래 청산 자석', ov.liqDn]].forEach(arr => {
+      const c = arr[1]; if(!c) return;
+      const v = Number(c.price_krw); if(!nearV(v)) return;
+      const yy = toY(v);
+      ctx.fillStyle = 'rgba(255,138,61,.16)'; ctx.fillRect(padL, yy - 4, cw, 8);
+      ctx.strokeStyle = 'rgba(255,138,61,.85)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+      ctx.fillStyle = '#FFB27A'; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'left';
+      const txt = arr[0] + ' ' + (c.usd_txt || '') + ' (' + (c.dist_txt || '') + ')';
+      ctx.fillText(txt, padL + 4, Number(c.dist_pct) >= 0 ? Math.max(padT + 10, yy - 6) : Math.min(h - padB - 4, yy + 12));
+    });
+  }
+
+  // 피보나치 (효도타점 fib_levels[모드] 우선, 없으면 120봉 자동 피보)
+  if(CH.layers.fib){
+    if(ov.fib){
+      const colFor = role => role === 'support' ? '#22D3EE' : (role === 'resistance' ? '#FB7185' : (role === 'target_up' ? '#A78BFA' : '#F5B041'));
+      [].concat(ov.fib.retracement || [], ov.fib.extension || []).forEach(lv => {
+        const v = Number(lv.price); if(!nearV(v)) return;
+        const yy = toY(v);
+        const col = colFor(lv.role);
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.55; ctx.lineWidth = 0.9; ctx.setLineDash([4,4]);
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.setLineDash([]);
+        ctx.fillStyle = col; ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'right';
+        ctx.fillText(lv.label + ' ' + chFmtP(v), w - padR - 4, yy - 3);
+      });
+    } else {
+      ind.fib.levels.forEach(lv => {
+        if(lv.p < mn || lv.p > mx) return;
+        const yy = toY(lv.p);
+        ctx.strokeStyle = (lv.r===0.618||lv.r===0.5) ? 'rgba(245,176,65,0.65)' : 'rgba(139,154,181,0.32)';
+        ctx.lineWidth = lv.r===0.618 ? 1.2 : 0.9; ctx.setLineDash([4,4]);
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = (lv.r===0.618||lv.r===0.5) ? '#F5B041' : '#8B9AB5';
+        ctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'left';
+        ctx.fillText('되돌림 ' + lv.r + ' ' + chFmtP(lv.p), padL + 4, yy - 2);
+      });
+    }
+  }
+
+  // 기울어진 2점 추세선 (지지 안착 / 가짜 돌파)
+  if(CH.layers.tl && (ov.tlUp || ov.tlDown)){
+    const L = cs.length;
+    [['up', ov.tlUp, '#0ECB81'], ['down', ov.tlDown, '#F6465D']].forEach(arr => {
+      const o = arr[1]; if(!o || !o.pts) return;
+      const b1 = Number(o.pts.b1), b2 = Number(o.pts.b2), p1 = Number(o.pts.p1), p2 = Number(o.pts.p2);
+      if(!isFinite(p1) || !isFinite(p2)) return;
+      const i1 = (L - 1) + b1, i2 = (L - 1) + b2;
+      const spanI = (i2 - i1) || 1;
+      const slope = (p2 - p1) / spanI;
+      const vAt = i => p2 + slope * (i - i2);
+      const a = Math.max(start, i1 - 6);
+      const xa = toX(a), xb = w - padR;
+      const va = vAt(a), vb = vAt(end - 1) + slope * ((w - padR - toX(end - 1)) / step);
+      ctx.strokeStyle = arr[2]; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.moveTo(xa, toY(va)); ctx.lineTo(xb, toY(vb)); ctx.stroke();
+      ctx.globalAlpha = 1;
+      // 피벗 2점 마커
+      [[i1, p1], [i2, p2]].forEach(pt => {
+        if(pt[0] < start || pt[0] >= end) return;
+        ctx.fillStyle = arr[2];
+        ctx.beginPath(); ctx.arc(toX(pt[0]), toY(pt[1]), 2.6, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = arr[2]; ctx.font = 'bold 9px Pretendard, sans-serif'; ctx.textAlign = 'right';
+      const lyTxt = Math.max(padT + 10, Math.min(h - padB - 6, toY(vb) - 5));
+      ctx.fillText((arr[0] === 'up' ? '지지 ' : '저항 ') + (o.status_text || ''), w - padR - 4, lyTxt);
+    });
+  }
+
+  // 핵심 지지·저항 R1~R6 / S1~S6
+  if(CH.layers.s_zone && ind.keyZones){
+    const rZones = ind.keyZones.filter(z => z.side === 'R' && z.p >= mn && z.p <= mx).sort((a,b) => a.p - b.p)
+      .map((z, idx) => ({z:z, shortLbl: 'R' + (idx + 1), isR: true, yCore: toY(z.p)}));
+    const sZones = ind.keyZones.filter(z => z.side !== 'R' && z.p >= mn && z.p <= mx).sort((a,b) => b.p - a.p)
+      .map((z, idx) => ({z:z, shortLbl: 'S' + (idx + 1), isR: false, yCore: toY(z.p)}));
+    const allZ = rZones.concat(sZones).sort((a, b) => a.yCore - b.yCore);
+    for(const item of allZ){
+      const z = item.z, hits = (z.tags && z.tags.length) ? z.tags.length : 1;
+      const isStrong = hits >= 2;
+      ctx.strokeStyle = isStrong
+        ? (item.isR ? (hits>=3 ? '#FF1744' : '#FF4D6D') : (hits>=3 ? '#00F5A0' : '#22D3EE'))
+        : (item.isR ? 'rgba(255,77,109,0.42)' : 'rgba(34,211,238,0.42)');
+      ctx.lineWidth = isStrong ? (hits >= 3 ? 2.4 : 1.7) : 0.9;
+      ctx.setLineDash(isStrong ? [] : [4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, item.yCore); ctx.lineTo(w - padR, item.yCore); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    let prevY = -999;
+    const placed = allZ.map(item => {
+      let yLbl = Math.max(10, Math.min(h - 14, item.yCore));
+      if(yLbl - prevY < 15) yLbl = prevY + 15;
+      prevY = yLbl;
+      return {z: item.z, shortLbl: item.shortLbl, isR: item.isR, yLbl: yLbl};
+    });
+    let maxBot = h - 10;
+    for(let i = placed.length - 1; i >= 0; i--){ if(placed[i].yLbl > maxBot) placed[i].yLbl = maxBot; maxBot = placed[i].yLbl - 15; }
+    for(const item of placed){
+      const z = item.z, hits = (z.tags && z.tags.length) ? z.tags.length : 1;
+      const isStrong = hits >= 2;
+      const text = isStrong ? ((hits>=3?'★★':'★') + item.shortLbl + ' ' + chFmtP(z.p)) : (item.shortLbl + ' ' + chFmtP(z.p));
+      ctx.font = isStrong ? "bold 9.5px ui-monospace, Pretendard, sans-serif" : "9px ui-monospace, Pretendard, sans-serif";
+      const tw = ctx.measureText(text).width + 8;
+      const bx = padL + 4, by = item.yLbl - 7;
+      ctx.fillStyle = isStrong ? (item.isR ? 'rgba(190,18,60,0.92)' : 'rgba(8,145,178,0.92)') : 'rgba(15,23,42,0.82)';
+      ctx.fillRect(bx, by, tw, 13);
+      ctx.fillStyle = isStrong ? '#FFFFFF' : (item.isR ? '#FDA4AF' : '#67E8F9');
+      ctx.textAlign = 'left';
+      ctx.fillText(text, bx + 4, by + 9.5);
+    }
+  }
+
+  // 맥박선 2줄 (현재봉 실선 + 상위봉 굵은 점선)
+  if(CH.layers.s_trend && ind.tMid){
+    for(let i=start;i<end-1;i++){
+      if(ind.tMid[i]===null||ind.tMid[i+1]===null) continue;
+      const d = ind.tDir[i+1];
+      const vs = ind.tVolStrong && ind.tVolStrong[i+1];
+      ctx.strokeStyle = d===1 ? (vs?'#00F5A0':'rgba(0,230,153,0.58)') : (d===-1 ? (vs?'#FF2E63':'rgba(255,77,109,0.58)') : 'rgba(139,154,181,0.72)');
+      ctx.lineWidth = vs ? 2.6 : 1.7;
+      ctx.beginPath(); ctx.moveTo(toX(i), toY(ind.tMid[i])); ctx.lineTo(toX(i+1), toY(ind.tMid[i+1])); ctx.stroke();
+    }
+    if(ind.tMidMtf){
+      ctx.save(); ctx.setLineDash([7, 4]);
+      for(let i=start;i<end-1;i++){
+        if(ind.tMidMtf[i]===null||ind.tMidMtf[i+1]===null) continue;
+        const dm = ind.tDirMtf[i+1];
+        ctx.strokeStyle = dm===1 ? 'rgba(0,245,160,0.88)' : (dm===-1 ? 'rgba(255,46,99,0.88)' : 'rgba(148,163,184,0.7)');
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.moveTo(toX(i), toY(ind.tMidMtf[i])); ctx.lineTo(toX(i+1), toY(ind.tMidMtf[i+1])); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // 구름대
+  if(CH.layers.cloud){
+    const cloud = (a, b, cb, cr) => {
+      for(let i=start;i<end-1;i++){
+        if(a[i]===null||b[i]===null||a[i+1]===null||b[i+1]===null) continue;
+        ctx.fillStyle = a[i] >= b[i] ? cb : cr;
+        ctx.beginPath();
+        ctx.moveTo(toX(i), toY(a[i])); ctx.lineTo(toX(i+1), toY(a[i+1]));
+        ctx.lineTo(toX(i+1), toY(b[i+1])); ctx.lineTo(toX(i), toY(b[i]));
+        ctx.closePath(); ctx.fill();
+      }
+    };
+    cloud(ind.e9, ind.e34, 'rgba(0,208,132,0.16)', 'rgba(255,77,109,0.16)');
+    cloud(ind.e34, ind.e100, 'rgba(34,211,238,0.12)', 'rgba(167,139,250,0.12)');
+  }
+
+  // 볼린저 + 켈트너 / VWAP / 이평선 / 슈퍼트렌드
+  if(CH.layers.bb){
+    chDrawLine(ctx, ind.bbU, start, end, toX, toY, 'rgba(167,139,250,0.55)', 1);
+    chDrawLine(ctx, ind.bbL, start, end, toX, toY, 'rgba(167,139,250,0.55)', 1);
+    chDrawLine(ctx, ind.kcU, start, end, toX, toY, 'rgba(34,211,238,0.45)', 1, [3,3]);
+    chDrawLine(ctx, ind.kcL, start, end, toX, toY, 'rgba(34,211,238,0.45)', 1, [3,3]);
+  }
+  if(CH.layers.vwap) chDrawLine(ctx, ind.vwap, start, end, toX, toY, '#EAB308', 1.2, [5,3]);
+  if(CH.layers.ma){
+    chDrawLine(ctx, ind.ma5, start, end, toX, toY, '#F8FAFC', 1.0);
+    chDrawLine(ctx, ind.ma10, start, end, toX, toY, '#F5B041', 1.0);
+    chDrawLine(ctx, ind.ma20, start, end, toX, toY, '#38BDF8', 1.2);
+    chDrawLine(ctx, ind.ma60, start, end, toX, toY, '#A78BFA', 1.2);
+    chDrawLine(ctx, ind.ma120, start, end, toX, toY, '#FB7185', 1.1);
+    chDrawLine(ctx, ind.ma200, start, end, toX, toY, '#EF4444', 1.4);
+    chDrawLine(ctx, ind.e20, start, end, toX, toY, '#00F5A0', 1.1, [2,2]);
+    chDrawLine(ctx, ind.e50, start, end, toX, toY, '#60A5FA', 1.1, [2,2]);
+    chDrawLine(ctx, ind.e200, start, end, toX, toY, '#F97316', 1.3, [2,2]);
+  }
+  if(CH.layers.st){
+    for(let i=start;i<end-1;i++){
+      if(ind.st.val[i]===null || ind.st.val[i+1]===null) continue;
+      ctx.strokeStyle = ind.st.dir[i+1]===1 ? '#00D084' : '#FF4D6D';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(toX(i), toY(ind.st.val[i])); ctx.lineTo(toX(i+1), toY(ind.st.val[i+1])); ctx.stroke();
+    }
+  }
+
+  // 캔들 (맥박 컬러)
+  for(let i=start;i<end;i++){
+    const c = cs[i], x = toX(i);
+    const isUp = c[4] >= c[1];
+    let col = isUp ? '#00D084' : '#FF4D6D';
+    let border = col;
+    if(CH.colorMode){
+      const cm = ind.comboMom[i], mood = ind.barMood[i];
+      if(mood === 2){ col = '#00F5A0'; border = '#D1FAE5'; }
+      else if(mood === -2){ col = '#FF2E63'; border = '#FFE4E6'; }
+      else if(cm !== null){
+        if(cm >= 45){ col = '#FBBF24'; border = '#FDE68A'; }
+        else if(cm >= 12){ col = '#00D084'; border = '#00D084'; }
+        else if(cm <= -45){ col = '#22D3EE'; border = '#A5F3FC'; }
+        else if(cm <= -12){ col = '#FF4D6D'; border = '#FF4D6D'; }
+        else { col = isUp ? '#64748B' : '#475569'; border = isUp ? '#94A3B8' : '#64748B'; }
+      }
+    }
+    ctx.strokeStyle = border; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, toY(c[2])); ctx.lineTo(x, toY(c[3])); ctx.stroke();
+    const y1 = toY(Math.max(c[1], c[4])), y2 = toY(Math.min(c[1], c[4]));
+    ctx.fillStyle = col;
+    ctx.fillRect(x - bw/2, y1, bw, Math.max(1.5, y2 - y1));
+  }
+  // 하단 모멘텀 띠
+  if(CH.colorMode && ind.comboMom){
+    const ry = h - padB - 6, rh = 5;
+    for(let i=start;i<end;i++){
+      const cm = ind.comboMom[i];
+      if(cm === null) continue;
+      ctx.fillStyle = cm >= 45 ? '#FBBF24' : (cm >= 12 ? '#00D084' : (cm <= -45 ? '#22D3EE' : (cm <= -12 ? '#FF4D6D' : '#475569')));
+      ctx.fillRect(toX(i) - step/2, ry, Math.ceil(step), rh);
+    }
+  }
+
+  // 다이버전스 (일반·과장·히든·중첩·★)
+  if(CH.layers.div){
+    ctx.font = 'bold 9px Pretendard, sans-serif';
+    for(const d of ind.divs){
+      if(d.b < start || d.a >= end) continue;
+      const isBull = d.type.indexOf('bull') >= 0;
+      const ya = toY(isBull ? cs[d.a][3] : cs[d.a][2]);
+      const yb = toY(isBull ? cs[d.b][3] : cs[d.b][2]);
+      const xa = toX(d.a), xb = toX(d.b);
+      ctx.strokeStyle = isBull ? '#22D3EE' : '#FB7185';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash(d.type.indexOf('h') === 0 ? [3,2] : []);
+      ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
+      ctx.setLineDash([]);
+      const tw = ctx.measureText(d.lbl).width + 8;
+      const lx = Math.max(padL + tw/2 + 2, Math.min(w - padR - tw/2 - 2, xb));
+      const ly = isBull ? Math.min(h - padB - 10, yb + 12) : Math.max(padT + 10, yb - 7);
+      ctx.fillStyle = 'rgba(15,23,42,0.82)';
+      ctx.fillRect(lx - tw/2, ly - 8, tw, 12);
+      ctx.fillStyle = isBull ? '#22D3EE' : '#FB7185';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.lbl, lx, ly + 1);
+    }
+    ctx.textAlign = 'left';
+  }
+
+  // 맥박 트리거 (LONG/SHORT 배지 + ▲▼)
+  if(CH.layers.s_sig && ind.sigMarks){
+    const badgeIdx = new Set();
+    for(const sm of ind.sigMarks){
+      badgeIdx.add(sm.i);
+      if(sm.i < start || sm.i >= end) continue;
+      const x = toX(sm.i);
+      const isL = sm.side === 'L';
+      const y = isL ? Math.min(h - padB - 14, toY(cs[sm.i][3]) + 18) : Math.max(padT + 14, toY(cs[sm.i][2]) - 18);
+      const pw = 40, ph = 15;
+      ctx.fillStyle = isL ? '#00E699' : '#FF3366';
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x - pw/2, y - ph/2, pw, ph, 5);
+      else ctx.rect(x - pw/2, y - ph/2, pw, ph);
+      ctx.fill();
+      ctx.fillStyle = '#061016';
+      ctx.font = "bold 9px ui-monospace, sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText(sm.txt, x, y + 3);
+    }
+    let lastTriIdx = -999;
+    for(let i=20;i<cs.length;i++){
+      if(badgeIdx.has(i)){ lastTriIdx = i; continue; }
+      let isL = ind.ugaSig[i] > 0 || ind.atroSig[i] === 1 || (ind.pulseAlign && ind.pulseAlign[i] === 1);
+      let isS = ind.ugaSig[i] < 0 || ind.atroSig[i] === -1 || (ind.pulseAlign && ind.pulseAlign[i] === -1);
+      const r = ind.rsi ? ind.rsi[i] : null;
+      if(r !== null){
+        if(isS && r < 32) isS = false;
+        if(isL && r > 68) isL = false;
+      }
+      if(!isL && !isS) continue;
+      if(i - lastTriIdx < 8) continue;
+      lastTriIdx = i;
+      if(i < start || i >= end) continue;
+      const x = toX(i);
+      if(isL){
+        const y = Math.min(h - padB - 10, toY(cs[i][3]) + 10);
+        ctx.fillStyle = '#00F5A0';
+        ctx.beginPath(); ctx.moveTo(x, y-6); ctx.lineTo(x-5, y+3); ctx.lineTo(x+5, y+3);
+        ctx.closePath(); ctx.fill();
+      } else {
+        const y = Math.max(padT + 10, toY(cs[i][2]) - 10);
+        ctx.fillStyle = '#FF3366';
+        ctx.beginPath(); ctx.moveTo(x, y+6); ctx.lineTo(x-5, y-3); ctx.lineTo(x+5, y-3);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  // 1·2·3차 타점 · 손절가 · 목표가 선
+  if(CH.layers.zone && ov.modeData){
+    const mo = ov.modeData, z = mo.zones || {};
+    const AMB = '#F7A600', RED = '#F6465D', GRN = '#0ECB81';
+    const lvLine = (v, col, label, dashed, bold) => {
+      v = Number(v); if(!nearV(v)) return;
+      const yy = toY(v);
+      ctx.strokeStyle = col; ctx.lineWidth = bold ? 1.6 : 1.1; ctx.setLineDash(dashed ? [5,4] : []);
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = (bold ? 'bold ' : '') + '9.5px Pretendard, sans-serif';
+      ctx.fillText(label + ' ' + chFmtP(v), padL + 4, Math.max(padT + 9, yy - 4));
+    };
+    if(!mo.split){
+      const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0), eMid = Number(z.entry || 0);
+      if(eMin > 0 && eMax > 0 && nearV(eMid)){
+        const ya = toY(Math.max(eMin, eMax)), yb = toY(Math.min(eMin, eMax));
+        ctx.fillStyle = 'rgba(247,166,0,.13)'; ctx.fillRect(padL, ya, cw, Math.max(1.5, yb - ya));
+      }
+      lvLine(eMid, AMB, _cleanTajLabel(mo.entry_lbl, '1차 타점'), true, true);
+      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점(50%)'), true, false);
+      if(z.stop2){ lvLine(z.stop, RED, '1차 손절가', false, true); lvLine(z.stop2, RED, '1·2차 손절가', false, true); }
+      else lvLine(z.stop, RED, '손절가', false, true);
+      lvLine(z.tp, GRN, '목표가', false, true);
+    } else {
+      if(z.buy1) lvLine(z.buy1, AMB, _cleanTajLabel(mo.buy1_lbl, '1차 타점'), true, true);
+      if(z.buy2) lvLine(z.buy2, AMB, _cleanTajLabel(mo.buy2_lbl, '2차 타점'), true, true);
+      if(z.buy3) lvLine(z.buy3, AMB, _cleanTajLabel(mo.buy3_lbl, '3차 타점'), true, true);
+      if(z.stop1) lvLine(z.stop1, RED, '1차 손절가', false, true);
+      if(z.stop) lvLine(z.stop, RED, z.buy3 ? '1·2·3차 손절가' : '1·2차 손절가', false, true);
+      if(z.tp1) lvLine(z.tp1, GRN, '1차 목표가', false, true);
+      if(z.tp2) lvLine(z.tp2, GRN, '2차 목표가', false, true);
+      if(z.tp3) lvLine(z.tp3, GRN, '3차 목표가', false, true);
+      if(z.tp4) lvLine(z.tp4, GRN, '4차 목표가', false, true);
+    }
+  }
+
+  // 차트 모양 이름 (왼쪽 위)
+  if(ov.pats.length){
+    ctx.fillStyle = '#E6ECF5'; ctx.textAlign = 'left'; ctx.font = 'bold 10px Pretendard, sans-serif';
+    ctx.fillText('📐 ' + ov.pats.map(p => p.name).join(' · '), padL + 4, padT + 4);
+  }
+
+  // 현재가 점선 + 라벨
+  const lpY = toY(lastP);
+  const upLast = lastP >= cs[cs.length-1][1];
+  ctx.strokeStyle = upLast ? 'rgba(0,208,132,0.7)' : 'rgba(255,77,109,0.7)';
+  ctx.setLineDash([2,3]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, lpY); ctx.lineTo(w - padR, lpY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = upLast ? '#00D084' : '#FF4D6D';
+  ctx.fillRect(w - padR, lpY - 8, padR - 2, 16);
+  ctx.fillStyle = '#061016'; ctx.font = "bold 9.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
+  ctx.fillText(chFmtP(lastP), w - padR + 4, lpY + 3);
+
+  // 크로스헤어 + HUD
+  const hud = _chEl('ch-hud-info');
+  if(CH.crossIdx >= start && CH.crossIdx < end){
+    const cx = toX(CH.crossIdx);
+    ctx.strokeStyle = 'rgba(230,236,245,0.45)'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, h - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    const bar = cs[CH.crossIdx];
+    const rTxt = ind.rsi[CH.crossIdx] !== null ? (' RSI ' + ind.rsi[CH.crossIdx].toFixed(1)) : '';
+    if(hud) hud.innerHTML = chFmtTime(bar[0]) + ' · O<strong>' + chFmtP(bar[1]) + '</strong> H<strong>' + chFmtP(bar[2]) + '</strong> L<strong>' + chFmtP(bar[3]) + '</strong> C<strong>' + chFmtP(bar[4]) + '</strong>' + rTxt;
+  } else {
+    const lb = cs[cs.length-1];
+    const rTxt = ind.rsi[cs.length-1] !== null ? (' · RSI <strong>' + ind.rsi[cs.length-1].toFixed(1) + '</strong>') : '';
+    if(hud) hud.innerHTML = 'C <strong>' + chFmtP(lb[4]) + '</strong> · V <strong>' + chFmtBig(lb[5]) + '</strong>' + rTxt + ' · 맥박 <strong>' + (ind.score) + '</strong>' + (ind.comboMom[cs.length-1] !== null ? (' (' + (ind.comboMom[cs.length-1] >= 0 ? '+' : '') + ind.comboMom[cs.length-1].toFixed(0) + ')') : '');
+  }
+
+  // 하단 서브패널 (다중 선택 스택)
+  const exWrap = _chEl('ch-extra');
+  const subCv = _chEl('ch-sub');
+  const sel = (CH.subs || []).slice(0);
+  if(subCv){
+    if(sel.length){
+      subCv.style.display = 'block';
+      subCv.className = (sel[0] === 'stoch3' || sel[0] === 'rsi') ? 'tall' : '';
+      const s0 = chSetupCanvas(subCv);
+      s0.ctx.clearRect(0, 0, s0.w, s0.h);
+      if(s0.w >= 40 && s0.h >= 20) chDrawSub(s0.ctx, s0.w, s0.h, start, end, padL, padR, toX, bw, sel[0]);
+    } else {
+      subCv.style.display = 'none';
+    }
+  }
+  if(exWrap){
+    exWrap.style.display = sel.length > 1 ? 'block' : 'none';
+    while(exWrap.children.length > Math.max(0, sel.length - 1)) exWrap.removeChild(exWrap.lastChild);
+    for(let k = 1; k < sel.length; k++){
+      let cv = exWrap.children[k - 1];
+      if(!cv){ cv = document.createElement('canvas'); exWrap.appendChild(cv); }
+      cv.className = (sel[k] === 'stoch3' || sel[k] === 'rsi') ? 'ch-extra-sub tall' : 'ch-extra-sub';
+      const sk = chSetupCanvas(cv);
+      sk.ctx.clearRect(0, 0, sk.w, sk.h);
+      if(sk.w >= 40 && sk.h >= 20) chDrawSub(sk.ctx, sk.w, sk.h, start, end, padL, padR, toX, bw, sel[k]);
+    }
   }
 }
 
-function _raceBadgeClass(txt){
-  if(txt.indexOf('빗썸') >= 0) return 'race-badge ex-bt';
-  if(txt.indexOf('업비트') >= 0) return 'race-badge ex';
-  if(txt.indexOf('🚨') >= 0 || txt.indexOf('이탈') >= 0) return 'race-badge danger';
-  if(txt.indexOf('🔥') >= 0) return 'race-badge hot';
-  return 'race-badge';
+function chDrawSub(ctx, w, h, start, end, padL, padR, toX, bw, modeArg){
+  const cs = CH.rows, ind = CH.ind, mode = modeArg;
+  const padT = 16, padB = 8, chh = h - padT - padB;
+  ctx.fillStyle = '#8B9AB5'; ctx.font = 'bold 10px Pretendard, sans-serif'; ctx.textAlign = 'left';
+  const drawSeries = (arr, color, fixedMin, fixedMax, refs) => {
+    let mn = (fixedMin === undefined) ? null : fixedMin, mx = (fixedMax === undefined) ? null : fixedMax;
+    if(mn===null || mx===null){
+      mn=Infinity; mx=-Infinity;
+      for(let i=start;i<end;i++){
+        const v=arr[i]; if(v===null||v===undefined||!isFinite(v)) continue;
+        if(v<mn) mn=v; if(v>mx) mx=v;
+      }
+      if(!isFinite(mn)){ mn=0; mx=1; }
+      const sp = Math.max(mx-mn, 1e-6); mn -= sp*0.1; mx += sp*0.1;
+    }
+    const toY = v => padT + (1 - (v-mn)/(mx-mn))*chh;
+    for(const rv of (refs || [])){
+      if(rv < mn || rv > mx) continue;
+      const y = toY(rv);
+      ctx.strokeStyle = 'rgba(139,154,181,0.35)'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w-padR, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(String(rv), w-padR+4, y+3);
+    }
+    chDrawLine(ctx, arr, start, end, toX, toY, color, 1.5);
+    const lv = arr[end-1];
+    if(lv!==null && lv!==undefined && isFinite(lv)){
+      ctx.fillStyle = color; ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(Math.abs(lv)>=1000 ? chFmtBig(lv) : lv.toFixed(1), w-padR+4, toY(lv)+3);
+    }
+  };
+
+  if(mode === 'vol'){
+    const mv = ind.mfi ? ind.mfi[cs.length - 1] : null;
+    ctx.fillStyle = '#8B9AB5'; ctx.fillText('거래량', padL+4, 11);
+    if(mv !== null && mv !== undefined){ ctx.fillStyle = '#22D3EE'; ctx.fillText('MFI(14): ' + mv.toFixed(1), padL+42, 11); }
+    let mx=1; for(let i=start;i<end;i++) if(cs[i][5]>mx) mx=cs[i][5];
+    for(let i=start;i<end;i++){
+      const bh = cs[i][5]/mx * chh;
+      ctx.fillStyle = cs[i][4]>=cs[i][1] ? 'rgba(0,208,132,0.45)' : 'rgba(255,77,109,0.45)';
+      ctx.fillRect(toX(i)-bw/2, padT+chh-bh, bw, Math.max(1, bh));
+    }
+    if(ind.mfi) drawSeries(ind.mfi, '#22D3EE', 0, 100, [20,80]);
+  } else if(mode === 'rsi'){
+    const midY = Math.floor(h * 0.5);
+    const drawLane = (arr, topY, botY, col, lbl, valTxt, isCci) => {
+      const lPadT = topY + 14, lPadB = botY - 4, lH = Math.max(10, lPadB - lPadT);
+      let mn = Infinity, mx = -Infinity;
+      for(let i=start;i<end;i++){
+        const v = arr[i]; if(v === null || v === undefined || !isFinite(v)) continue;
+        if(v < mn) mn = v; if(v > mx) mx = v;
+      }
+      if(!isFinite(mn)){ mn = isCci ? -100 : 30; mx = isCci ? 100 : 70; }
+      const sp = Math.max(mx - mn, 1e-6); mn -= sp * 0.08; mx += sp * 0.08;
+      const lToY = v => lPadT + (1 - (v - mn) / (mx - mn)) * lH;
+      const refVal = isCci ? 0 : 50;
+      if(refVal > mn && refVal < mx){
+        const ry = lToY(refVal);
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(w - padR, ry); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      chDrawLine(ctx, arr, start, end, toX, lToY, col, 1.35);
+      if(!isCci && CH.layers.div && ind.divs){
+        for(const d of ind.divs){
+          const ia = d.ra !== undefined ? d.ra : d.a;
+          const ib = d.rb !== undefined ? d.rb : d.b;
+          if(ib < start || ia >= end) continue;
+          const va = arr[ia], vb = arr[ib];
+          if(va === null || vb === null || va === undefined || vb === undefined) continue;
+          const isBull = d.type.indexOf('bull') >= 0;
+          ctx.strokeStyle = isBull ? '#22D3EE' : '#FB7185';
+          ctx.lineWidth = 1.35;
+          ctx.setLineDash(d.type.indexOf('h') === 0 ? [3,2] : []);
+          ctx.beginPath(); ctx.moveTo(toX(ia), lToY(va)); ctx.lineTo(toX(ib), lToY(vb)); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 9.5px ui-monospace, Pretendard, sans-serif';
+      ctx.fillStyle = col;
+      ctx.fillText(lbl + ': ' + valTxt, padL + 4, topY + 11);
+      ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(mx.toFixed(2), w - padR + 4, lPadT + 7);
+      ctx.fillText(mn.toFixed(2), w - padR + 4, lPadB - 1);
+    };
+    const rv = ind.rsi[cs.length - 1];
+    const cSrc = ind.cci14 || ind.cci;
+    const cv = cSrc[cs.length - 1];
+    drawLane(ind.rsi, 0, midY - 1, '#D946EF', 'RSI(14)', rv !== null && rv !== undefined ? rv.toFixed(2) : '-', false);
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(w - padR, midY); ctx.stroke();
+    drawLane(cSrc, midY + 1, h, '#F59E0B', 'CCI(14)', cv !== null && cv !== undefined ? cv.toFixed(2) : '-', true);
+  } else if(mode === 'macd'){
+    const li = cs.length - 1;
+    const dV = ind.macd.line[li], aV = ind.macd.sig[li], hV = ind.macd.hist[li];
+    const fM = v => (v === null || v === undefined || !isFinite(v)) ? '-' : (Math.abs(v) < 1 ? v.toFixed(4) : v.toFixed(2));
+    ctx.font = 'bold 9.5px ui-monospace, Pretendard, sans-serif';
+    let lx = padL + 4;
+    ctx.fillStyle = '#FACC15'; ctx.fillText('DIF: ' + fM(dV), lx, 11); lx += ctx.measureText('DIF: ' + fM(dV) + '  ').width + 4;
+    ctx.fillStyle = '#E879F9'; ctx.fillText('DEA: ' + fM(aV), lx, 11); lx += ctx.measureText('DEA: ' + fM(aV) + '  ').width + 4;
+    ctx.fillStyle = (hV !== null && hV >= 0) ? '#34D399' : '#FB7185';
+    ctx.fillText('MACD: ' + fM(hV), lx, 11);
+    let mn=Infinity, mx=-Infinity;
+    for(let i=start;i<end;i++){
+      for(const v of [ind.macd.line[i], ind.macd.sig[i], ind.macd.hist[i]]){
+        if(v!==null){ if(v<mn) mn=v; if(v>mx) mx=v; }
+      }
+    }
+    if(!isFinite(mn)){ mn=-1; mx=1; }
+    const sp=Math.max(mx-mn,1e-6); mn-=sp*0.12; mx+=sp*0.12;
+    const toY=v=>padT+(1-(v-mn)/(mx-mn))*chh;
+    const y0=toY(0);
+    for(let i=start;i<end;i++){
+      const hv=ind.macd.hist[i]; if(hv===null) continue;
+      ctx.fillStyle = hv>=0 ? 'rgba(0,208,132,0.58)' : 'rgba(255,77,109,0.58)';
+      ctx.fillRect(toX(i)-bw/2, Math.min(y0,toY(hv)), bw, Math.max(1, Math.abs(toY(hv)-y0)));
+    }
+    chDrawLine(ctx, ind.macd.line, start, end, toX, toY, '#FACC15', 1.35);
+    chDrawLine(ctx, ind.macd.sig, start, end, toX, toY, '#E879F9', 1.3);
+    ctx.fillStyle = '#7C8AA3'; ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(fM(mx), w-padR+4, padT+6);
+    ctx.fillText('0.00', w-padR+4, y0+3);
+  } else if(mode === 'stoch3'){
+    ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 10px Pretendard, sans-serif';
+    ctx.fillText('Stoch 3중', padL+4, 11);
+    const lanes = [{s: ind.stoch3.s5, lbl: '5·3·3'}, {s: ind.stoch3.s10, lbl: '10·6·6'}, {s: ind.stoch3.s20, lbl: '20·12·12'}];
+    const gap = 6, topStart = 17, usableH = h - topStart - 6;
+    const laneH = (usableH - gap * 2) / 3;
+    lanes.forEach((ln, li) => {
+      const yTop = topStart + li * (laneH + gap), yBot = yTop + laneH;
+      const ly = v => yBot - (Math.max(0, Math.min(100, v)) / 100) * laneH;
+      ctx.fillStyle = 'rgba(168,85,247,0.12)'; ctx.fillRect(padL, ly(80), w - padL - padR, ly(20) - ly(80));
+      ctx.save(); ctx.strokeStyle = 'rgba(226,232,240,0.42)'; ctx.lineWidth = 0.85; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, ly(80)); ctx.lineTo(w - padR, ly(80)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(padL, ly(20)); ctx.lineTo(w - padR, ly(20)); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#94A3B8'; ctx.font = "8.5px ui-monospace, SFMono-Regular, Menlo, monospace"; ctx.textAlign = 'left';
+      ctx.fillText(ln.lbl, w - padR + 4, (yTop + yBot) / 2 + 3);
+      chDrawLine(ctx, ln.s.k, start, end, toX, ly, '#3B82F6', 1.35);
+      chDrawLine(ctx, ln.s.d, start, end, toX, ly, '#FB923C', 1.25);
+      for(let i = Math.max(start + 1, 1); i < end; i++){
+        const pk = ln.s.k[i-1], pd = ln.s.d[i-1], ck = ln.s.k[i], cd = ln.s.d[i];
+        if(pk===null||pd===null||ck===null||cd===null) continue;
+        if(pk <= pd && ck > cd){ ctx.fillStyle = '#22C55E'; ctx.beginPath(); ctx.arc(toX(i), ly(ck), 2.8, 0, Math.PI*2); ctx.fill(); }
+        else if(pk >= pd && ck < cd){ ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.arc(toX(i), ly(ck), 2.8, 0, Math.PI*2); ctx.fill(); }
+      }
+    });
+  } else if(mode === 'adx'){
+    const av = ind.atr ? ind.atr[cs.length - 1] : null;
+    const adxv = ind.adx && ind.adx.adx ? ind.adx.adx[cs.length - 1] : null;
+    ctx.fillStyle = '#F5B041';
+    ctx.fillText('ADX: ' + (adxv !== null && adxv !== undefined ? adxv.toFixed(1) : '-'), padL+4, 11);
+    ctx.fillStyle = '#00D084'; ctx.fillText('+DI', padL+64, 11);
+    ctx.fillStyle = '#FF4D6D'; ctx.fillText('-DI', padL+86, 11);
+    if(av !== null && av !== undefined){ ctx.fillStyle = '#FB7185'; ctx.fillText('ATR: ' + chFmtP(av), padL+110, 11); }
+    drawSeries(ind.adx.adx, '#F5B041', 0, 80, [18,25]);
+    drawSeries(ind.adx.pdi, '#00D084', 0, 80, []);
+    drawSeries(ind.adx.mdi, '#FF4D6D', 0, 80, []);
+    if(ind.atr){
+      let aMx = 1e-6;
+      for(let i=start;i<end;i++){ const v = ind.atr[i]; if(v!==null&&v!==undefined&&v>aMx) aMx=v; }
+      const normAtr = ind.atr.map(v => (v!==null&&v!==undefined) ? (v/aMx)*70 : null);
+      drawSeries(normAtr, 'rgba(251,113,133,0.65)', 0, 80, []);
+    }
+  } else if(mode === 'obv'){
+    ctx.fillStyle = '#00F5A0'; ctx.fillText('OBV', padL+4, 11);
+    ctx.fillStyle = '#22D3EE'; ctx.fillText('CVD(체결델타)', padL+32, 11);
+    drawSeries(ind.obv, '#00F5A0');
+    if(ind.cvd) drawSeries(ind.cvd, '#22D3EE');
+  }
 }
 
-function renderRacehorse(){
-  if(!racehorseCache) return;
-  const d = racehorseCache.data || {};
-  const metaEl = document.getElementById('race-meta');
-  const body = document.getElementById('race-body');
-  const isLive = d.mode === 'live';
-  metaEl.innerHTML = `
-    <div style="font-size:15px;font-weight:900;color:var(--text);margin-bottom:3px">${d.mode_title || ''}</div>
-    <div>${d.mode_desc || ''}</div>
-    <div style="margin-top:4px">${d.criteria || ''} · 기준시각 <b>${d.as_of || ''}</b></div>`;
-  const items = d.items || [];
-  const listHtml = items.length ? items.map(it => {
-    const rk = it.rank === 1 ? '🥇 1위' : (it.rank === 2 ? '🥈 2위' : (it.rank === 3 ? '🥉 3위' : `${it.rank}위`));
-    const badgeHtml = (it.badges || []).map(b => `<span class="${_raceBadgeClass(b)}">${b}</span>`).join(' ');
-    const openUp = (it.open_chg_pct || 0) >= 0;
-    const curUp = (it.chg_pct || 0) >= 0;
-    if(isLive){
-      return `<button class="race-item" onclick="openFromPick('${it.query}','coin')">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:15.5px;font-weight:900">${rk} · ${it.name} <span style="font-size:12.5px;color:var(--quiet);font-weight:700">${it.query}</span></span>
-          <span style="font-size:15px;font-weight:900">${it.price_txt}</span>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${badgeHtml}</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;font-weight:800">
-          <span style="color:${openUp ? 'var(--green)' : 'var(--red)'}">시가(09:00) 대비 ${openUp?'+':''}${it.open_chg_pct}%</span>
-          <span style="color:var(--quiet);font-weight:700">현재 등락(거래소 표기) ${curUp?'+':''}${it.chg_pct}%</span>
-        </div>
-        <div style="font-size:13.5px;font-weight:800;color:var(--text)">${it.state_txt}</div>
-        <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">${it.meta}</div>
-      </button>`;
+// ===== 차트 탭 UI·데이터 =====
+function chRenderControls(){
+  const tfBox = _chEl('ch-tf-strip');
+  if(tfBox) tfBox.innerHTML = CH_TFS.map(t => '<button class="ch-chip' + (CH.tf === t[0] ? ' on' : '') + '" onclick="chartSetTf(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
+  const lyBox = _chEl('ch-layer-strip');
+  if(lyBox) lyBox.innerHTML = '<button class="ch-chip' + (CH.colorMode ? ' on-soft' : '') + '" onclick="chartToggleColor()">' + (CH.colorMode ? '🎨 맥박 컬러 ON' : '🎨 기본 캔들') + '</button>' +
+    CH_LAYERS.map(l => '<button class="ch-chip' + (CH.layers[l[0]] ? ' on-soft' : '') + '" onclick="chartToggleLayer(\'' + l[0] + '\')">' + l[1] + '</button>').join('');
+  const sbBox = _chEl('ch-sub-strip');
+  if(sbBox) sbBox.innerHTML = '<span style="font-size:11.5px;font-weight:800;color:var(--quiet);flex-shrink:0;padding-right:2px">하단 지표</span>' +
+    CH_SUBS.map(s => { const on = CH.subs.indexOf(s[0]) >= 0; return '<button class="ch-chip' + (on ? ' on' : '') + '" onclick="chartToggleSub(\'' + s[0] + '\')">' + (on ? '✓ ' : '') + s[1] + '</button>'; }).join('');
+  const lg = _chEl('ch-legend');
+  if(lg) lg.innerHTML = '<span><i class="ch-dot" style="background:#22D3EE"></i>과매도(반등)</span><span><i class="ch-dot" style="background:#FF4D6D"></i>하락</span><span><i class="ch-dot" style="background:#64748B"></i>횡보</span><span><i class="ch-dot" style="background:#00D084"></i>상승</span><span><i class="ch-dot" style="background:#FBBF24"></i>과열(눌림)</span><span><i class="ch-dot" style="background:#F7A600"></i>타점</span><span><i class="ch-dot" style="background:#F6465D"></i>손절</span><span><i class="ch-dot" style="background:#0ECB81"></i>목표가·지지 추세선</span>';
+}
+function chRenderKrFlow(){
+  const card = _chEl('ch-kr-flow');
+  if(!card) return;
+  const kr = CH.kr;
+  if(!kr || !kr.rows || !kr.rows.length){ card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const unit = kr.unit || '주';
+  const r0 = kr.rows[0];
+  const fmtK = v => {
+    const n = Number(v || 0); if(!n && v !== 0) return '-';
+    const sign = n > 0 ? '+' : '';
+    const av = Math.abs(n);
+    if(unit === '주' && av >= 10000) return sign + (n / 10000).toFixed(1) + '만주';
+    return sign + n.toLocaleString('ko-KR') + unit;
+  };
+  const cls = v => (Number(v) > 0 ? 'ch-up' : (Number(v) < 0 ? 'ch-dn' : 'ch-neu'));
+  const dateTxt = s => { s = String(s || ''); return s.length === 8 ? (s.slice(0,4) + '.' + s.slice(4,6) + '.' + s.slice(6,8)) : s; };
+  const meta = _chEl('ch-kr-meta');
+  if(meta) meta.textContent = dateTxt(r0.date) + ' 기준 (' + unit + ') · 네이버 금융';
+  const kv = _chEl('ch-kr-kv');
+  if(kv) kv.innerHTML =
+    '<div class="k"><div class="kl">🏢 외국인</div><div class="kv ' + cls(r0.foreign) + '">' + fmtK(r0.foreign) + '</div></div>' +
+    '<div class="k"><div class="kl">🏛️ 기관</div><div class="kv ' + cls(r0.organ) + '">' + fmtK(r0.organ) + '</div></div>' +
+    '<div class="k"><div class="kl">👤 개인</div><div class="kv ' + cls(r0.individual) + '">' + fmtK(r0.individual) + '</div></div>' +
+    '<div class="k"><div class="kl">외국인 보유율</div><div class="kv">' + (r0.hold_ratio || '-') + '</div></div>';
+  const tb = _chEl('ch-kr-table');
+  if(tb) tb.innerHTML = '<thead><tr><th>날짜</th><th>외국인</th><th>기관</th><th>개인</th><th>보유율</th></tr></thead><tbody>' +
+    kr.rows.slice(0, 6).map(r => {
+      const d = String(r.date || '');
+      const dd = d.length === 8 ? (d.slice(4,6) + '/' + d.slice(6,8)) : d;
+      return '<tr><td>' + dd + '</td><td class="' + cls(r.foreign) + '">' + fmtK(r.foreign) + '</td><td class="' + cls(r.organ) + '">' + fmtK(r.organ) + '</td><td class="' + cls(r.individual) + '">' + fmtK(r.individual) + '</td><td>' + (r.hold_ratio || '-') + '</td></tr>';
+    }).join('') + '</tbody>';
+}
+function chPanel(){
+  const A = _chA();
+  const cs = CH.rows;
+  const sub = _chEl('ch-sub');
+  let chg = null;
+  if(cs.length >= 2) chg = (cs[cs.length-1][4] / cs[cs.length-2][4] - 1) * 100;
+  if(A && A.chg_pct !== undefined && A.chg_pct !== null) chg = Number(A.chg_pct);
+  if(sub) sub.textContent = (CH.name || CH.q) + ' · ' + (CH_TFLABEL[CH.tf] || CH.tf) + (cs.length ? (' · ' + chFmtP(cs[cs.length-1][4]) + (chg !== null ? (' (' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)') : '')) : '');
+  chRenderControls();
+  const mode = _chMode();
+  const modeNm = mode === 'day' ? '단타' : (mode === 'swing' ? '스윙' : '장기');
+  const sumEl = _chEl('ch-summary');
+  if(sumEl){
+    if(!A){
+      sumEl.innerHTML = '<div style="color:var(--quiet)">🧭 차트 분석 정보를 불러오는 중이에요...</div>';
+    } else {
+      const es = A.easy_signals || {};
+      const sum = mode === 'day' ? (es.summary_short || es.summary_scalp) : (mode === 'swing' ? es.summary_swing : es.summary_long);
+      const txt = sum ? (sum.text || sum.title || sum.desc || '') : '';
+      sumEl.innerHTML = '<div style="font-weight:800;margin-bottom:4px">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
+        '<div>' + (txt ? mdFormat(txt) : '요약 정보가 없어요.') + '</div>' +
+        '<div style="margin-top:8px"><button class="chip" style="min-height:36px;padding:8px 14px;font-size:13px;font-weight:800" onclick="chartGoAnalyze()">📱 종목 분석 화면으로 보기 →</button></div>';
     }
-    return `<button class="race-item" onclick="openFromPick('${it.query}','coin')">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:15.5px;font-weight:900">${rk} · ${it.name} <span style="font-size:12.5px;color:var(--quiet);font-weight:700">${it.query}</span></span>
-        <span style="font-size:15px;font-weight:900">${it.price_txt}</span>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${badgeHtml}</div>
-      <div style="font-size:13.5px;font-weight:800;color:var(--text)">${it.state_txt}</div>
-      <div style="font-size:12.5px;color:var(--quiet);line-height:1.4">현재 등락 ${it.chg_pct >= 0 ? '+' : ''}${it.chg_pct}% · ${it.meta}</div>
-    </button>`;
-  }).join('') : `<div style="font-size:13.5px;color:var(--quiet);padding:10px 0;line-height:1.5">${isLive ? '지금은 09시 시가 대비 +2% 이상 & 거래대금 급증 조건에 맞는 경주마 후보가 없어요. 장이 출렁일 때 새로고침해 보세요.' : '지금은 장전 압축 조건(전일 거래대금 5억 미만 · 볼린저 폭 20% 이하)에 맞는 후보가 없어요. 08:50~08:59엔 🔥 꿈틀 종목을 맨 위로 보여줘요.'}</div>`;
-  const notes = d.notes || [];
-  body.innerHTML = `
-    <div class="row-list">${listHtml}</div>
-    ${notes.length ? `<details style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)">
-      <summary style="font-size:13px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <span>ℹ️ 경주마 픽 기준·안내</span><span style="font-size:12px;font-weight:600;color:var(--quiet)">눌러서 접기/펼치기</span>
-      </summary>
-      <div style="margin-top:8px;font-size:12.5px;color:var(--quiet);line-height:1.5">${notes.map(n => `• ${n}`).join('<br>')}<br>• 자동 추천에서 제외된 코인: 메이저 ${(d.excluded && d.excluded.major) || 0}종목 · 거래유의/상폐주의 ${(d.excluded && d.excluded.warning) || 0}종목</div>
-    </details>` : ''}`;
+  }
+  const inf = _chEl('ch-info-card');
+  if(inf){
+    if(!A){
+      inf.innerHTML = '<div style="font-size:13px;color:var(--quiet)">추세선·차트 모양·타점 정보를 불러오는 중이에요...</div>';
+    } else {
+      const tlNode = (A.trendlines || {})[mode] || {};
+      const tlRows = ['up', 'down'].map(k => {
+        const o = tlNode[k]; if(!o || !o.valid) return '';
+        const cls = (k === 'up') ? (o.state === 'broken' ? 'ch-dn' : 'ch-up') : ((o.state === 'breakout_hold' || o.state === 'broken') ? 'ch-up' : (o.state === 'fakeout' ? 'ch-dn' : 'ch-neu'));
+        return '<div class="ch-row"><div><b>' + (k === 'up' ? '📈 상승 추세선(지지)' : '📉 하락 추세선(저항)') + '</b> <span style="font-weight:800">' + (o.price_text || chFmtP(o.price)) + '</span> <span class="' + cls + '" style="font-weight:800">' + (o.status_text || '') + '</span></div><div class="ch-row-sub">' + (o.desc || '') + '</div></div>';
+      }).join('') || '<div class="ch-row-sub">뚜렷한 추세선이 없어요.</div>';
+      const pats = A.patterns || [];
+      const lab = CH_TFLABEL[CH.tf];
+      const myP = pats.filter(p => p.tf === lab), showP = myP.length ? myP : pats;
+      const patRows = showP.slice(0, 6).map(p => {
+        const bcls = p.bias === 'bull' ? 'ch-up' : (p.bias === 'bear' ? 'ch-dn' : 'ch-neu');
+        const btx = p.bias === 'bull' ? '강세' : (p.bias === 'bear' ? '약세' : '중립');
+        return '<div class="ch-row"><div><b>📐 ' + (p.name || '') + '</b> <span class="ch-row-sub" style="display:inline">— ' + (p.easy || p.desc || '') + '</span> <span class="ch-tag">' + (p.tf || '') + '</span> <span class="' + bcls + '" style="font-weight:800">' + btx + '</span></div></div>';
+      }).join('') || '<div class="ch-row-sub">지금 잡히는 차트 모양이 없어요.</div>';
+      const fibNode = (A.fib_levels || {})[mode] || null;
+      const fibTxt = fibNode && fibNode.summary ? mdFormat((fibNode.trend_text ? fibNode.trend_text + ' — ' : '') + fibNode.summary) : '이 시간봉 피보나치 정보는 없어요.';
+      const mo = (A.modes || {})[mode] || null;
+      let lvHtml = '<div class="ch-row-sub">타점 정보가 없어요.</div>';
+      if(mo){
+        const f = (lbl, val) => val ? '<div class="ch-lv"><span class="ch-lv-l">' + lbl + '</span><span class="ch-lv-v">' + fmtValHtml(val) + '</span></div>' : '';
+        lvHtml = mo.split
+          ? (f(_cleanTajLabel(mo.buy1_lbl, '1차 타점'), mo.buy1) + f(_cleanTajLabel(mo.buy2_lbl, '2차 타점'), mo.buy2) + f(_cleanTajLabel(mo.buy3_lbl, '3차 타점'), mo.buy3) + f('1차만 샀을 때 손절가', mo.stop1) + f(mo.buy3 ? '1·2·3차 손절가' : '1·2차 손절가', mo.stop) + f('1차 목표가', mo.target1 || mo.sc1) + f('2차 목표가', mo.target2 || mo.sc2) + f('3차 목표가', mo.target3 || mo.sc3) + f('4차 목표가', mo.target4 || mo.sc4))
+          : (f(_cleanTajLabel(mo.entry_lbl, '1차 타점'), mo.entry) + f(_cleanTajLabel(mo.buy2_lbl, '2차 타점'), mo.buy2) + f(mo.stop2 ? '1차만 샀을 때 손절가' : '손절가', mo.stop) + f(mo.stop2 ? '1·2차 나눠 샀을 때 손절가' : '', mo.stop2) + f('목표가', mo.target));
+      }
+      inf.innerHTML =
+        '<div class="ch-sec"><div class="ch-sec-t">📈 추세선 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + (tlNode.tf || (CH_TFLABEL[CH.tf] || CH.tf)) + ' 기준)</span></div>' + tlRows + '</div>' +
+        '<div class="ch-sec"><div class="ch-sec-t">📐 차트 모양 (도형 패턴)</div>' + patRows + '</div>' +
+        '<div class="ch-sec"><div class="ch-sec-t">📊 피보나치</div><div class="ch-row-sub">' + fibTxt + '</div></div>' +
+        '<div class="ch-sec"><div class="ch-sec-t">🎯 1·2·3차 타점 · 손절 · 목표가</div>' + lvHtml + '</div>';
+    }
+  }
+  chRenderKrFlow();
+}
+function chApplyRows(){
+  const m = (CH.mult && isFinite(CH.mult) && CH.mult > 0) ? CH.mult : 1;
+  CH.rows = CH.rowsRaw.map(r => [r[0], r[1]*m, r[2]*m, r[3]*m, r[4]*m, r[5]]);
+}
+
+let _chDragging = false, _chStartX = 0, _chStartOff = 0;
+function chartIdxFromX(clientX){
+  const wrap = _chEl('ch-main'); if(!wrap) return 0;
+  const r = wrap.getBoundingClientRect();
+  const rg = chRange();
+  const padL = 6, padR = 64, cw = Math.max(1, r.width - padL - padR);
+  const rel = clientX - r.left - padL;
+  const i = rg.start + Math.floor(rel / (cw / Math.max(1, rg.count + (rg.rightPad || 0))));
+  return Math.max(rg.start, Math.min(rg.end - 1, i));
+}
+(function(){
+  const wrap = document.getElementById('ch-main');
+  if(!wrap || !wrap.addEventListener) return;
+  wrap.addEventListener('pointerdown', function(e){
+    _chDragging = true; _chStartX = e.clientX; _chStartOff = CH.offsetRight;
+    CH.crossIdx = chartIdxFromX(e.clientX);
+    chRender();
+  });
+  window.addEventListener('pointermove', function(e){
+    if(!_chDragging) return;
+    const dx = e.clientX - _chStartX;
+    if(Math.abs(dx) > 6){
+      const r = wrap.getBoundingClientRect();
+      const rg = chRange();
+      const pxPerBar = Math.max(3, (r.width - 70) / Math.max(1, rg.count));
+      const minOff = -Math.round(Math.min(CH.rows.length, CH.viewCount) * 0.48);
+      CH.offsetRight = Math.max(minOff, Math.min(Math.max(0, CH.rows.length - 12), Math.round(_chStartOff + dx / pxPerBar)));
+    }
+    CH.crossIdx = chartIdxFromX(e.clientX);
+    chRender();
+  });
+  window.addEventListener('pointerup', function(){ _chDragging = false; });
+  window.addEventListener('resize', function(){
+    const v = document.getElementById('view-chart');
+    if(v && !v.classList.contains('hidden')) chRender();
+  });
+})();
+
+function chartSetTf(tf){
+  if(CH.tf === tf) return;
+  CH.tf = tf; CH.offsetRight = 0; CH.crossIdx = -1;
+  chartLoad(false);
+}
+function chartToggleLayer(k){
+  CH.layers[k] = !CH.layers[k];
+  _chSaveCfg(); chRenderControls(); chRender();
+}
+function chartToggleColor(){
+  CH.colorMode = !CH.colorMode;
+  _chSaveCfg(); chRenderControls(); chRender();
+}
+function chartToggleSub(k){
+  const i = CH.subs.indexOf(k);
+  if(i >= 0) CH.subs.splice(i, 1); else CH.subs.push(k);
+  _chSaveCfg(); chRenderControls(); chRender();
+}
+function chartZoom(dir){
+  if(dir < 0) CH.viewCount = Math.max(24, Math.round(CH.viewCount * 0.78));
+  else if(dir > 0) CH.viewCount = Math.min(600, Math.round(CH.viewCount * 1.28));
+  else { CH.offsetRight = 0; CH.crossIdx = -1; }
+  chRender();
+}
+function chartSearchGo(){
+  const inp = _chEl('ch-q');
+  const v = (inp && inp.value || '').trim();
+  if(!v) return;
+  CH.q = v; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  if(inp) inp.value = '';
+  chartLoad(true);
+}
+
+function chartEnsure(){
+  if(!CH.inited){
+    CH.inited = true;
+    CH.q = currentQuery || 'BTC';
+    CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : '15m';
+    CH.offsetRight = 0; CH.crossIdx = -1;
+    chartLoad(false);
+    return;
+  }
+  chRenderControls();
+  if(CH.rows.length && CH.ind){ chRender(); chPanel(); }
+  else chartLoad(false);
+}
+
+function openChartFromPick(q, kind, fromCat){
+  const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
+  const cat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
+  currentCat = cat;
+  currentMode = (fromCat === 'swing') ? 'swing' : 'day';
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
+  const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
+  ['view-main','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
+  const vc = document.getElementById('view-chart'); if(vc) vc.classList.remove('hidden');
+  CH.inited = true;
+  CH.q = q; CH.tf = (fromCat === 'swing') ? '1d' : '15m';
+  CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  chartLoad(true);
+}
+
+function chartGoAnalyze(){
+  const q = CH.q;
+  const cat = CH.kind === 'coin' ? 'coins' : ((CH.cur === 'KRW' || q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11') ? 'kr_stocks' : 'us_stocks');
+  currentCat = cat;
+  const m = _chMode();
+  if(m === 'day' || m === 'swing' || m === 'long') currentMode = m;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
+  const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
+  ['view-chart','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
+  const vm = document.getElementById('view-main'); if(vm) vm.classList.remove('hidden');
+  runAnalyze(q);
+}
+
+async function chartLoad(force){
+  const q = (CH.q || 'BTC').trim();
+  const tf = CH.tf;
+  const seq = ++CH.seq;
+  CH.loading = true;
+  const pill = _chEl('ch-load'), errb = _chEl('ch-err');
+  if(pill) pill.classList.add('show');
+  if(errb) errb.classList.remove('show');
+  chRenderControls();
+  if(!CH.rows.length && CH.ind) chRender();
+  const needAn = force || !CH.analysis || CH.anq !== q.toUpperCase() || (Date.now() - CH.ants) > 120000;
+  const pChart = fetch('api/chart?q=' + encodeURIComponent(q) + '&tf=' + encodeURIComponent(tf)).then(r => r.json()).then(js => {
+    if(seq !== CH.seq) return;
+    if(!js || !js.ok || !js.data || !(js.data.rows || []).length){
+      CH.loading = false;
+      if(pill) pill.classList.remove('show');
+      if(errb){ errb.textContent = (js && js.error) || '차트 데이터를 찾지 못했어요.'; errb.classList.add('show'); }
+      chRender();
+      return;
+    }
+    const d = js.data;
+    CH.kind = d.kind || 'coin'; CH.cur = d.cur || 'KRW'; CH.name = d.name || q; CH.rowsRaw = d.rows;
+    CH.mult = (CH.analysis && CH.anq === q.toUpperCase() && CH.analysis.mult) ? CH.analysis.mult : (d.mult || 1);
+    CH.tf = d.tf || tf;
+    chApplyRows(); chCompute(); chRender(); chPanel();
+    if(CH.kind === 'stock' && CH.cur === 'KRW') chartLoadKrFlow(q, seq);
+    else { CH.kr = null; chRenderKrFlow(); }
+  }).catch(e => {
+    if(seq !== CH.seq) return;
+    CH.loading = false;
+    if(pill) pill.classList.remove('show');
+    if(errb){ errb.textContent = '연결 오류 — 다시 시도해 주세요.'; errb.classList.add('show'); }
+  });
+  const pAn = needAn ? fetch('api/analyze?q=' + encodeURIComponent(q)).then(r => r.json()).then(js => {
+    if(seq !== CH.seq) return;
+    if(js && js.ok && js.data){
+      CH.analysis = js.data; CH.anq = q.toUpperCase(); CH.ants = Date.now();
+      if(CH.rowsRaw.length && js.data.mult){ CH.mult = js.data.mult; chApplyRows(); chCompute(); }
+      chRender(); chPanel();
+    }
+  }).catch(() => {}) : Promise.resolve();
+  Promise.allSettled([pChart, pAn]).then(() => {
+    if(seq !== CH.seq) return;
+    CH.loading = false;
+    if(pill) pill.classList.remove('show');
+  });
+}
+
+async function chartLoadKrFlow(q, seq){
+  try{
+    const r = await fetch('api/kr_flow?q=' + encodeURIComponent(q));
+    const js = await r.json();
+    if(seq !== CH.seq) return;
+    CH.kr = (js && js.ok) ? js.data : null;
+    chRenderKrFlow();
+  }catch(_){
+    if(seq === CH.seq){ CH.kr = null; chRenderKrFlow(); }
+  }
 }
 
 function loadAlertPref(){
@@ -4457,7 +6111,7 @@ function renderTopAlertBanner(ev){
   // 1) 아침 단타 팁 (08:30 ~ 09:05)
   if(hhmm >= 830 && hhmm < 905){
     el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:05)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:30~08:55</b>: 전날 미장·코인·관심종목 자리 체크 · 경주마 픽 장전 압축 후보(08:30~08:59), 08:50~08:59엔 🔥 꿈틀 감지<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)</span></div>`;
+    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:05)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:30~08:55</b>: 전날 미장·코인·관심종목 자리 체크<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)</span></div>`;
     return;
   }
 
@@ -4838,7 +6492,7 @@ function toggleTheme(){
       bgTick++;
       renderTopAlertBanner(window.initialData?.upcoming_alert);
       if(isMainVisible && currentQuery) runAnalyze(currentQuery, true);
-      if(!document.getElementById('view-race').classList.contains('hidden') && bgTick % 2 === 0) loadRacehorse(true);
+      if(!document.getElementById('view-chart').classList.contains('hidden') && bgTick % 2 === 0) chartLoad(true);
       if(isPaperVisible) renderPaperPractice(true);
       else syncPaperPracticePrices();
       if(isJournalVisible) renderTradeJournal();
@@ -5303,7 +6957,7 @@ const CHAT_TERMS = [
   { id: 'bollinger', keys: ['볼린저밴드', '볼린저'], title: '볼린저밴드', ans: "'볼린저밴드'는 가격이 보통 움직이는 **위아래 범위(띠)**예요.\n띠가 좁게 오므라들면 곧 크게 움직일 준비, 띠 끝에 닿으면 과열·과매도를 뜻해요." },
   { id: 'seed', keys: ['시드', '투자금'], title: '시드(투자금)', ans: "'시드'는 **투자에 넣은 내 돈**이에요. 💼 내 보유나 매수 설정에서 시드를 정하면 10·20·30·50% 비중이 얼마인지 계산해 줘요." },
   { id: 'auto', keys: ['자동매매'], title: '자동매매', ans: "'자동매매'는 효도타점 기준(상승확률 68%↑·신호 3개↑·상승 파동·추격 금지)대로 자동으로 사고팔게 해 두는 기능이에요.\n지금은 연습 위주이고, 🔔 알림은 '자동으로 팔지 않고 알려만 주는' 거예요." },
-  { id: 'race', keys: ['경주마'], title: '경주마 픽', ans: "'경주마 픽'은 아침 9시 직후 반짝 급등할 수 있는 **김치·중소형 알트 고위험 초단타 후보**예요.\n+15% 이상은 따라가지 말고 아주 조심하세요. 어르신·초보에게는 권하지 않아요." }
+  { id: 'chart', keys: ['차트', '그래프'], title: '📊 차트', ans: "'📊 차트' 탭에서는 **맥박 컬러·맥박선·매물대(POC)·다이버전스·추세선·1·2차 타점·목표가**를 캔들 차트 위에 한눈에 볼 수 있어요.\n한국주식은 차트 아래에 **외국인·기관·개인 큰손 수급**까지 같이 보여줘요." }
 ];
 function chatFindTerm(norm){
   if(!chatTermIndex){
@@ -5617,7 +7271,7 @@ function chatOpenStock(q, mode, catHint){
   const idMap = { coins: 'c-coins', kr_stocks: 'c-kr', us_stocks: 'c-us' };
   const cbtn = document.getElementById(idMap[cat]);
   if(cbtn && cbtn.classList) cbtn.classList.add('active');
-  ['main','picks','race','holds','auto','paper','journal','alerts'].forEach(function(v){
+  ['main','picks','chart','holds','auto','paper','journal','alerts'].forEach(function(v){
     const el = document.getElementById('view-' + v);
     if(el) el.classList.add('hidden');
   });

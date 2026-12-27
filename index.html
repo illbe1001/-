@@ -262,7 +262,12 @@ body{
 .ch-main-strip{gap:5px;align-items:center}
 .ch-main-strip .ch-chip{padding:8px 10px;font-size:12px}
 #ch-tf-strip{flex-wrap:wrap;overflow-x:visible;row-gap:5px}
-@media (max-width:430px){#ch-tf-strip{gap:4px;row-gap:5px}#ch-tf-strip .ch-chip{padding:7px 7px;font-size:11.5px;min-height:32px}}
+@media (max-width:560px){
+  #ch-tf-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;row-gap:6px}
+  #ch-tf-strip .ch-chip{grid-column:span 3;width:100%;padding:7px 2px;font-size:11.5px;min-height:34px;text-align:center}
+  #ch-tf-strip .ch-chip:nth-child(-n+3){grid-column:span 4}
+}
+@media (max-width:360px){#ch-tf-strip .ch-chip{font-size:10.5px;padding:7px 0}}
 .ch-detail-btn{margin-left:auto;color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45)}
 .ch-detail-btn.on{background:var(--key);color:var(--on-key);box-shadow:none}
 .ch-detail-panel{background:var(--fill);border-radius:14px;padding:10px 10px 10px;margin-bottom:8px}
@@ -4391,7 +4396,7 @@ const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
 const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vpvr','매물대'],['fib','피보'],['tl','추세선'],['zone','타점'],['liq','청산 자석']];
-const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:true};
+const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vpvr:false, fib:false, tl:true, zone:true, liq:false};
 const CH_MAIN_LAYERS = ['s_zone','tl','zone'];
 let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
   layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], detailOpen: false, viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
@@ -4400,8 +4405,9 @@ let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[
   if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
   if(typeof c.detailOpen === 'boolean') CH.detailOpen = c.detailOpen;
   if(Array.isArray(c.subs)) CH.subs = c.subs.filter(x => CH_SUBS.some(s => s[0] === x));
+  if(c && !c._liqDefOff){ CH.layers.liq = false; _chSaveCfg(); }
 } }catch(_){}})();
-function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, detailOpen: CH.detailOpen})); }catch(_){} }
+function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, detailOpen: CH.detailOpen, _liqDefOff: true})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
 function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
 function _chMode(){ return CH_TFMODE[CH.tf] || 'day'; }

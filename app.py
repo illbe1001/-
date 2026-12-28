@@ -2084,20 +2084,20 @@ def calc_easy_trend(closes: np.ndarray) -> Dict[str, Any]:
         return {"type": "warn", "text": "MACD 와리가리 횡보 중 · 잦은 교차 속임수 주의"}
     if mc["m"] > mc["s"] and mc["h"] >= mc["h_prev"]:
         if mc["m"] >= 0 and mc["is_wide"]:
-            return {"type": "bull", "text": "0선 위 폭 큰 골든크로스 (강한 상승 추세 구간 · 막대 커지는 중)"}
+            return {"type": "bull", "text": "0선 위 폭 큰 상승 신호 (강한 상승 추세 구간 · 막대 커지는 중)"}
         if mc["m"] < 0 and mc["rel_ratio"] >= 0.35:
-            return {"type": "bull", "text": "0선 아래 깊은 골든크로스 (바닥 반등 시작 · 막대 커지는 중)"}
+            return {"type": "bull", "text": "0선 아래 깊은 상승 신호 (바닥 반등 시작 · 막대 커지는 중)"}
         if mc["is_thin"]:
-            return {"type": "neu", "text": "0선 근처 약한 골든크로스 (횡보 · 폭이 얇아 추세 약함)"}
-        return {"type": "bull", "text": "골든크로스 상승 흐름 (보통 폭 · 막대 커지는 중)"}
+            return {"type": "neu", "text": "0선 근처 약한 상승 신호 (횡보 · 폭이 얇아 추세 약함)"}
+        return {"type": "bull", "text": "상승 신호 흐름 (보통 폭 · 막대 커지는 중)"}
     if mc["m"] > mc["s"] and mc["h"] < mc["h_prev"]:
-        return {"type": "warn", "text": "골든크로스 유지 · 상승 막대 줄어드는 중 (힘 빠짐 · 추격 주의)"}
+        return {"type": "warn", "text": "상승 신호 유지 · 상승 막대 줄어드는 중 (힘 빠짐 · 추격 주의)"}
     if mc["m"] <= mc["s"] and mc["h"] > mc["h_prev"]:
         if mc["h"] < 0:
-            return {"type": "warn", "text": "하락 막대가 줄어들며 골든크로스 직전이에요 (준비 구간)"}
-        return {"type": "warn", "text": "골든크로스 직전이에요 (준비 구간)"}
+            return {"type": "warn", "text": "하락 막대가 줄어들며 상승 신호 임박 (준비 구간)"}
+        return {"type": "warn", "text": "상승 신호 임박 (준비 구간)"}
     if mc["m"] < mc["s"] and mc["h"] <= mc["h_prev"]:
-        return {"type": "bear", "text": "데드크로스 · 하락 막대 커지는 중 (하락 힘 강해 진입 보류)"}
+        return {"type": "bear", "text": "하락 신호 · 하락 막대 커지는 중 (하락 힘 강해 진입 보류)"}
     if mc["is_thin"]:
         return {"type": "warn", "text": "횡보 중 상승 힘이 빠지고 있어요 (관망)"}
     return {"type": "warn", "text": "오르긴 했는데 힘이 조금씩 줄고 있어요"}
@@ -2291,6 +2291,96 @@ def _flow_strength_easy(adx: Optional[Dict[str, Any]], bar: Optional[Dict[str, A
     return {"type": "warn", "text": "하락 추세지만 반등 힘이 약해지고 있어요"}
 
 
+def _calc_mfi(candles: List[Dict[str, Any]], period: int = 14) -> np.ndarray:
+    """MFI(자금흐름지수, 0~100) — 거래량 가중 매수/매도 힘. 차트 맥박(chMFI)과 같은 식."""
+    n = len(candles)
+    out = np.full(n, np.nan)
+    if n < period + 1:
+        return out
+    tp = np.array([(float(c["h"]) + float(c["l"]) + float(c["c"])) / 3.0 for c in candles], dtype=float)
+    vol = np.array([float(c.get("v") or 0.0) for c in candles], dtype=float)
+    for i in range(period, n):
+        pos = 0.0
+        neg = 0.0
+        for j in range(i - period + 1, i + 1):
+            mf = tp[j] * vol[j]
+            if tp[j] >= tp[j - 1]:
+                pos += mf
+            else:
+                neg += mf
+        out[i] = 100.0 if neg == 0 else 100.0 - 100.0 / (1.0 + pos / neg)
+    return out
+
+
+def _calc_flow_momentum(cs: List[Dict[str, Any]], closes: np.ndarray, highs: np.ndarray, lows: np.ndarray) -> Optional[Dict[str, Any]]:
+    """💓 맥박 모멘텀 (-100~+100) — 차트 맥박(comboMom)과 같은 식: RSI(14)·CCI(20)·MFI(14)·MACD막대/ATR 평균."""
+    if not cs or len(cs) < 30:
+        return None
+    parts: List[float] = []
+    try:
+        rsi = calc_rsi(closes, 14)
+        if len(rsi) and not np.isnan(rsi[-1]):
+            parts.append((float(rsi[-1]) - 50.0) * 2.0)
+        cci = calc_cci(cs, 20)
+        if len(cci) and not np.isnan(cci[-1]):
+            parts.append(max(-100.0, min(100.0, float(cci[-1]) * 0.5)))
+        mfi = _calc_mfi(cs, 14)
+        if len(mfi) and not np.isnan(mfi[-1]):
+            parts.append((float(mfi[-1]) - 50.0) * 2.0)
+        mc = _macd_metrics(closes)
+        atr = calc_atr(highs, lows, closes, 14)
+        if mc is not None and atr and atr > 0:
+            parts.append(max(-100.0, min(100.0, float(mc["h"]) / atr * 120.0)))
+    except Exception:
+        return None
+    if not parts:
+        return None
+    score = max(-100.0, min(100.0, sum(parts) / float(len(parts))))
+    if score >= 12:
+        return {"score": round(score, 1), "type": "bull", "text": "사는 힘이 더 셈"}
+    if score <= -12:
+        return {"score": round(score, 1), "type": "bear", "text": "파는 힘이 더 셈"}
+    return {"score": round(score, 1), "type": "neu", "text": "힘겨루기 중"}
+
+
+def _calc_value_area(cs: List[Dict[str, Any]], mult: float = 1.0, lookback: int = 120, bins: int = 24, pct: float = 0.70) -> Optional[Dict[str, Any]]:
+    """🟨 핵심존 (VAL~VAH · POC) — 최근 120봉 거래량 70%가 몰린 가격대 (차트 노란 박스와 같은 계산)."""
+    arr = cs[-lookback:] if len(cs) > lookback else cs
+    if not arr or len(arr) < 10:
+        return None
+    fhi = max(float(c["h"]) for c in arr)
+    flo = min(float(c["l"]) for c in arr)
+    span = fhi - flo
+    if not (span > 0):
+        return None
+    vv = [0.0] * bins
+    for c in arr:
+        idx = int((float(c["c"]) - flo) / span * bins)
+        idx = max(0, min(bins - 1, idx))
+        vv[idx] += float(c.get("v") or 0.0)
+    tot = sum(vv)
+    if not (tot > 0):
+        return None
+    poc_i = max(range(bins), key=lambda i: vv[i])
+    lo_i, hi_i, acc = poc_i, poc_i, vv[poc_i]
+    while acc < tot * pct and (lo_i > 0 or hi_i < bins - 1):
+        upv = vv[hi_i + 1] if hi_i < bins - 1 else -1.0
+        dnv = vv[lo_i - 1] if lo_i > 0 else -1.0
+        if upv >= dnv and hi_i < bins - 1:
+            hi_i += 1
+            acc += vv[hi_i]
+        elif lo_i > 0:
+            lo_i -= 1
+            acc += vv[lo_i]
+        else:
+            break
+    poc = flo + (poc_i + 0.5) / bins * span
+    vah = flo + (hi_i + 1.0) / bins * span
+    val = flo + lo_i / bins * span
+    rnd = (lambda x: round(x, 4)) if mult > 10 else (lambda x: round(x, 2))
+    return {"poc": rnd(poc * mult), "vah": rnd(vah * mult), "val": rnd(val * mult)}
+
+
 def calc_flow_indicators(cs: List[Dict[str, Any]], mult: float = 1.0, cur_label: str = "KRW",
                          vwap_period: int = 20, spike_mult: float = 2.5, lookback: int = 60) -> Dict[str, Any]:
     """수급·거래량(2026-12-26): VWAP · OBV · 세력봉(거래량 터진 양봉) 중간값·바닥선.
@@ -2307,6 +2397,7 @@ def calc_flow_indicators(cs: List[Dict[str, Any]], mult: float = 1.0, cur_label:
             "atr": {"value": None, "pct": None, "text": "평소 흔들림 계산 중", "type": "neu"},
             "easy": {"supply": {"type": "neu", "text": "수급 데이터가 조금 부족해요"}, "whale": None,
                      "strength": {"type": "neu", "text": "추세 힘을 계산 중이에요"}},
+            "momentum": None, "vp_area": None,
         }
     highs = np.array([float(c["h"]) for c in cs], dtype=float)
     lows = np.array([float(c["l"]) for c in cs], dtype=float)
@@ -2446,10 +2537,25 @@ def calc_flow_indicators(cs: List[Dict[str, Any]], mult: float = 1.0, cur_label:
         "whale": _flow_whale_easy(whale, whale_pos, cur_label),
         "strength": _flow_strength_easy(adx_info, macd_bar),
     }
+    # 5) 💓 맥박 모멘텀 + 🟨 핵심존(VAL~VAH) 위/아래 (종목 화면 수급 요약용 · 2026-12-28)
+    momentum = _calc_flow_momentum(cs, closes, highs, lows)
+    vp_area = _calc_value_area(cs, mult)
+    if vp_area:
+        cur_va = cur * mult
+        if cur_va > vp_area["vah"]:
+            vp_area["pos"] = "above"
+            vp_area["text"] = "핵심존 위"
+        elif cur_va < vp_area["val"]:
+            vp_area["pos"] = "below"
+            vp_area["text"] = "핵심존 아래"
+        else:
+            vp_area["pos"] = "inside"
+            vp_area["text"] = "핵심존 안"
     return {
         "type": f_type, "code": f_code, "text": " · ".join(parts),
         "vwap": vwap, "obv": obv_info, "whale": whale, "whale_text": whale_txt, "whale_pos": whale_pos,
         "adx": adx_info, "macd_bar": macd_bar, "atr": atr_info, "easy": easy,
+        "momentum": momentum, "vp_area": vp_area,
     }
 
 
@@ -2610,14 +2716,14 @@ def calc_easy_timing(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray) ->
         return {"type": "bear", "text": "고점(80↑) 과열 · 533 꺾임 (추격 매수 금지)"}
     if up5 and up10 and up20 and k20[-1] < 80:
         if (gap5 + gap10 + gap20) / 3.0 >= 4.0:
-            return {"type": "bull", "text": "3중 동시 골크 + 이격 큰 상승 (최상급 풀시동)"}
-        return {"type": "bull", "text": "3중(533·1066·201212) 동시 골든크로스"}
+            return {"type": "bull", "text": "3중 동시 상승 신호 + 이격 큰 상승 (최상급 풀시동)"}
+        return {"type": "bull", "text": "3중(단기·중기·장기) 동시 상승 신호"}
     if up5 and up10 and not up20:
-        return {"type": "bull", "text": "533·1066 2중 골크 · 큰 파동(201212)만 돌면 풀시동"}
+        return {"type": "bull", "text": "단기·중기 2중 상승 신호 · 큰 파동만 돌면 풀시동"}
     if up20 and up5 and not up10 and k5[-1] < 60:
-        return {"type": "bull", "text": "201212 버팀 + 533 재골크 (눌림목 재출발 정석)"}
+        return {"type": "bull", "text": "큰 파동 버팀 + 단기 다시 상승 신호 (눌림목 재출발 정석)"}
     if up5 and not up10 and not up20 and k5[-1] < 55:
-        return {"type": "warn", "text": "533 먼저 출발 (초기 시동 · 뒤 두 개 대기 중)"}
+        return {"type": "warn", "text": "단기 먼저 출발 (초기 시동 · 뒤 두 개 대기 중)"}
     if k5[-1] <= 22 and k10[-1] <= 25 and k20[-1] <= 30:
         return {"type": "warn", "text": "바닥(20↓) 3중 웅크림 (한 번만 꺾이면 크게 튈 대기)"}
     return {"type": "neu", "text": "중립 구간이라 정해진 분할 가격에 맞춰 움직이세요"}
@@ -3116,76 +3222,83 @@ def _summarize_tf_group_core(
         tf_all_txt = "1·5분" if is_scalp_grp else "1·5·15·60분"
         pos_name = "초단타" if is_scalp_grp else "단타"
         pos_ref = f"{pos_name} 매수할 자리({entry_hint})" if entry_hint else "초단타·단타 매수할 자리"
-        sig_ok = 2 if is_scalp_grp else 3   # 1~5분봉 6칸 중 3개 이상이면 '반등 시작'
+        entry_addr = f"타점({entry_hint})" if entry_hint else "타점"
+        sig_ok = 2 if is_scalp_grp else 3   # 1~5분봉 6칸 중 3개 이상이면 '방금 상승 신호'
 
+        # 지금 상태(아직 대기 / 곧 신호 임박 / 방금 상승 신호 뜸) + 타점 가격 위주의 현실적인 말 (2026-12-28)
         def _sig(nb: int, suffix: str = "") -> Dict[str, str]:
             if nb >= sig_ok:
-                return {"text": "🟢 반등 시작!" + suffix, "type": ("warn" if suffix else "bull")}
+                return {"text": "🟢 방금 상승 신호!" + suffix, "type": ("warn" if suffix else "bull")}
             if nb >= 1:
-                return {"text": f"🟡 반등 시동 ({nb}개)" + suffix, "type": "warn"}
-            return {"text": "⏳ 신호 대기 중" + suffix, "type": "wait"}
+                return {"text": f"🟡 곧 신호 임박 ({nb}개)" + suffix, "type": "warn"}
+            return {"text": "⏳ 아직 대기" + suffix, "type": "wait"}
+
+        def _status_txt(nb: int) -> str:
+            if nb >= sig_ok:
+                return f"지금 상태: 🟢 방금 상승 신호 뜸 ({nb}개 겹침)"
+            if nb >= 1:
+                return f"지금 상태: 🟡 곧 신호 임박 ({nb}개 / {sig_ok}개 필요)"
+            return "지금 상태: ⏳ 아직 대기 (상승 신호 0개)"
 
         def _mk(title: str, desc: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
             r = _mk_summary(title, desc, pct, typ, adj)
             r["signal"] = sig
             return r
 
-        wait_ref = f"{pos_ref} 안에서 내려오던 가격이 멈추고 다시 올라오기 시작할 때 들어가면 돼요."
-
         def _guide() -> str:
             if e_bull >= sig_ok:
-                return f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요."
+                return f"{_status_txt(e_bull)}. {entry_addr} 안이면 1차만 살짝, 타점 밖이면 아직 오지 않았으니 기다리세요."
             if e_bull >= 1:
-                return f"{pos_ref} 안에서 반등 신호가 {e_bull}개 막 떴어요. {sig_ok - e_bull}개 더 겹치면 들어가기 좋아요."
-            return f"지금은 기다리세요. {wait_ref}"
+                return f"{_status_txt(e_bull)}. {entry_addr} 안에서 1개 더 맞물리면 좋은 자리예요."
+            return f"{_status_txt(e_bull)}. {entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리세요."
 
         if upper_pct >= 56 and e_bull >= sig_ok and cdl_delta >= 0 and green_ok:
             return _mk(
                 "🟢 지금 진입 유리",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"지금 반등 신호가 🟢 떴어요! {pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                      f"{_status_txt(e_bull)}. {entry_addr} 안이면 1차만 살짝 시도해 볼 자리예요.{cdl_suffix}"),
                 "bull", _sig(e_bull))
         if upper_pct >= 56 and e_bull >= sig_ok and (cdl_delta < 0 or not green_ok):
             if cdl_delta < 0:
                 return _mk(
                     "🟡 분봉은 좋지만 캔들 주의",
                     _desc(f"{tf_all_txt} 신호는 떴어요{vol_txt}.", flow_sentence,
-                          f"비중 줄이고 손절선 짧게 보세요!{cdl_suffix}"),
+                          f"{_status_txt(e_bull)}. {entry_addr} 부근에서 비중 줄이고 손절선 짧게 보세요.{cdl_suffix}"),
                     "warn", _sig(e_bull, " (캔들 주의)"))
             return _mk(
                 "🟡 좋지만 조심",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{pos_ref} 부근에서 짧게만 노려보세요!{cdl_suffix}"),
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                      f"{_status_txt(e_bull)}. {entry_addr} 부근에서 짧게만 노려보세요.{cdl_suffix}"),
                 "warn", _sig(e_bull, " (조심)"))
         if upper_pct >= 52 and e_bull == sig_ok - 1:
             return _mk(
                 "🟡 조금 더 기다려요",
-                _desc(f"{tf_upper_txt} 자리 흐름은 좋고 {quick_lbl} 반등 신호가 {e_bull}개 막 떴어요{vol_txt}.", flow_sentence,
-                      f"{pos_ref} 안에서 1개 더 겹치면 들어가기 좋아요.{cdl_suffix}"),
+                _desc(f"{tf_upper_txt} 자리 흐름은 좋고 {quick_lbl} 상승 신호가 {e_bull}개 막 떴어요{vol_txt}.", flow_sentence,
+                      f"{_status_txt(e_bull)}. {entry_addr} 안에서 1개 더 맞물리면 좋은 자리예요.{cdl_suffix}"),
                 "warn", _sig(e_bull))
         if upper_pct >= 52 and e_bull == 0:
             return _mk(
                 "🟡 자리 대기",
                 _desc(f"{tf_upper_txt} 자리 흐름은 좋은데 {quick_lbl}이 아직 쉬는 중이에요.", flow_sentence,
-                      f"지금은 기다리세요. {wait_ref}{cdl_suffix}"),
+                      f"{_status_txt(e_bull)}. {entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리세요.{cdl_suffix}"),
                 "warn", _sig(e_bull))
         if upper_pct < 45 and e_bull >= sig_ok:
             return _mk(
                 "🟡 역추세 단타 주의",
                 _desc(f"{quick_lbl}만 튀고 {tf_upper_txt} 자리 힘이 약해요.", flow_sentence,
-                      f"짧게만 먹고 손절선 칼같이!{cdl_suffix}"),
+                      f"{_status_txt(e_bull)}. 그래도 위쪽 자리 흐름이 약하니 짧게만 먹고 손절선 칼같이!{cdl_suffix}"),
                 "warn", _sig(e_bull, " (역추세 주의)"))
         if pct >= 60 and e_bull >= sig_ok:
             return _mk(
                 "🟡 아직 힘은 반반이에요",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 반등 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{pos_ref} 안에서 확인하고 들어가세요.{cdl_suffix}"),
+                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
+                      f"{_status_txt(e_bull)}. {entry_addr} 안이면 확인해 보세요.{cdl_suffix}"),
                 "warn", _sig(e_bull))
         if pct < 42 or (upper_pct < 45 and e_bear >= sig_ok):
             return _mk(
                 "🔴 진입 보류",
                 _desc(f"{tf_all_txt} 모두 하락 힘이 강해요.", flow_sentence,
-                      f"바닥을 다질 때까지 쉬어가세요.{cdl_suffix}"),
+                      f"{_status_txt(e_bull)}. {entry_addr}까지 기다리세요. 바닥을 다질 때까지 쉬어가세요.{cdl_suffix}"),
                 "bear", _sig(e_bull))
         return _mk(
             "🟡 관망",
@@ -6023,19 +6136,19 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
         elif mc["m"] > mc["s"] and mc["h"] >= mc["h_prev"]:
             if mc["m"] >= 0 and mc["is_wide"]:
                 score += 28
-                tags.append("MACD 0선위 폭큰골크")
+                tags.append("MACD 0선위 큰 상승 신호")
             elif mc["m"] < 0 and mc["rel_ratio"] >= 0.35:
                 score += 24
-                tags.append("MACD 바닥 깊은골크")
+                tags.append("MACD 바닥 깊은 상승 신호")
             elif mc["is_thin"]:
                 score += 8
-                tags.append("MACD 약한골크(횡보)")
+                tags.append("MACD 약한 상승 신호(횡보)")
             else:
                 score += 18
-                tags.append("MACD 골크")
+                tags.append("MACD 상승 신호")
         elif mc["m"] <= mc["s"] and mc["h"] > mc["h_prev"]:
             score += 14
-            tags.append("MACD 골크직전")
+            tags.append("MACD 상승 신호 임박")
         elif mc["m"] < mc["s"] and mc["h"] <= mc["h_prev"]:
             score -= 15
         else:
@@ -6053,16 +6166,16 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
             tags.append("고점과열·533꺾임")
         elif up5 and up10 and up20 and k20[-1] < 80:
             score += 34 if avg_gap >= 4.0 else 28
-            tags.append("3중 스토 동시·이격큰골크" if avg_gap >= 4.0 else "3중 스토 동시골크")
+            tags.append("스토 3중 동시·이격 큰 상승 신호" if avg_gap >= 4.0 else "스토 3중 동시 상승 신호")
         elif up5 and up10 and not up20:
             score += 22
-            tags.append("533·1066 2중골크(201212대기)")
+            tags.append("스토 단기·중기 2중 상승 신호(장기 대기)")
         elif up20 and up5 and not up10 and k5[-1] < 60:
             score += 24
-            tags.append("201212버팀+533재골크")
+            tags.append("스토 장기 버팀+단기 다시 상승")
         elif up5 and not up10 and not up20 and k5[-1] < 55:
             score += 16
-            tags.append("533먼저출발")
+            tags.append("스토 단기 먼저 출발")
         elif k5[-1] <= 22 and k10[-1] <= 25 and k20[-1] <= 30:
             score += 18
             tags.append("바닥 3중 웅크림")

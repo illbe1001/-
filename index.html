@@ -1062,7 +1062,7 @@ function setMode(m){
   _lvSaveView();
   if(lastData){
     renderPlanBox();
-    drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones);
+    drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones, lastData.modes[currentMode]);
     const h = waveKeyLineHtml(lastData, currentMode);
     const wkl = document.getElementById('wave-key-line');
     if(wkl){
@@ -1417,8 +1417,8 @@ function renderSemiOrderHtml(){
       <label style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
         <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${mode}', this.checked)" style="width:24px;height:24px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
         <div style="flex:1;min-width:0">
-          <div style="font-size:16px;font-weight:800;line-height:1.35">${isLockedHere ? `☑️ ${modeNames[mode]} 진입 완료 · 내 보유에 고정 저장됨 (${lm.lockedAt || ''})` : `☐ ${modeNames[mode]} 포지션 진입 완료 (내 보유로 넘기기)`}</div>
-          <div style="font-size:14.5px;color:var(--quiet);margin-top:3px;line-height:1.45">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : `체크하면 지금 시점의 진입가·손절가·익절 목표가${alloc > 0 ? `와 투자 금액 ${fmtMan(alloc)}` : ''}가 함께 고정 저장돼요.`}</div>
+          <div style="font-size:16px;font-weight:800;line-height:1.35">${isLockedHere ? `${modeNames[mode]} · 지금 가격으로 샀어요 (내 보유에 저장됨 · ${lm.lockedAt || ''})` : `${modeNames[mode]} · 지금 가격으로 샀어요 (내 보유에 담기)`}</div>
+          <div style="font-size:14.5px;color:var(--quiet);margin-top:3px;line-height:1.45">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : `체크하면 지금 시점의 진입가·손절가·익절 목표가${alloc > 0 ? `와 투자 금액 ${fmtMan(alloc)}이` : '가'} 함께 고정 저장돼요.`}</div>
           ${otherLockedNote}
         </div>
       </label>
@@ -2439,7 +2439,7 @@ function _sumBlocksHtml(es, d){
     ['🏦 장기 종합', '(몇 달 이상 장기 기준)', es.summary_long, 'long'],
   ].filter(x => !!x[2]);
   if(!items.length) return '';
-  return items.map(([name, tf, s, mk]) => {
+  const cards = items.map(([name, tf, s, mk]) => {
     const tone = _flowTone(s.type);
     const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
@@ -2489,6 +2489,9 @@ function _sumBlocksHtml(es, d){
       <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${para}</div>` : `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${para}</div>`}
     </div>`;
   }).join('');
+  // 🕯️ 현재 모드 타점 안에서 거래량 실린 반등 캔들이 마감됐으면 결론 아래 1줄 상태 표시
+  const rbCur = _reboundInfo(d, currentMode);
+  return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '');
 }
 // 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 (큰 손 봉 줄은 아일비 지시로 제거 — 데이터·상세 지표에는 유지)
 function _planFlowNoteHtml(m){
@@ -2835,7 +2838,7 @@ function renderResult(d){
 
   renderPlanBox();
   initHoldingBox();
-  drawScenarioChart(d.chart, d.modes[currentMode]?.zones);
+  drawScenarioChart(d.chart, d.modes[currentMode]?.zones, d.modes[currentMode]);
   try{
     const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
     const sent1m = sessionStorage.getItem(nkey) || '';
@@ -4551,6 +4554,17 @@ function _paperHoldOverdue(p){
   if(p.mode === 'day' && elapsedH >= 24) return '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)';
   return '';
 }
+// ⏳ 대기 주문 경과 시간 — 주문을 걸고 지금까지 몇 분/시간 지났는지 (시간 경과 점검 주기 전이라도 0분부터 항상 표시)
+function _paperPendingElapsed(p){
+  const ts = Number((p && (p.createdTs || p.id)) || 0);
+  if(!(ts > 0)) return '⏳ 대기 0분째';
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if(mins < 60) return '⏳ 대기 ' + mins + '분째';
+  const h = Math.floor(mins / 60), m = mins % 60;
+  if(h < 24) return '⏳ 대기 ' + h + '시간 ' + m + '분째';
+  const dd = Math.floor(h / 24), hh = h % 24;
+  return '⏳ 대기 ' + dd + '일 ' + hh + '시간째';
+}
 function _paperDateKey(ts){
   const d = ts ? new Date(ts) : new Date();
   const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
@@ -5010,6 +5024,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
         <div class="pick-btn" style="cursor:default">
           <div style="min-width:0;flex:1" onclick="openFromHold('${p.query}','${p.kind}')">
             <div style="font-size:14px;font-weight:800">${p.name} <span class="badge b-warn">${p.modeLabel}</span>${p.tier ? ` <span class="badge b-neu">${p.tier}차 ${Math.round(p.alloc / Math.max(1, p.totalAlloc || p.alloc) * 100)}%</span>` : ''}</div>
+            <div data-paper-elapsed="1" style="font-size:12.5px;font-weight:800;color:var(--text);line-height:1.4;margin-top:2px">${_escHtml(_paperPendingElapsed(p))}${p.createdAt ? ` <span style="font-weight:600;color:var(--quiet)">· ${_escHtml(p.createdAt)} 접수</span>` : ''}</div>
             <div style="font-size:12.5px;color:var(--quiet)">목표 매수가 ${fmtHoldPrice(p.targetEntry, p.currency)} 이하 닿으면 ${fmtMan(p.alloc)} 자동매수</div>
             <div style="font-size:12.5px;color:var(--quiet)">익절 ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).short} · 손절 ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).icon} ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).short}</div>
             ${p.riskHold && p.riskHold.reasons && p.riskHold.reasons.length && (Date.now() - Number(p.riskHold.ts || 0) < 30*60000) ? `<div style="font-size:12px;color:var(--amber);font-weight:800;line-height:1.4;margin-top:2px">⏸️ 자동 체결 보류 (${_escHtml(p.riskHold.at || '')}) — ${_escHtml(p.riskHold.reasons.join(' · '))}</div>` : ''}
@@ -5291,7 +5306,7 @@ function renderHoldingResult(avg){
     </div>`;
 }
 
-function drawScenarioChart(cs, zones){
+function drawScenarioChart(cs, zones, modeData){
   const box = document.getElementById('chart-box');
   if(!box || !cs || !cs.length) return;
   const W = 600, H = 220, padL = 12, padR = 115, padY = 14;
@@ -5346,6 +5361,17 @@ function drawScenarioChart(cs, zones){
     svg += `<line x1="${x}" y1="${yOf(c.h)}" x2="${x}" y2="${yOf(c.l)}" stroke="${col}" stroke-width="1.1"/>`;
     svg += `<rect x="${x-cw/2}" y="${Math.min(yOf(c.o),yOf(c.c))}" width="${cw}" height="${Math.max(1.5,Math.abs(yOf(c.c)-yOf(c.o)))}" fill="${col}"/>`;
   });
+  // 🕯️ 타점 안 반등 캔들 마커 (직전 마감 봉 위/아래에 깔끔하게)
+  if(modeData && cs.length >= 21){
+    const rb = _reboundFromCandles(cs, _reboundZones(modeData), '1d', Date.now());
+    if(rb && rb.idx >= 0 && rb.idx < cs.length){
+      const c = cs[rb.idx];
+      const x = padL + rb.idx * step + step / 2;
+      let ty = yOf(c.h) - 5;
+      if(ty < 12) ty = yOf(c.l) + 12;
+      svg += `<text x="${x}" y="${ty}" text-anchor="middle" fill="#FFD166" font-size="9.5" font-weight="800" style="paint-order:stroke;stroke:#111827;stroke-width:3px;stroke-linejoin:round">🕯️ 반등</text>`;
+    }
+  }
   svg += `</svg>`;
   box.innerHTML = svg;
 }
@@ -6223,6 +6249,113 @@ function _chOv(){
   return ov;
 }
 
+// ── 🕯️ 타점 안 반등 캔들 감지 (차트 마커 공용 · 백엔드 detect_rebound_candle과 같은 규칙) ──
+function _rebNum(c){
+  if(Array.isArray(c)) return { t: String(c[0] == null ? '' : c[0]), o: +c[1], h: +c[2], l: +c[3], c: +c[4], v: +(c[5] || 0) };
+  c = c || {};
+  return { t: String(c.t == null ? '' : c.t), o: +c.o, h: +c.h, l: +c.l, c: +c.c, v: +(c.v || 0) };
+}
+function _rebParseTs(t){
+  const m = String(t || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if(!m) return NaN;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) - 9 * 3600000;
+}
+function _rebTfDurMs(tf){ return ({ '1m': 60e3, '5m': 300e3, '15m': 900e3, '1h': 3600e3, '4h': 14400e3 })[tf] || 0; }
+function _rebLastClosedIdx(cs, tf, now){
+  const n = cs ? cs.length : 0;
+  if(!n) return -1;
+  now = now || Date.now();
+  const tLast = _rebParseTs(_rebNum(cs[n - 1]).t);
+  if(!isFinite(tLast)) return n - 1;
+  const kstNow = new Date(now + 9 * 3600000);
+  const yNow = kstNow.getUTCFullYear(), mNow = kstNow.getUTCMonth(), dNow = kstNow.getUTCDate();
+  if(tf === '1d' || tf === '1w' || tf === '1M'){
+    for(let i = n - 1; i >= 0; i--){
+      const tt = _rebParseTs(_rebNum(cs[i]).t);
+      if(!isFinite(tt)) return n - 1;
+      const kd = new Date(tt + 9 * 3600000);
+      const ky = kd.getUTCFullYear(), km = kd.getUTCMonth(), kdate = kd.getUTCDate();
+      if(tf === '1d'){
+        if(ky * 10000 + (km + 1) * 100 + kdate < yNow * 10000 + (mNow + 1) * 100 + dNow) return i;
+      } else if(tf === '1w'){
+        const ws = Date.UTC(ky, km, kdate - ((kd.getUTCDay() + 6) % 7));
+        const cws = Date.UTC(yNow, mNow, dNow - ((kstNow.getUTCDay() + 6) % 7));
+        if(ws < cws) return i;
+      } else {
+        if(ky * 12 + km < yNow * 12 + mNow) return i;
+      }
+    }
+    return -1;
+  }
+  const dur = _rebTfDurMs(tf);
+  if(!dur) return n - 1;
+  for(let i = n - 1; i >= 0; i--){
+    const tt = _rebParseTs(_rebNum(cs[i]).t);
+    if(!isFinite(tt)) return n - 1;
+    if(tt + dur <= now) return i;
+  }
+  return -1;
+}
+function _reboundZones(mo){
+  const z = (mo && mo.zones) || {};
+  const out = [];
+  const push = (label, price, lo, hi) => {
+    const p = Number(price || 0);
+    if(!(p > 0)) return;
+    let a = Number(lo || 0), b = Number(hi || 0);
+    if(!(a > 0)) a = p;
+    if(!(b > 0)) b = p;
+    out.push({ label: label, price: p, lo: Math.min(a, b), hi: Math.max(a, b) });
+  };
+  if(mo && mo.split){
+    if(z.buy1 > 0) push('1차 타점', z.buy1);
+    if(z.buy2 > 0) push('2차 타점', z.buy2);
+    if(z.buy3 > 0) push('3차 타점', z.buy3);
+  } else {
+    if(z.entry > 0) push('1차 타점', z.entry, z.entry_min, z.entry_max);
+    if(z.buy2 > 0) push('2차 타점', z.buy2);
+  }
+  return out;
+}
+function _reboundFromCandles(cs, zones, tf, now){
+  try{
+    if(!Array.isArray(cs) || cs.length < 21 || !zones || !zones.length) return null;
+    const idx = _rebLastClosedIdx(cs, tf, now);
+    if(idx < 20 || idx >= cs.length) return null;
+    const c = _rebNum(cs[idx]), p = _rebNum(cs[idx - 1]);
+    if(!(c.h > 0 && c.l > 0 && c.o > 0 && c.c > 0)) return null;
+    const rng = Math.max(0, c.h - c.l), body = Math.abs(c.c - c.o), lower = Math.min(c.o, c.c) - c.l;
+    const eps = Math.max(rng * 1e-6, c.o * 1e-9);
+    // ② (a) 긴 아래꼬리 반등 캔들: 아래꼬리 ≥ 몸통의 2배 · 종가가 시가 근처 이상
+    const nearOpenOrBull = c.c >= c.o - Math.max(rng * 0.05, c.o * 0.0005);
+    const hammer = rng > 0 && lower >= body * 2 - eps && lower >= rng * 0.5 && nearOpenOrBull && (c.c - c.l) >= rng * 0.5;
+    // ② (b) 상승 장악형 양봉: 직전 음봉 몸통을 덮는 강한 양봉
+    const prevBear = p.c < p.o - eps;
+    const engulf = prevBear && c.c > c.o + eps && c.o <= p.c + Math.max(p.o * 0.0005, eps)
+      && c.c >= p.o - Math.max(p.o * 0.0005, eps) && (c.c - c.o) >= (p.o - p.c) * 0.8 - eps;
+    if(!hammer && !engulf) return null;
+    // ③ 거래량: 직전 20봉 평균 거래량 이상(≥ 1.0배)
+    let sum = 0;
+    for(let j = idx - 20; j < idx; j++) sum += _rebNum(cs[j]).v;
+    const avg = sum / 20;
+    if(!(avg > 0 && c.v >= avg)) return null;
+    // ① 타점 구간(매수존 내부 또는 ±1% 이내)에서 발생
+    let best = null, bestD = 1e30;
+    for(const z of zones){
+      const loExt = z.lo * (1 - REBOUND_ZONE_TOL), hiExt = z.hi * (1 + REBOUND_ZONE_TOL);
+      if(c.l <= hiExt && c.c >= loExt){
+        const d = Math.abs(c.c - z.price);
+        if(!best || d < bestD){ best = z; bestD = d; }
+      }
+    }
+    if(!best) return null;
+    const kind = (engulf && !hammer) ? 'engulfing' : ((hammer && !engulf) ? 'hammer' : 'hammer+engulfing');
+    const kindTxt = kind === 'engulfing' ? '상승 장악형 양봉' : (kind === 'hammer' ? '긴 아래꼬리 반등 캔들' : '긴 아래꼬리 + 상승 장악형');
+    return { hit: true, kind: kind, kind_txt: kindTxt, label: best.label, zone_price: best.price, t: c.t, tf: tf,
+      close: c.c, low: c.l, vol_ratio: Math.round(c.v / avg * 100) / 100, idx: idx };
+  }catch(_){ return null; }
+}
+
 // ===== 캔버스 그리기 =====
 function chSetupCanvas(cv){
   const dpr = window.devicePixelRatio || 1;
@@ -6652,6 +6785,25 @@ function chRender(){
     const y1 = toY(Math.max(c[1], c[4])), y2 = toY(Math.min(c[1], c[4]));
     ctx.fillStyle = col;
     ctx.fillRect(x - bw/2, y1, bw, Math.max(1.5, y2 - y1));
+  }
+  // 🕯️ 타점 안 반등 캔들 마커 (직전 마감 봉 위/아래에 깔끔하게)
+  if(CH.layers.zone && ov.modeData){
+    const rb = _reboundFromCandles(cs, _reboundZones(ov.modeData), CH.tf, Date.now());
+    if(rb && rb.idx >= start && rb.idx < end){
+      const c = cs[rb.idx], x = toX(rb.idx);
+      const txt = '🕯️ 반등';
+      ctx.font = 'bold 11px Pretendard, sans-serif';
+      const tw = ctx.measureText(txt).width + 12, th = 17;
+      const lx = Math.max(padL + tw / 2, Math.min(w - padR - tw / 2, x));
+      let ly = toY(c[2]) - 14;
+      if(ly - th / 2 < padT) ly = toY(c[3]) + 16;
+      ctx.fillStyle = 'rgba(74,46,0,0.92)';
+      ctx.fillRect(lx - tw / 2, ly - th / 2, tw, th);
+      ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 1;
+      ctx.strokeRect(lx - tw / 2, ly - th / 2, tw, th);
+      ctx.fillStyle = '#FFD166'; ctx.textAlign = 'center';
+      ctx.fillText(txt, lx, ly + 3.5);
+    }
   }
   // 하단 모멘텀 띠
   if(CH.colorMode && ind.comboMom){
@@ -8131,6 +8283,17 @@ let _timingChecking = false;
 function _timingNormMode(mode){ return (mode === 'swing') ? 'swing' : ((mode === 'long' || mode === 'swing_long') ? 'long' : 'day'); }
 function _timingWatchKey(q, mode){ return String(q || '').trim().toUpperCase() + '|' + _timingNormMode(mode); }
 function _timingModeName(mode){ const m = _timingNormMode(mode); return m === 'swing' ? '🌊 스윙' : (m === 'long' ? '🏦 장기' : '⚡ 단타'); }
+// ── 🕯️ 타점 안 반등 캔들 상태 (2026-12-28) ────────────────────────────────
+//   백엔드 modes[mk].rebound = 직전 마감 봉이 타점 구간 안 + 거래량 실린 반등 캔들(긴 아래꼬리·상승 장악형)인지
+const REBOUND_STATUS_TEXT = '🕯️ 타점 안에서 거래량 실린 반등 캔들이 떴어요! (빠른 진입 타이밍)';
+const REBOUND_ZONE_TOL = 0.01;
+function _reboundInfo(d, mk){
+  const k = _timingNormMode(mk);
+  const ms = (d && d.modes) || {};
+  const m = ms[k] || ms.swing_long || ms.long || ms.day || null;
+  const rb = m && m.rebound;
+  return (rb && rb.hit) ? rb : null;
+}
 function loadTimingWatch(){
   try{ const j = JSON.parse(localStorage.getItem(TIMING_WATCH_KEY) || '{}'); return (j && typeof j === 'object' && !Array.isArray(j)) ? j : {}; }catch(_){ return {}; }
 }
@@ -8177,6 +8340,11 @@ function _sumTimingState(d, mk){
 }
 function timingNowStatusHtml(d, mode){
   if(!d) return '';
+  // 🕯️ 타점 안 + 거래량 실린 반등 캔들 마감 → 1줄 상태로 바로 표시
+  const rb = _reboundInfo(d, mode);
+  if(rb){
+    return `<div id="timing-now-status" data-state="rebound" data-rebound="1" data-rebound-label="${_escHtml(rb.label || '1차 타점')}" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>`;
+  }
   const ts = _sumTimingState(d, mode);
   if(!ts) return '';
   // 2026-12-28 모순 수정: 🟢 진입 타이밍은 '실제 매수 신호'일 때만 — 단타 신호 카운트(s.signal)가 🟡/⏳/주의(warn)면 타점 안이어도 🟡 대기 안내
@@ -8329,7 +8497,8 @@ function _timingCheckOne(d, mode, pd, q){
   if(!(cur > 0)) return null;
   const mk = _timingNormMode(mode);
   const sig = _timingSignalInfo(d, mk);
-  if(!sig.ok) return null;
+  const rb = _reboundInfo(d, mk);
+  if(!sig.ok && !rb) return null;
   const cands = _timingCandidates(d, mk, pd);
   if(!cands.length) return null;
   const fired = loadTimingFired();
@@ -8337,6 +8506,33 @@ function _timingCheckOne(d, mode, pd, q){
   const qq = q || (pd && pd.query) || currentQuery || '';
   const curTxt = fmtHoldPrice(cur, d.currency || 'KRW');
   let out = null;
+  // 🕯️ 타점 안 + 거래량 실린 반등 캔들 마감 → 진입 타이밍 알림 발화 (상승 신호가 아직 없어도)
+  if(rb){
+    const rkey = _timingWatchKey(qq, mk) + '|rebound|' + (rb.label || '1차 타점') + '|' + String(rb.t || '') + '|' + String(rb.tf || '');
+    const rlast = Number(fired[rkey] || 0);
+    if(!rlast || (now - rlast) >= TIMING_COOLDOWN_MS){
+      const rTitle = '🔔 [' + (d.name || qq) + '] 지금 ' + (rb.label || '1차 타점') + ' 안 + 반등 캔들 마감!';
+      const bparts = [];
+      bparts.push((rb.kind_txt || '반등 캔들') + ' 마감');
+      if(rb.vol_ratio != null) bparts.push('거래량 평균 ' + Number(rb.vol_ratio).toFixed(1) + '배');
+      if(rb.tf) bparts.push(String(rb.tf) + ' 기준');
+      const zp = Number(rb.zone_price || 0);
+      if(zp > 0) bparts.push('타점 ' + fmtHoldPrice(zp, d.currency || 'KRW'));
+      bparts.push(_timingModeName(mk) + ' 기준');
+      const rBody = bparts.join(' · ');
+      const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'timing', ts: now,
+        at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+        title: rTitle, body: rBody, query: qq, name: d.name || '', mode: mk, label: rb.label || '1차 타점',
+        price: cur, target: zp || null, currency: d.currency || 'KRW', why: rb.kind_txt || '반등 캔들', rebound: true };
+      fired[rkey] = now;
+      try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
+      try{ pushAlertLog(evt); }catch(_){}
+      try{ notifyAlert(rTitle, rBody); }catch(_){}
+      out = evt;
+    }
+  }
+  if(out) return out;   // 반등 캔들 알림을 이번에 쐈으면 같은 순간 중복 알림은 쉰다
+  if(!sig.ok) return null;
   for(const c of cands){
     if(!_timingInZone(cur, c)) continue;
     const fkey = _timingWatchKey(qq, mk) + '|' + c.label + '|' + c.price.toFixed(4);

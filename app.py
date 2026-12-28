@@ -5505,6 +5505,214 @@ def calc_fib_extension(
     return result
 
 
+# ── 🕯️ 타점 안 반등 캔들 감지 (2026-12-28) ────────────────────────────────────
+#   해당 모드 기준 봉(단타 15분/5분 · 스윙 일봉/4시간 · 장기 주봉)의 직전 마감 봉이
+#   ① 타점 구간(1차/2차 매수존 내부 또는 ±1% 이내) 안에서 생겼고,
+#   ② 반등 캔들 모양(긴 아래꼬리 반등 캔들 · 상승 장악형 양봉)이며,
+#   ③ 거래량이 직전 20봉 평균 이상(≥ 1.0배) 실렸을 때만 '반등 캔들'로 인정한다(속임수 반등 방지).
+_REB_TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240}
+_REB_TF_LABEL = {"5m": "5분봉", "15m": "15분봉", "1d": "일봉", "4h": "4시간봉", "1w": "주봉"}
+_KST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def _reb_parse_ts(t: Any) -> Optional[datetime.datetime]:
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?", str(t or "").strip())
+    if not m:
+        return None
+    try:
+        return datetime.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                                 int(m.group(4) or 0), int(m.group(5) or 0), tzinfo=_KST)
+    except Exception:
+        return None
+
+
+def _reb_last_closed_idx(cs: List[Dict[str, Any]], tf: str = "15m", now: Optional[datetime.datetime] = None,
+                         day_close_h: float = 24.0) -> int:
+    """cs에서 '직전 마감 봉'의 인덱스. 시각을 못 읽는 단순 데이터는 마지막 봉을 마감 봉으로 본다."""
+    n = len(cs or [])
+    if n == 0:
+        return -1
+    now_dt = now or datetime.datetime.now(_KST)
+    if isinstance(now_dt, (int, float)):
+        now_dt = datetime.datetime.fromtimestamp(now_dt, _KST)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=_KST)
+    else:
+        now_dt = now_dt.astimezone(_KST)
+    if _reb_parse_ts(cs[-1].get("t")) is None:
+        return n - 1
+    tf = str(tf or "15m")
+    today = now_dt.date()
+    if tf in ("1d", "1w", "1M"):
+        for i in range(n - 1, -1, -1):
+            dt = _reb_parse_ts(cs[i].get("t"))
+            if dt is None:
+                return n - 1
+            d = dt.date()
+            if tf == "1d":
+                close_dt = datetime.datetime(d.year, d.month, d.day, tzinfo=_KST) + datetime.timedelta(hours=day_close_h)
+                closed = close_dt <= now_dt
+            elif tf == "1w":
+                ws = d - datetime.timedelta(days=d.weekday())
+                cws = today - datetime.timedelta(days=today.weekday())
+                closed = ws < cws
+            else:
+                closed = (d.year, d.month) < (today.year, today.month)
+            if closed:
+                return i
+        return -1
+    dur = _REB_TF_MIN.get(tf)
+    if not dur:
+        return n - 1
+    for i in range(n - 1, -1, -1):
+        dt = _reb_parse_ts(cs[i].get("t"))
+        if dt is None:
+            return n - 1
+        if dt + datetime.timedelta(minutes=dur) <= now_dt:
+            return i
+    return -1
+
+
+def _rebound_zone_list(zones: Optional[Dict[str, Any]], split: bool, mult: float = 1.0) -> List[Dict[str, Any]]:
+    """모드 zones(화면 통화)를 캔들 단위로 환산한 1차/2차(3차) 타점 목록으로."""
+    z = zones or {}
+    m = (mult if (mult and mult > 0) else 1.0)
+    out: List[Dict[str, Any]] = []
+
+    def push(label: str, price: Any, lo: Any = None, hi: Any = None):
+        try:
+            p = float(price or 0) / m
+        except Exception:
+            p = 0.0
+        if not (p > 0):
+            return
+        try:
+            a = float(lo or 0) / m
+        except Exception:
+            a = 0.0
+        try:
+            b = float(hi or 0) / m
+        except Exception:
+            b = 0.0
+        if not (a > 0):
+            a = p
+        if not (b > 0):
+            b = p
+        out.append({"label": label, "price": p, "lo": min(a, b), "hi": max(a, b)})
+
+    if split:
+        push("1차 타점", z.get("buy1"))
+        push("2차 타점", z.get("buy2"))
+        push("3차 타점", z.get("buy3"))
+    else:
+        push("1차 타점", z.get("entry"), z.get("entry_min"), z.get("entry_max"))
+        push("2차 타점", z.get("buy2"))
+    return out
+
+
+def detect_rebound_candle(cs: Optional[List[Dict[str, Any]]], zones: Optional[List[Dict[str, Any]]],
+                          tf: str = "15m", tf_label: str = "", idx: Optional[int] = None,
+                          now: Optional[datetime.datetime] = None, day_close_h: float = 24.0) -> Dict[str, Any]:
+    """직전 마감 봉이 타점 구간 안에서 거래량 실린 반등 캔들인지 검사한다."""
+    try:
+        if not cs or len(cs) < 21:
+            return {"hit": False}
+        if idx is None:
+            idx = _reb_last_closed_idx(cs, tf, now=now, day_close_h=day_close_h)
+        if idx is None or idx < 20 or idx >= len(cs):
+            return {"hit": False}
+        c = cs[idx]
+        p = cs[idx - 1]
+        o, h, l, cl = float(c.get("o") or 0), float(c.get("h") or 0), float(c.get("l") or 0), float(c.get("c") or 0)
+        po, pc = float(p.get("o") or 0), float(p.get("c") or 0)
+        if not (h > 0 and l > 0 and o > 0 and cl > 0):
+            return {"hit": False}
+        rng = max(0.0, h - l)
+        body = abs(cl - o)
+        lower = min(o, cl) - l
+        eps = max(rng * 1e-6, o * 1e-9)
+        # ② (a) 긴 아래꼬리 반등 캔들: 아래꼬리 ≥ 몸통의 2배 · 종가가 시가 근처 이상(양봉 포함)
+        near_open_or_bull = cl >= o - max(rng * 0.05, o * 0.0005)
+        hammer = (rng > 0 and lower >= 2.0 * body - eps and lower >= rng * 0.5
+                  and near_open_or_bull and (cl - l) >= rng * 0.5)
+        # ② (b) 상승 장악형 양봉: 직전 음봉 몸통을 덮는 강한 양봉
+        prev_bear = pc < po - eps
+        engulf = (prev_bear and cl > o + eps and o <= pc + max(po * 0.0005, eps)
+                  and cl >= po - max(po * 0.0005, eps) and (cl - o) >= (po - pc) * 0.8 - eps)
+        if not (hammer or engulf):
+            return {"hit": False}
+        # ③ 거래량: 직전 20봉 평균 거래량 이상(≥ 1.0배)
+        vs = [float(cs[j].get("v") or 0) for j in range(idx - 20, idx)]
+        avg_v = sum(vs) / 20.0
+        cv = float(c.get("v") or 0)
+        if not (avg_v > 0 and cv >= avg_v):
+            return {"hit": False}
+        # ① 타점 구간(매수존 내부 또는 ±1% 이내)에서 발생 — 반등 캔들이 밴드에 닿고 밴드 아래로 마감하지 않음
+        best = None
+        best_d = None
+        for z in (zones or []):
+            try:
+                zlo = float(z.get("lo") or z.get("price") or 0)
+                zhi = float(z.get("hi") or z.get("price") or 0)
+            except Exception:
+                continue
+            if not (zlo > 0 and zhi > 0):
+                continue
+            lo_ext = min(zlo, zhi) * 0.99
+            hi_ext = max(zlo, zhi) * 1.01
+            if l <= hi_ext and cl >= lo_ext:
+                zp = float(z.get("price") or ((zlo + zhi) / 2.0))
+                dist = abs(cl - zp)
+                if best is None or dist < best_d:
+                    best = z
+                    best_d = dist
+        if best is None:
+            return {"hit": False}
+        kind = "engulfing" if (engulf and not hammer) else ("hammer" if (hammer and not engulf) else "hammer+engulfing")
+        kind_txt = ("상승 장악형 양봉" if kind == "engulfing"
+                    else ("긴 아래꼬리 반등 캔들" if kind == "hammer" else "긴 아래꼬리 + 상승 장악형"))
+        return {
+            "hit": True,
+            "kind": kind,
+            "kind_txt": kind_txt,
+            "label": str(best.get("label") or "1차 타점"),
+            "zone_price": float(best.get("price") or 0),
+            "zone_lo": float(best.get("lo") or 0),
+            "zone_hi": float(best.get("hi") or 0),
+            "t": str(c.get("t") or ""),
+            "tf": str(tf_label or _REB_TF_LABEL.get(tf, tf)),
+            "close": cl,
+            "low": l,
+            "vol_ratio": round(cv / avg_v, 2),
+            "idx": int(idx),
+        }
+    except Exception:
+        return {"hit": False}
+
+
+def attach_mode_rebounds(modes: Dict[str, Any], sources: Dict[str, List[tuple]], mult: float = 1.0,
+                         day_close_h: float = 24.0) -> None:
+    """모드별(day·swing·long)로 기준 봉의 직전 마감 반등 캔들을 감지해 modes[mk]['rebound']에 붙인다."""
+    m_mul = (mult if (mult and mult > 0) else 1.0)
+    for mk in ("day", "swing", "long"):
+        m = modes.get(mk) or {}
+        zones = _rebound_zone_list(m.get("zones"), bool(m.get("split")), m_mul)
+        out: Dict[str, Any] = {"hit": False}
+        if zones:
+            for tf, cs in (sources.get(mk) or []):
+                r = detect_rebound_candle(cs, zones, tf=tf, tf_label=_REB_TF_LABEL.get(tf, tf), day_close_h=day_close_h)
+                if r.get("hit"):
+                    out = r
+                    break
+        if out.get("hit"):
+            for k in ("zone_price", "zone_lo", "zone_hi", "close", "low"):
+                try:
+                    out[k] = round(float(out.get(k) or 0) * m_mul, 6)
+                except Exception:
+                    pass
+        m["rebound"] = out
+
+
 def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     info = resolve_input(raw_q)
     macro = fetch_macro_mood()
@@ -5693,7 +5901,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             verdict = ("큰 흐름 탐색 중 · 정해진 자리만 대응", "warn", "방향을 잡아가는 구간이에요. 추격하지 말고 아래 타점이나 1·2차 매수존 올 때만 들어가세요.")
 
         def _r(v): return round(v * mult) if v * mult >= 100 else round(v * mult, 2)
-        chart_krw = [{"t": c["t"], "o": _r(c["o"]), "h": _r(c["h"]), "l": _r(c["l"]), "c": _r(c["c"])} for c in d_cs[-60:]]
+        chart_krw = [{"t": c["t"], "o": _r(c["o"]), "h": _r(c["h"]), "l": _r(c["l"]), "c": _r(c["c"]), "v": float(c.get("v") or 0)} for c in d_cs[-60:]]
         try:
             trailing_stop_levels = calc_trailing_stop_levels(c5m, c15, d_cs, c1w, ref_last, mult)
         except Exception:
@@ -5718,6 +5926,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             if _atr_chk:
                 modes[_mk]["atr_check"] = _atr_chk
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
+        # 🕯️ 타점 안 반등 캔들 감지 (단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
+        try:
+            attach_mode_rebounds(modes, {"day": [("15m", c15), ("5m", c5m)],
+                                         "swing": [("1d", d_cs), ("4h", c4h)],
+                                         "long": [("1w", c1w)]},
+                                 mult, day_close_h=(33.0 if is_usd_src else 24.0))
+        except Exception:
+            for _mk in ("day", "swing", "long"):
+                modes[_mk].setdefault("rebound", {"hit": False})
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
             build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True, mult=mult, cur_label="KRW"),
@@ -5950,6 +6167,16 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             _atr_chk = None
         if _atr_chk:
             modes[_mk]["atr_check"] = _atr_chk
+
+    # 🕯️ 타점 안 반등 캔들 감지 (단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
+    try:
+        attach_mode_rebounds(modes, {"day": [("15m", c15), ("5m", c5m)],
+                                     "swing": [("1d", d_cs), ("4h", c4h)],
+                                     "long": [("1w", c1w)]},
+                             1.0, day_close_h=(15.5 if cur == "KRW" else 30.0))
+    except Exception:
+        for _mk in ("day", "swing", "long"):
+            modes[_mk].setdefault("rebound", {"hit": False})
 
     easy_signals = {
         "power_daily": pwr_d, "power_hourly": pwr_h,

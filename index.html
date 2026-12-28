@@ -591,6 +591,9 @@ body{
   </div>
 
   <div id="view-paper" class="hidden">
+    <div class="card" id="paper-winrate-card">
+      <div id="paper-winrate-box"></div>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">🎮 모의매매 연습장</h3>
@@ -613,6 +616,9 @@ body{
   </div>
 
   <div id="view-journal" class="hidden">
+    <div class="card" id="journal-winrate-card">
+      <div id="journal-winrate-box"></div>
+    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">📒 하루 매매일지</h3>
@@ -878,6 +884,21 @@ function _colorizeMacroText(s){
     const c = t === 'green' ? 'var(--green)' : (t === 'red' ? 'var(--red)' : 'var(--amber)');
     return '<span class="macro-hl macro-' + t + '" style="color:' + c + ';font-weight:800">' + w + '</span>';
   });
+}
+
+// ⚠️ 비트 하락 중 알트 경고 (2026-12-28) — 시장 흐름 btc_d('비트코인 하락...') 또는 백엔드 btc_down(비트코인 일봉 하락 추세)일 때
+//    알트코인 추천 목록·알트코인 종목 화면 상단 배지에만 사용한다. (비트코인 본체·주식엔 표시 안 함)
+function _isBtcQuery(q){ return String(q || '').trim().toUpperCase().replace(/^KRW-/, '') === 'BTC'; }
+function _btcDownStateOf(d){
+  if(!d) return { down: false, why: [] };
+  if(d.btc_down && typeof d.btc_down === 'object') return { down: !!d.btc_down.down, why: Array.isArray(d.btc_down.why) ? d.btc_down.why : [] };
+  const bd = d.macro && d.macro.btc_d;
+  if(bd && String(bd.msg || '').indexOf('비트코인 하락') >= 0) return { down: true, why: ['비트코인 하락(시장 흐름)'] };
+  return { down: false, why: [] };
+}
+function _btcDownWhyTxt(state){
+  const why = (state && Array.isArray(state.why) && state.why.length) ? state.why.join(' · ') : '비트코인 하락 흐름';
+  return why + ' — 지금 알트는 추격 매수하지 말고 아래 매수존에서 천천히, 손절가 꼭 지키세요.';
 }
 
 function switchCat(cat){
@@ -2933,6 +2954,8 @@ function renderResult(d){
       <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px;line-height:1.55;font-weight:600">${_colorizeMacroText(v.msg)}</div>`;
   }
 
+  const btcDownAltState = (isCoin && !_isBtcQuery(currentQuery) && d.name !== '비트코인') ? _btcDownStateOf(d) : { down: false, why: [] };
+  const btcDownAltHtml = btcDownAltState.down ? `<div id="alt-btc-down-badge" style="margin:0 0 12px;padding:13px 14px;border-radius:14px;background:var(--red-bg);color:var(--red);border:1.5px solid rgba(225,29,72,.55);font-size:16px;font-weight:900;line-height:1.4">⚠️ 비트코인 하락 중 — 알트 추격 주의, 손절 꼭 지키세요<div style="margin-top:4px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.45">${_btcDownWhyTxt(btcDownAltState)}</div></div>` : '';
   const es = d.easy_signals;
   const hasFinalSummary = !!(es.summary_short || es.summary_fast_day || es.summary_swing || es.summary_long);
   const favOn = isFav(currentQuery);
@@ -2955,6 +2978,8 @@ function renderResult(d){
       <div class="hero-sub">${subTxt}</div>
       ${mcapLine}
     </div>
+
+    ${btcDownAltHtml}
 
     <div class="verdict v-${d.verdict.tone}">
       <div class="v-title">${d.verdict.title}</div>
@@ -3544,10 +3569,146 @@ function submitJournalForm(){
 function _isPracticeJournalEntry(e){
   return Boolean(e) && (e.source === 'practice' || String(e.srcKey || '').startsWith('paper_'));
 }
+// ── 📊 내 매매 승률 한눈에 보기 (📒 매매일지 · 🎮 모의매매 탭 상단) — 2026-12-28 ──
+const WIN_MODE_ROWS = [
+  { id: 'day', icon: '⚡', name: '단타' },
+  { id: 'swing', icon: '🌊', name: '스윙' },
+  { id: 'long', icon: '🏦', name: '장기' },
+];
+const WIN_MODE_OTHER = { id: 'other', icon: '📌', name: '모드 미지정' };
+const WIN_TIME_BUCKETS = [
+  { id: 'dawn', icon: '🌌', name: '새벽 (0~6시)', lo: 0, hi: 6 },
+  { id: 'morning', icon: '🌅', name: '오전 (6~12시)', lo: 6, hi: 12 },
+  { id: 'afternoon', icon: '☀️', name: '오후 (12~18시)', lo: 12, hi: 18 },
+  { id: 'evening', icon: '🌙', name: '저녁 (18~24시)', lo: 18, hi: 24 },
+];
+function _tradeWinModeKey(e){
+  const m = String((e && e.mode) || '').toLowerCase();
+  if(m === 'swing' || m === 'swing_long') return 'swing';
+  if(m === 'long') return 'long';
+  if(m === 'day' || m === 'day_fast' || m === 'scalp') return 'day';
+  const lb = String((e && (e.modeLabel || e.reason || e.label || '')) || '');
+  if(/스윙/.test(lb)) return 'swing';
+  if(/장기/.test(lb)) return 'long';
+  if(/단타/.test(lb)) return 'day';
+  return 'other';
+}
+function _tradeWinHour(e){
+  const h0 = Number(e && e.entryHour);
+  if(Number.isInteger(h0) && h0 >= 0 && h0 <= 23) return h0;
+  const m = String((e && e.entryTime) || '').match(/(\d{1,2}):(\d{2})/);
+  if(m){ const hh = Number(m[1]); if(hh >= 0 && hh <= 23) return hh; }
+  const ts = Number((e && (e.closedTs || e.ts || e._ts)) || 0);
+  if(ts > 0) return new Date(ts + 9 * 3600 * 1000).getUTCHours();
+  return null;
+}
+function _tradeWinRecords(list){
+  return (Array.isArray(list) ? list : []).map(function(e){
+    const pnl = Number(e && e.pnl) || 0;
+    const ret = Number(e && e.retPct) || 0;
+    return { pnl: pnl, win: (pnl > 0) || (pnl === 0 && ret > 0), mode: _tradeWinModeKey(e), hour: _tradeWinHour(e) };
+  });
+}
+function _tradeWinStat(arr){
+  const wins = arr.filter(function(r){ return r.win; }).length;
+  const pnl = arr.reduce(function(s, r){ return s + r.pnl; }, 0);
+  const n = arr.length;
+  return { n: n, wins: wins, losses: n - wins, rate: n ? (wins / n * 100) : 0, pnl: pnl };
+}
+function _tradeWinStats(recs){
+  const all = _tradeWinStat(recs);
+  const modes = {};
+  ['day', 'swing', 'long', 'other'].forEach(function(k){ modes[k] = _tradeWinStat(recs.filter(function(r){ return r.mode === k; })); });
+  const buckets = WIN_TIME_BUCKETS.map(function(b){
+    const s = _tradeWinStat(recs.filter(function(r){ return r.hour !== null && r.hour !== undefined && r.hour >= b.lo && r.hour < b.hi; }));
+    return Object.assign({ id: b.id, icon: b.icon, name: b.name }, s);
+  });
+  let best = null, worst = null;
+  buckets.forEach(function(b){
+    if(!b.n) return;
+    if(b.pnl > 0 && (!best || b.pnl > best.pnl)) best = b;
+    if(b.pnl < 0 && (!worst || b.pnl < worst.pnl)) worst = b;
+  });
+  let advice = '';
+  if(!all.n){
+    advice = '매매 기록이 쌓이면 단타·스윙 승률과 시간대 통계를 자동으로 보여드려요.';
+  } else {
+    const bits = [];
+    WIN_MODE_ROWS.forEach(function(md){
+      const s = modes[md.id];
+      if(s.n > 0) bits.push(md.icon + ' ' + md.name + ' 승률 ' + Math.round(s.rate) + '%');
+    });
+    if(modes.other.n > 0) bits.push('📌 모드 미지정 ' + modes.other.n + '건');
+    let head = bits.join(' · ');
+    const losing = WIN_MODE_ROWS.filter(function(md){ return modes[md.id].n > 0 && modes[md.id].pnl < 0; });
+    if(losing.length) head += (head ? ' · ' : '') + losing.map(function(md){ return md.icon + ' ' + md.name + '은 아직 손실 중이에요'; }).join(' · ');
+    let tail = '';
+    if(worst) tail = ' 잘 잃는 시간대(' + worst.icon + ' ' + worst.name.split(' ')[0] + ') 매매를 줄여보세요.';
+    else if(best) tail = ' 잘 버는 시간대(' + best.icon + ' ' + best.name.split(' ')[0] + ')에 집중해 보세요.';
+    else if(all.pnl >= 0) tail = ' 지금 페이스 유지 — 목표가 익절·손절 규칙을 지켜보세요.';
+    else tail = ' 손실이 쌓였어요 — 매매 횟수를 줄이고 확실한 자리만 노려보세요.';
+    advice = head + '.' + tail;
+  }
+  return { all: all, modes: modes, buckets: buckets, best: best, worst: worst, advice: advice };
+}
+function _tradeWinRateTxt(s){ return (s && s.n) ? (s.rate.toFixed(1) + '%') : '-'; }
+function _tradeWinSummaryHtml(recs, srcLabel){
+  const st = _tradeWinStats(recs);
+  const a = st.all;
+  const pnlColor = a.pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+  const modeRowList = WIN_MODE_ROWS.map(function(md){
+    const s = st.modes[md.id];
+    if(!s.n) return '<div class="row-item" style="opacity:.72"><span class="row-l" style="font-size:14px">' + md.icon + ' ' + md.name + '</span><span class="row-r" style="font-size:13px;color:var(--quiet);font-weight:700">기록 없음</span></div>';
+    const c = s.pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+    return '<div class="row-item"><span class="row-l" style="font-size:14px">' + md.icon + ' ' + md.name + ' <span style="font-size:12px;color:var(--quiet);font-weight:700">' + s.n + '건</span></span><span class="row-r" style="font-size:13.5px;font-weight:800">승률 ' + _tradeWinRateTxt(s) + ' <span style="color:' + c + '">' + fmtHoldMoney(s.pnl, 'KRW') + '</span></span></div>';
+  });
+  if(st.modes.other.n > 0){
+    const so = st.modes.other;
+    const co = so.pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+    modeRowList.push('<div class="row-item"><span class="row-l" style="font-size:14px">' + WIN_MODE_OTHER.icon + ' ' + WIN_MODE_OTHER.name + ' <span style="font-size:12px;color:var(--quiet);font-weight:700">' + so.n + '건</span></span><span class="row-r" style="font-size:13.5px;font-weight:800">승률 ' + _tradeWinRateTxt(so) + ' <span style="color:' + co + '">' + fmtHoldMoney(so.pnl, 'KRW') + '</span></span></div>');
+  }
+  const modeRows = modeRowList.join('');
+  const bucketBits = st.buckets.filter(function(b){ return b.n > 0; }).map(function(b){
+    const c = b.pnl >= 0 ? 'var(--red)' : 'var(--blue)';
+    return '<div class="row-item"><span class="row-l" style="font-size:13.5px">' + b.icon + ' ' + b.name + ' <span style="font-size:12px;color:var(--quiet);font-weight:700">' + b.n + '건 · 승률 ' + _tradeWinRateTxt(b) + '</span></span><span class="row-r" style="font-size:13px;font-weight:800;color:' + c + '">' + fmtHoldMoney(b.pnl, 'KRW') + '</span></div>';
+  }).join('');
+  const bestWorstHtml = (st.best || st.worst)
+    ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
+      + (st.best ? '<span class="badge b-bull" style="font-size:12.5px;white-space:normal;text-align:left;line-height:1.35">💰 잘 버는 시간대: ' + st.best.icon + ' ' + st.best.name + ' · ' + fmtHoldMoney(st.best.pnl, 'KRW') + '</span>' : '')
+      + (st.worst ? '<span class="badge b-bear" style="font-size:12.5px;white-space:normal;text-align:left;line-height:1.35">⚠️ 잘 잃는 시간대: ' + st.worst.icon + ' ' + st.worst.name + ' · ' + fmtHoldMoney(st.worst.pnl, 'KRW') + '</span>' : '')
+      + '</div>'
+    : '';
+  return '<div class="winrate-card" data-win-total="' + a.n + '">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+    + '<h3 class="sec-title" style="margin:0">📊 내 매매 승률 한눈에 보기</h3>'
+    + '<span style="font-size:11.5px;font-weight:700;color:var(--quiet)">' + srcLabel + ' 누적 ' + a.n + '건</span></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'
+    + '<div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">전체 승률 (' + a.wins + '승 ' + a.losses + '패)</div><div style="font-size:15.5px;font-weight:900;margin-top:2px">' + _tradeWinRateTxt(a) + '</div></div>'
+    + '<div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:11.5px;color:var(--quiet)">총 손익</div><div style="font-size:15.5px;font-weight:900;margin-top:2px;color:' + pnlColor + '">' + fmtHoldMoney(a.pnl, 'KRW') + '</div></div>'
+    + '</div>'
+    + '<div class="row-list" style="margin-top:8px">' + modeRows + '</div>'
+    + (bucketBits ? '<div style="font-size:13px;font-weight:800;margin:10px 0 4px">🕐 시간대별 승률·손익</div><div class="row-list">' + bucketBits + '</div>' : '')
+    + bestWorstHtml
+    + '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:800;font-size:13.5px;line-height:1.5">💡 ' + _escHtml(st.advice) + '</div>'
+    + '</div>';
+}
+function renderTradeWinSummary(){
+  const jb = document.getElementById('journal-winrate-box');
+  if(jb){
+    const all = (loadTradeJournal().entries || []).filter(e => !_isPracticeJournalEntry(e));
+    jb.innerHTML = _tradeWinSummaryHtml(_tradeWinRecords(all), '📒 실전 매매일지');
+  }
+  const pb = document.getElementById('paper-winrate-box');
+  if(pb){
+    const closed = _paperClosedList(loadPaperState());
+    pb.innerHTML = _tradeWinSummaryHtml(_tradeWinRecords(closed), '🎮 모의매매 청산');
+  }
+}
 function renderTradeJournal(){
   const box = document.getElementById('journal-body');
   if(!box) return;
   const all = (loadTradeJournal().entries || []).filter(e => !_isPracticeJournalEntry(e));
+  renderTradeWinSummary();
   const today = _paperDateKey();
   if(!journalDate) journalDate = today;
   const byDate = {};
@@ -4150,6 +4311,43 @@ function getWaveOutlook(d, isGain){
     if(isBull) return '🟢 상승 파동이 살아 있어서 목표가까지 분할 익절하며 들고 가기 좋아요.';
     return '🟡 큰 파동이 아직 조정·하락 쪽이라 수익 줄 때 절반 이상 먼저 챙기세요.';
   }
+}
+
+// 💼 내 평단가 점검 — 현재 파동·맥박(waves / modes[*].corezone.pulse) 연동 결론 한 줄 (2026-12-28)
+//   모드별 기준 봉의 파동(bias)과 💓 맥박선 방향(pulse +1 초록 / -1 빨강 / 0 회색)을 함께 본다.
+function _holdWaveDirDetail(d, mode){
+  const dir = (typeof _paperHoldDir === 'function') ? _paperHoldDir(d, mode) : { down: false, up: false, waveBias: 'neu', pulse: null, tfLbl: '' };
+  const waveTxt = dir.waveUp ? '상승' : (dir.waveDown ? '하락' : '횡보');
+  const pv = dir.pulse;
+  const pulseTxt = pv === 1 ? '💓 맥박선 초록(상승)' : (pv === -1 ? '💓 맥박선 빨강(하락)' : (pv === 0 ? '💓 맥박선 회색(중립)' : '💓 맥박선 확인 중'));
+  return { dir: dir, detail: '🌊 ' + (dir.tfLbl || '지금 모드') + ' 파동: ' + waveTxt + ' · ' + pulseTxt };
+}
+function holdWaveConclusionHtml(d, isGain, mode){
+  const s = _holdWaveDirDetail(d, mode);
+  const dir = s.dir;
+  let icon = '⏳', msg = '손실 구간 · 파동·맥박은 아직 방향을 정하지 않았어요 — 손절선 지키며 지켜보고, 지지선 확인 전 물타기는 신중히!';
+  let bg = 'var(--amber-bg)', color = 'var(--amber)', border = 'rgba(217,119,6,.45)';
+  if(dir.down){
+    icon = '📉';
+    msg = isGain
+      ? '수익 구간이지만 파동·맥박이 하락 쪽이에요 — 반등 시 절반 이상 먼저 챙기고, 아래 지지선 확인 전 물타기 금지!'
+      : '파동·맥박이 하락 쪽이에요 — 반등 시 본절·소폭 손실 정리하거나 아래 지지선 확인 전 물타기 금지!';
+    bg = 'var(--red-bg)'; color = 'var(--red)'; border = 'rgba(225,29,72,.45)';
+  } else if(isGain && dir.up){
+    icon = '🟢';
+    msg = '수익 구간 + 상승 흐름 유지 — 절반 익절 후 본절 손절로 지켜보세요.';
+    bg = 'var(--green-bg)'; color = 'var(--green)'; border = 'rgba(5,150,105,.45)';
+  } else if(!isGain && dir.up){
+    icon = '📈';
+    msg = '손실 구간이지만 파동·맥박이 살아나고 있어요 — 손절선 지키며 조금 더 지켜보거나 반등 때 정리하세요.';
+    bg = 'var(--green-bg)'; color = 'var(--green)'; border = 'rgba(5,150,105,.45)';
+  } else if(isGain){
+    icon = '🟡';
+    msg = '수익 구간 · 파동·맥박은 아직 방향을 정하지 않았어요 — 절반 익절 후 본절 손절로 지켜보세요.';
+  }
+  return '<div id="hold-wave-conclusion" data-wave-dir="' + (dir.down ? 'down' : (dir.up ? 'up' : 'flat')) + '" style="margin:0 0 10px;padding:12px 13px;border-radius:13px;background:' + bg + ';border:1.5px solid ' + border + ';color:' + color + ';font-size:16.5px;font-weight:900;line-height:1.45">'
+    + icon + ' ' + msg
+    + '<div style="margin-top:5px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.4">' + s.detail + '</div></div>';
 }
 
 function toggleHoldDetail(idx){
@@ -5125,6 +5323,7 @@ function renderPaperJournal(){
   if(!box) return;
   const st = loadPaperState();
   const closed = _paperClosedList(st);
+  renderTradeWinSummary();
   const today = _paperDateKey();
   if(!closed.length){
     box.innerHTML = `<div style="font-size:13px;color:var(--quiet);padding:8px 0;line-height:1.5">아직 모의매매 청산 기록이 없어요. 모의매매 연습장에서 자동 익절·손절 또는 수동 매도하면 여기에 날짜별로 쌓여요.</div>`;
@@ -5395,6 +5594,7 @@ function renderHoldingResult(avg){
   const feeR = getFeeRate(lastData.kind, cur);
   const pct = (((curP - avg) / avg) - feeR) * 100;
   const isGain = pct >= 0;
+  const waveConclusionHtml = holdWaveConclusionHtml(lastData, isGain, currentMode);
   const lm = getLockedMeta(currentQuery);
   const amtInfo = holdAmountInfo({ avg, investAmt: lm && lm.investAmt, qty: lm && lm.qty });
   const evalPnl = holdCalcPnl(amtInfo.investAmt, avg, curP, feeR, cur);
@@ -5427,6 +5627,7 @@ function renderHoldingResult(avg){
   if(isShortLocked){
     box.innerHTML = `
       <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
+        ${waveConclusionHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <span style="font-size:14px;font-weight:800">📌 ${lm.modeLabel} 고정 타점 (${lm.lockedAt || ''})</span>
           <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
@@ -5489,6 +5690,7 @@ function renderHoldingResult(avg){
 
   box.innerHTML = `
     <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
+      ${waveConclusionHtml}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
         <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
         <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
@@ -5496,7 +5698,6 @@ function renderHoldingResult(avg){
       ${amtLine}
       ${lockedBar}
       ${stopTpSummaryHtml}
-      <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px;font-weight:700">${getWaveOutlook(lastData, isGain)}</div>
       <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px">${action1}</div>
       <div style="font-size:13.5px;line-height:1.5">${action2}</div>
     </div>`;
@@ -5588,7 +5789,7 @@ async function loadPicks(force){
     const js = await res.json();
     loadEl.classList.add('hidden');
     if(js.ok){
-      picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [] };
+      picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [], btcDown: js.btc_down || null };
       renderPicks();
     } else bodyEl.innerHTML = `<div class="err-box">${js.error}</div>`;
   }catch(e){
@@ -5619,12 +5820,15 @@ function renderPicks(){
     us_stocks: ['미국주식 추천', 'stock'],
   }[currentPickSub] || ['코인 추천', 'coin'];
   const [title, kind] = meta;
+  const btcDownState = (currentPickSub === 'coins') ? (subData.btcDown || null) : null;
+  const btcDownHtml = (btcDownState && btcDownState.down) ? `<div id="picks-btc-down-badge" style="margin:0 0 10px;padding:13px 14px;border-radius:14px;background:var(--red-bg);color:var(--red);border:1.5px solid rgba(225,29,72,.55);font-size:16.5px;font-weight:900;line-height:1.4">⚠️ 비트 하락 중 — 알트 매수 주의<div style="margin-top:4px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.45">${_btcDownWhyTxt(btcDownState)}</div></div>` : '';
   const hasKimchiPick = (items||[]).some(it => it.is_kimchi);
   const hasLowPick = (items||[]).some(it => it.mcap_level === 'ultra' || it.mcap_level === 'low');
   const pickRiskLegend = (hasKimchiPick || hasLowPick) ? `<div style="font-size:12.5px;color:var(--quiet);line-height:1.45;margin:-2px 0 8px">${hasKimchiPick ? '🌶️ 김치 = 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요.' : ''}${hasKimchiPick && hasLowPick ? '<br>' : ''}${hasLowPick ? '🚨 초저시총·⚠️ 저시총 = 시총이 작아 크게 꺾이거나 상장폐지 위험이 있어요. 소액으로만 조심하세요!' : ''}</div>` : '';
   body.innerHTML = `
     <div style="margin-top:4px">
       <div style="margin-bottom:8px"><div style="font-size:15px;font-weight:800">${title}</div></div>
+      ${btcDownHtml}
       ${pickRiskLegend}
       <div class="row-list">
         ${(items||[]).length ? (items||[]).map((it, idx) => {
@@ -10367,7 +10571,7 @@ async function chatGetPicks(sub){
   const js = await res.json();
   if(!js || !js.ok) throw new Error((js && js.error) || 'picks error');
   if(!picksCache || typeof picksCache !== 'object') picksCache = {};
-  picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [] };
+  picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [], btcDown: js.btc_down || null };
   return picksCache[sub];
 }
 function chatPickSwitchActions(sub, cat){

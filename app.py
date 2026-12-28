@@ -717,6 +717,43 @@ def fetch_macro_mood() -> Dict[str, Any]:
     return res
 
 
+_BTC_DOWN_CACHE: Dict[str, Any] = {"ts": 0.0, "state": None}
+
+
+def get_btc_down_state(force: bool = False) -> Dict[str, Any]:
+    """⚠️ 비트 하락 경고 상태 — 시장 흐름 btc_d('비트코인 하락...') 또는 BTC 일봉 파동 하락(bear)이면 down=True.
+
+    알트코인 추천 목록·알트 종목 화면 상단 경고 배지 전용(비트코인 본체·주식엔 표시 안 함).
+    60초 캐시 — /api/picks·/api/analyze(코인) 응답에 btc_down={down, why} 로 실린다.
+    """
+    now = time.time()
+    hit = _BTC_DOWN_CACHE.get("state")
+    if hit is not None and not force and (now - float(_BTC_DOWN_CACHE.get("ts") or 0.0)) < 60.0:
+        return hit
+    why: List[str] = []
+    down = False
+    try:
+        bd = (((_MACRO_CACHE.get("data") or {}).get("btc_d")) or {})
+        if "비트코인 하락" in str(bd.get("msg") or ""):
+            down = True
+            why.append("비트코인 하락(시장 흐름)")
+    except Exception:
+        pass
+    try:
+        cs = fetch_krw_candles("BTC", "1d", 90, exchange="upbit")
+        if len(cs) >= 20:
+            w = estimate_wave(cs, 0.05)
+            if str(w.get("bias") or "") == "bear":
+                down = True
+                why.append("비트코인 일봉 " + str(w.get("phase") or "하락 추세"))
+    except Exception:
+        pass
+    state = {"down": bool(down), "why": why}
+    _BTC_DOWN_CACHE["ts"] = now
+    _BTC_DOWN_CACHE["state"] = state
+    return state
+
+
 _OKX_COINS_CACHE: Dict[str, Any] = {"ts": 0.0, "coins": set()}
 
 
@@ -6259,6 +6296,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "mcap_level": mcap_risk["mcap_level"], "mcap_badge": mcap_risk["mcap_badge"],
             "mcap_warn_title": mcap_risk["mcap_warn_title"], "mcap_warn_text": mcap_risk["mcap_warn_text"],
             "macro": {"usdt_d": macro["usdt_d"], "btc_d": macro["btc_d"], "vix": macro["vix"]},
+            "btc_down": get_btc_down_state(),
             "verdict": {"title": verdict[0], "tone": verdict[1], "desc": verdict[2]},
             "rule_note": rule_note, "modes": modes, "is_down": is_down,
             "waves": {"monthly": wave_M, "weekly": wave_w, "daily": wave_d, "m15": wave_15},
@@ -7399,6 +7437,7 @@ def api_picks():
     fresh = request.args.get("fresh") == "1"
     try:
         now = time.time()
+        bd_state = get_btc_down_state() if sub in (None, "coins") else None
         if sub in ("coins", "kr_stocks", "us_stocks"):
             ent = _PICKS_SUB_CACHE.get(sub)
             if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]["swing"]:
@@ -7407,7 +7446,7 @@ def api_picks():
                 d = _scan_picks_sub(sub, deep=False)
                 if d["swing"]:
                     _PICKS_SUB_CACHE[sub] = {"ts": now, "data": d}
-            return jsonify(ok=True, sub=sub, scalp={sub: d["scalp"]}, swing={sub: d["swing"]})
+            return jsonify(ok=True, sub=sub, scalp={sub: d["scalp"]}, swing={sub: d["swing"]}, btc_down=bd_state)
 
         out_scalp, out_swing = {}, {}
         for k in ("coins", "kr_stocks", "us_stocks"):
@@ -7420,7 +7459,7 @@ def api_picks():
                     _PICKS_SUB_CACHE[k] = {"ts": now, "data": d}
             out_scalp[k] = d["scalp"]
             out_swing[k] = d["swing"]
-        return jsonify(ok=True, scalp=out_scalp, swing=out_swing)
+        return jsonify(ok=True, scalp=out_scalp, swing=out_swing, btc_down=bd_state)
     except Exception as e:
         return jsonify(ok=False, error=str(e)), 400
 

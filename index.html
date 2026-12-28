@@ -8061,10 +8061,10 @@ function _showToastBanner(title, body){
       document.body.appendChild(box);
     }
     const item = document.createElement('div');
-    item.style.cssText = 'pointer-events:auto;background:#111827;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:13px;line-height:1.45;border:1px solid rgba(255,255,255,.14)';
-    item.innerHTML = `<div style="font-weight:800;margin-bottom:2px;display:flex;justify-content:space-between;gap:8px"><span>${title}</span><span style="opacity:.6;cursor:pointer" onclick="this.parentElement.parentElement.remove()">✕</span></div><div style="opacity:.9">${body||''}</div>`;
+    item.style.cssText = 'pointer-events:auto;background:#111827;color:#fff;padding:14px 16px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:14px;line-height:1.5;border:1px solid rgba(255,255,255,.14)';
+    item.innerHTML = `<div style="font-weight:800;font-size:15px;line-height:1.35;margin-bottom:4px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><span>${title}</span><span style="opacity:.7;cursor:pointer;font-size:18px;line-height:1;padding:2px 4px" onclick="this.parentElement.parentElement.remove()">✕</span></div><div style="opacity:.92;font-size:14px;line-height:1.5">${body||''}</div><button type="button" onclick="this.parentElement.remove()" onpointerdown="this.style.background='#2563eb'" onpointerup="this.style.background='#3b82f6'" onpointerleave="this.style.background='#3b82f6'" onpointercancel="this.style.background='#3b82f6'" style="display:block;width:100%;margin-top:10px;padding:8px 18px;min-height:44px;border:0;border-radius:9px;background:#3b82f6;color:#fff;font-size:14px;font-weight:800;cursor:pointer">확인</button>`;
     box.prepend(item);
-    setTimeout(() => { try{ item.remove(); }catch(_){} }, 6500);
+    while(box.children.length > 4){ try{ box.lastElementChild.remove(); }catch(_){} }
   }catch(_){}
 }
 async function notifyAlert(title, body){

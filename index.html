@@ -1999,6 +1999,44 @@ function placeSemiPaperOrder(forceConfirm){
   }
 }
 
+// ⚠️ 주의·과열 판정 (2026-12-28) — 모드 요약·지표 문구에 '과열'이나 '추격 금지'가 보이면 과열 경고
+function _planOverheatDetected(d, mode, m){
+  const mk = _timingNormMode(mode);
+  const es = (d && d.easy_signals) || {};
+  const texts = [];
+  let sm = null;
+  if(mk === 'day_fast') sm = es.summary_fast_day || es.summary_short || null;
+  else if(mk === 'day') sm = es.summary_short || null;
+  else if(mk === 'swing') sm = es.summary_swing || null;
+  else sm = es.summary_long || null;
+  if(sm){
+    if(sm.signal && sm.signal.text) texts.push(String(sm.signal.text));
+    if(sm.title) texts.push(String(sm.title));
+    if(sm.desc) texts.push(String(sm.desc));
+    if(sm.chase_block && !sm.chop) texts.push('추격 금지');
+  }
+  const grp = mk === 'long' ? (es.long_tfs || []) : (mk === 'swing' ? (es.swing_tfs || []) : (es.short_tfs || []));
+  (grp || []).forEach(function(n){
+    if(!n) return;
+    ['rsi','bb','stoch','macd','macd_bar','ma','vol','adx'].forEach(function(k){ const o = n[k]; if(o && o.text) texts.push(String(o.text)); });
+  });
+  ['power_hourly','power_daily','timing','timing_short','trend','trend_short'].forEach(function(k){ const o = es[k]; if(o && o.text) texts.push(String(o.text)); });
+  if(m && m.warn) texts.push(String(m.warn));
+  const t = texts.join(' ').replace(/과열\s*구간에\s*가까워지고/g, '');
+  return /과열|추격\s*매수\s*금지|추격\s*금지/.test(t);
+}
+function _planWarnHtml(m, d, mode){
+  const rawWarn = (m && m.warn) ? String(m.warn).replace(/\(꺾임\)/g, '(하락)') : '';
+  const heat = _planOverheatDetected(d, mode, m);
+  const lines = [];
+  if(rawWarn) lines.push('⚠️ ' + rawWarn);
+  if(heat) lines.push('⚠️ 많이 오른 과열 구간이에요 — 추격 매수 금지!');
+  if(lines.length && (mode === 'day' || mode === 'day_fast' || mode === 'scalp')){
+    lines.push('단타는 욕심부리지 말고 손절가를 꼭 지키세요.');
+  }
+  if(!lines.length) return '';
+  return `<div id="plan-warn-box" class="warn-banner">${lines.join('<br>')}</div>`;
+}
 function renderPlanBox(){
   const box = document.getElementById('plan-box');
   if(!box || !lastData) return;
@@ -2010,11 +2048,9 @@ function renderPlanBox(){
 
   const m = lastData.modes[currentMode] || lastData.modes.day || {};
   const rec = m.rec || null;
-  const noteEl = document.getElementById('rule-note-box');
-  if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
   const twb = document.getElementById('timing-watch-box');
   if(twb) twb.innerHTML = timingWatchBoxHtml();
-  const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
+  const warnHtml = _planWarnHtml(m, lastData, currentMode);
   const timeHint = _isDayFamily(currentMode) ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
   const shortHoldHint = (currentMode === 'day' || currentMode === 'scalp')
@@ -2032,10 +2068,6 @@ function renderPlanBox(){
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const z = m.zones || {};
-  const sigSummary = (currentMode === 'day' || currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_short || null)
-    : (currentMode === 'day_fast' ? ((lastData.easy_signals || {}).summary_fast_day || (lastData.easy_signals || {}).summary_short || null) : null);
-  const sigPill = (sigSummary && sigSummary.signal) ? _sigPillHtml(sigSummary.signal) : '';
-  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">${currentMode === 'day_fast' ? '지금 1분봉 반등 신호' : '지금 1~5분봉 반등 신호'}</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
 
@@ -2051,7 +2083,7 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
-      ${sigTopHtml}${warnHtml}${timeHtml}
+      ${warnHtml}${timeHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
@@ -2079,7 +2111,7 @@ function renderPlanBox(){
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
-      ${sigTopHtml}${warnHtml}${timeHtml}
+      ${warnHtml}${timeHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
@@ -2087,6 +2119,7 @@ function renderPlanBox(){
         ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
          <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:14px">${fmtValHtml(m.stop)}</span></div>`}
       </div>
+      ${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:12.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45">${lastData.rule_note}</div>` : ''}
       ${_planRecNoteHtml(m)}
       ${m.stop1 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}
@@ -2966,7 +2999,6 @@ function renderResult(d){
       </div>
       <div id="day-fast-toggle">${dayFastToggleHtml()}</div>
       <div id="timing-watch-box"></div>
-      <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
       <div id="plan-box"></div>
     </div>
 
@@ -8918,6 +8950,25 @@ function timingNowStatusHtml(d, mode){
   }
   return `<div id="timing-now-status" data-state="wait" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--text)">⏳ 아직 진입 타이밍 전이에요. ${_escHtml(ts.label)} ${ts.dTxt}까지 ${ts.pct.toFixed(1)}% 남았어요 — 타점 안에서 상승 신호가 뜨면 알려드려요.</div>`;
 }
+// ② 상태(⏳/🟡/🟢) + 지금 1~5분봉 반등 신호 배지를 한 박스로 통합 (2026-12-28)
+function _timingSignalPillRowHtml(d, mode, withDivider){
+  const es = (d && d.easy_signals) || {};
+  let sm = null;
+  if(mode === 'day' || mode === 'scalp') sm = es.summary_short || null;
+  else if(mode === 'day_fast') sm = es.summary_fast_day || es.summary_short || null;
+  if(!sm || !sm.signal) return '';
+  const pill = _sigPillHtml(sm.signal);
+  if(!pill) return '';
+  const lab = (mode === 'day_fast') ? '지금 1분봉 반등 신호' : '지금 1~5분봉 반등 신호';
+  const divStyle = withDivider ? 'margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,.28);' : 'margin-top:0;';
+  return `<div id="timing-signal-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;${divStyle}"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">${lab}</span>${pill}</div>`;
+}
+function _timingStatusBoxHtml(d, mode){
+  const st = timingNowStatusHtml(d, mode);
+  const pill = _timingSignalPillRowHtml(d, mode, !!st);
+  if(!st && !pill) return '';
+  return `<div id="timing-status-box" style="margin:0 0 8px;padding:9px 11px;border-radius:10px;background:var(--fill)">${st}${pill}</div>`;
+}
 function timingWatchBoxHtml(){
   if(!lastData || !currentQuery) return '';
   // 종목 알림 ON = 이 종목의 어느 모드든 켜져 있음 · 켜 둔 모드 칩 이름을 버튼에 표시
@@ -8932,9 +8983,9 @@ function timingWatchBoxHtml(){
     '<div class="timing-chip-cap">이 종목에서 받을 모드를 골라요 (여러 개 가능 · 기본은 지금 보는 모드)</div>') : '';
   return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:13px 10px;margin:0 0 8px;border-radius:14px;cursor:pointer;font:900 16px Pretendard,sans-serif;line-height:1.3;border:2px solid ${bd};background:${bg};color:${col};box-shadow:${on ? '0 2px 10px rgba(0,0,0,.18)' : 'none'}">${label}</button>
     ${chips}
-    <div style="margin:0 0 8px;padding:9px 11px;border-radius:10px;background:var(--fill)">${timingNowStatusHtml(lastData, currentMode)}</div>
-    ${_corezoneStatusHtml(lastData, currentMode, { id: 'corezone-now-status' })}
-    <div style="font-size:11.5px;color:var(--quiet);margin:0 0 10px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 핵심존+맥박선 확정 · 반등 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>`;
+    <div id="timing-watch-guide" style="font-size:11.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 핵심존+맥박선 확정 · 반등 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>
+    ${_timingStatusBoxHtml(lastData, currentMode)}
+    ${_corezoneStatusHtml(lastData, currentMode, { id: 'corezone-now-status' })}`;
 }
 function loadAlertLog(){
   try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }

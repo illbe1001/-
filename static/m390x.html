@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>m390x</title>
+<style>html,body{margin:0;padding:0;background:#fff}iframe{display:block;width:390px;height:844px;border:0}</style>
+</head><body>
+<iframe id="f"></iframe>
+<script>
+(function(){
+  var p = new URLSearchParams(location.search);
+  var cat = p.get('cat') || 'coins';
+  var q = p.get('q') || 'BTC';
+  var mode = p.get('mode') || 'swing';
+  var tf = p.get('tf') || '15m';
+  var scrollTo = p.get('to') || '';
+  var scrollY = p.get('y') || '';
+  var holdavg = p.get('holdavg') || '';
+  var seedpaper = p.get('seedpaper') === '1';
+  var clearpaper = p.get('clearp');
+  try{
+    if(mode === 'day_fast') localStorage.setItem('hyodo_day_fast_v1', '1');
+    else localStorage.removeItem('hyodo_day_fast_v1');
+    localStorage.setItem('hyodo_last_view', JSON.stringify({cat:cat, q:q, mode:(mode==='day_fast'?'day':mode), tf:tf, scrollY:0}));
+    if(holdavg){ localStorage.setItem('hold_avg_' + q, holdavg); }
+    if(clearpaper === '1'){ localStorage.removeItem('hyodo_paper_v1'); }
+    if(seedpaper){
+      var base = Date.now();
+      localStorage.setItem('hyodo_paper_v1', JSON.stringify({
+        seed: 10000000, cash: 9800000, pending: [], open: [], missed: [],
+        closed: [
+          {name:'이더리움', query:'ETH', mode:'day', modeLabel:'🔥 단타', reason:'자동 익절', entry:100, exit:102, currency:'KRW', alloc:1000000, retPct:1.85, pnl:18500, entryHour:10, entryTime:'12/28 09:20', closedAt:'12/28 10:05', closedDate:'2026-12-28', closedTs:base-1000},
+          {name:'리플', query:'XRP', mode:'day', modeLabel:'🔥 단타', reason:'자동 손절', entry:3000, exit:2950, currency:'KRW', alloc:1000000, retPct:-1.9, pnl:-19000, entryHour:10, entryTime:'12/28 09:40', closedAt:'12/28 10:20', closedDate:'2026-12-28', closedTs:base-2000},
+          {name:'솔라나', query:'SOL', mode:'day', modeLabel:'🔥 단타', reason:'수동 매도', entry:200000, exit:204000, currency:'KRW', alloc:1000000, retPct:1.8, pnl:18000, entryHour:14, entryTime:'12/27 13:10', closedAt:'12/27 14:05', closedDate:'2026-12-27', closedTs:base-3000},
+          {name:'비트코인', query:'BTC', mode:'swing', modeLabel:'🌊 스윙', reason:'자동 손절', entry:67000000, exit:64000000, currency:'KRW', alloc:2000000, retPct:-4.6, pnl:-92000, entryHour:14, entryTime:'12/24 13:00', closedAt:'12/26 09:10', closedDate:'2026-12-26', closedTs:base-4000},
+          {name:'삼성전자', query:'005930.KS', mode:'swing', modeLabel:'🌊 스윙', reason:'자동 익절(1차 절반)', entry:178000, exit:181000, currency:'KRW', alloc:1000000, retPct:1.5, pnl:15000, entryHour:22, entryTime:'12/25 21:30', closedAt:'12/26 23:00', closedDate:'2026-12-26', closedTs:base-5000},
+          {name:'비트코인', query:'BTC', mode:'long', modeLabel:'🏦 장기', reason:'수동 매도', entry:60000000, exit:63000000, currency:'KRW', alloc:2000000, retPct:4.85, pnl:97000, entryHour:14, entryTime:'12/20 13:00', closedAt:'12/28 11:00', closedDate:'2026-12-28', closedTs:base-6000}
+        ]
+      }));
+    }
+  }catch(e){}
+  var f = document.getElementById('f');
+  function ready(){
+    try{
+      var w = f.contentWindow, d = f.contentDocument;
+      if(!d) return false;
+      if(cat === 'journal'){
+        var jb = d.getElementById('journal-winrate-box'); var jbody = d.getElementById('journal-body');
+        return jb && jb.innerHTML.indexOf('📊') >= 0 && jbody && jbody.innerHTML.indexOf('합산') >= 0;
+      }
+      if(cat === 'paper'){
+        var pb = d.getElementById('paper-winrate-box'); var pbody = d.getElementById('paper-practice-box');
+        return pb && pb.innerHTML.indexOf('📊') >= 0 && pbody && pbody.innerHTML.length > 0;
+      }
+      if(cat === 'scalp' || cat === 'swing'){
+        var vp = d.getElementById('view-picks'); var pk = d.getElementById('picks-body');
+        return vp && !vp.classList.contains('hidden') && pk && pk.innerHTML.indexOf('pick-row') >= 0;
+      }
+      var vm = d.getElementById('view-main');
+      if(vm && !vm.classList.contains('hidden')){
+        var body = d.getElementById('body');
+        if(!body || body.classList.contains('hidden')) return false;
+        if(holdavg){ var hr = d.getElementById('hold-result'); if(!hr || hr.innerHTML.indexOf('hold-wave-conclusion') < 0) return false; }
+        return body.innerHTML.length > 0;
+      }
+      return false;
+    }catch(e){ return false; }
+  }
+  function go(){
+    try{
+      var w = f.contentWindow, d = f.contentDocument;
+      if(!d) return false;
+      if(!ready()) return false;
+      var tb = d.getElementById('hyodo-toast-box'); if(tb && tb.parentNode) tb.parentNode.removeChild(tb);
+      var sc = d.getElementById('hold-wave-conclusion');
+      if(sc && sc.style) sc.style.scrollMarginTop = '10px';
+      var s0 = d.getElementById('hold-result'); if(s0 && s0.style) s0.style.scrollMarginTop = '10px';
+      if(scrollTo){
+        var el = d.getElementById(scrollTo);
+        if(!el) return false;
+        var r = el.getBoundingClientRect();
+        w.scrollTo(0, Math.max(0, w.scrollY + r.top - 10));
+      } else if(scrollY){
+        w.scrollTo(0, Number(scrollY));
+      } else {
+        w.scrollTo(0, 0);
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+  f.addEventListener('load', function(){
+    var tries = 0;
+    var timer = setInterval(function(){
+      tries++;
+      if(ready() || tries > 220){
+        clearInterval(timer);
+        setTimeout(go, 400); setTimeout(go, 1200); setTimeout(go, 2400); setTimeout(go, 4000);
+      }
+    }, 350);
+  });
+  f.src = '/';
+})();
+</script></body></html>

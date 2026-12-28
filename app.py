@@ -5719,6 +5719,247 @@ def attach_mode_rebounds(modes: Dict[str, Any], sources: Dict[str, List[tuple]],
         m["rebound"] = out
 
 
+# ── 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 신호 (2026-12-28) ─────────────────
+#   해당 모드 기준 봉의 직전 마감 봉이 ① VAH(노란 박스 윗선) 위에 몸통 안착하고
+#   ② 💓 맥박선이 초록(상승, 차트 맥박선 tDir=+1)이면 '매수 돌파 확정(confirmed)',
+#   아직 VAH 직전(±1% 안)이면 '돌파 임박(imminent)'만 화면에 띄운다.
+#   알림은 confirmed 확정일 때만 발화한다.
+_COREZONE_NEAR_PCT = 0.01
+_COREZONE_TF_LABEL = {"5m": "5분봉", "15m": "15분봉", "1d": "일봉", "1w": "주봉"}
+
+
+def _pulse_supertrend_dir(cs: List[Dict[str, Any]], period: int = 10, mult: float = 3.0) -> List[int]:
+    """차트 chSupertrend(cs, 10, 3.0)와 같은 슈퍼트렌드 방향(+1/-1/0) 시리즈."""
+    n = len(cs or [])
+    out = [0] * n
+    if n < period + 1:
+        return out
+    h = np.array([float(c["h"]) for c in cs], dtype=float)
+    l = np.array([float(c["l"]) for c in cs], dtype=float)
+    cl = np.array([float(c["c"]) for c in cs], dtype=float)
+    tr = np.zeros(n, dtype=float)
+    tr[0] = h[0] - l[0]
+    for i in range(1, n):
+        tr[i] = max(float(h[i] - l[i]), abs(float(h[i] - cl[i - 1])), abs(float(l[i] - cl[i - 1])))
+    atr: List[Optional[float]] = [None] * n
+    atr[period - 1] = float(np.sum(tr[:period])) / period
+    for i in range(period, n):
+        atr[i] = (float(atr[i - 1]) * (period - 1) + float(tr[i])) / period
+    val: List[Optional[float]] = [None] * n
+    up = dn = 0.0
+    d = 1
+    for i in range(n):
+        a = atr[i]
+        if a is None:
+            continue
+        hl2 = (float(h[i]) + float(l[i])) / 2.0
+        bu = hl2 + mult * a
+        bd = hl2 - mult * a
+        if i == 0 or val[i - 1] is None:
+            up, dn, d = bu, bd, 1
+            val[i] = dn
+            out[i] = 1
+            continue
+        pc = float(cl[i - 1])
+        if bu < up or pc > up:
+            up = bu
+        if bd > dn or pc < dn:
+            dn = bd
+        if d == 1 and float(cl[i]) < dn:
+            d = -1
+        elif d == -1 and float(cl[i]) > up:
+            d = 1
+        out[i] = d
+        val[i] = dn if d == 1 else up
+    return out
+
+
+def _pulse_adx_series(cs: List[Dict[str, Any]], period: int = 14) -> List[Optional[float]]:
+    """차트 chADX(cs, 14)와 같은 ADX 시리즈(횡보 < 18 → 맥박선 회색 처리용)."""
+    n = len(cs or [])
+    out: List[Optional[float]] = [None] * n
+    if n <= period * 2:
+        return out
+    h = np.array([float(c["h"]) for c in cs], dtype=float)
+    l = np.array([float(c["l"]) for c in cs], dtype=float)
+    cl = np.array([float(c["c"]) for c in cs], dtype=float)
+    tr = [0.0] * n
+    pdm = [0.0] * n
+    mdm = [0.0] * n
+    for i in range(1, n):
+        up = float(h[i] - h[i - 1])
+        dn = float(l[i - 1] - l[i])
+        pdm[i] = up if (up > dn and up > 0) else 0.0
+        mdm[i] = dn if (dn > up and dn > 0) else 0.0
+        tr[i] = max(float(h[i] - l[i]), abs(float(h[i] - cl[i - 1])), abs(float(l[i] - cl[i - 1])))
+    str_ = sum(tr[1:period + 1])
+    sp = sum(pdm[1:period + 1])
+    sm = sum(mdm[1:period + 1])
+    dx: List[Optional[float]] = [None] * n
+    for i in range(period, n):
+        if i > period:
+            str_ = str_ - str_ / period + tr[i]
+            sp = sp - sp / period + pdm[i]
+            sm = sm - sm / period + mdm[i]
+        pi = 100.0 * sp / str_ if str_ > 0 else 0.0
+        mi = 100.0 * sm / str_ if str_ > 0 else 0.0
+        dx[i] = 100.0 * abs(pi - mi) / (pi + mi) if (pi + mi) > 0 else 0.0
+    sdx = 0.0
+    cnt = 0
+    for i in range(period, period * 2):
+        if dx[i] is not None:
+            sdx += float(dx[i])
+            cnt += 1
+    if cnt > 0:
+        out[period * 2 - 1] = sdx / cnt
+        for i in range(period * 2, n):
+            out[i] = (float(out[i - 1]) * (period - 1) + float(dx[i] or 0.0)) / period
+    return out
+
+
+def _calc_pulse_dir(cs: List[Dict[str, Any]], tf: str = "15m") -> List[int]:
+    """💓 맥박선 방향 시리즈 — 차트 chCompute()의 tMid·tDir와 같은 식(+1 초록 · -1 빨강 · 0 회색)."""
+    n = len(cs or [])
+    out = [0] * n
+    if n < 22:
+        return out
+    cl = np.array([float(c["c"]) for c in cs], dtype=float)
+    vol = np.array([float(c.get("v") or 0.0) for c in cs], dtype=float)
+    h = np.array([float(c["h"]) for c in cs], dtype=float)
+    l = np.array([float(c["l"]) for c in cs], dtype=float)
+    tp = (h + l + cl) / 3.0
+    pv = np.cumsum(tp * vol)
+    vv = np.cumsum(vol)
+    vwap = np.where(vv > 0, pv / np.where(vv > 0, vv, 1.0), cl)
+    ma = {p: sma(cl, p) for p in (5, 10, 20, 60, 120, 200)}
+    em = {p: ema(cl, p) for p in (20, 60, 200)}
+    parts = [(ma[5], 0.4), (ma[10], 0.6), (ma[20], 1.8), (ma[60], 1.6), (ma[120], 0.8), (ma[200], 0.8),
+             (em[20], 1.8), (em[60], 1.6), (em[200], 0.8), (vwap, 1.8)]
+    wsum = np.zeros(n, dtype=float)
+    tsum = np.zeros(n, dtype=float)
+    for arr, w in parts:
+        ok = np.isfinite(arr)
+        tsum = np.where(ok, tsum + np.where(ok, arr, 0.0) * w, tsum)
+        wsum = np.where(ok, wsum + w, wsum)
+    tmid: List[Optional[float]] = [float(tsum[i] / wsum[i]) if wsum[i] > 0 else None for i in range(n)]
+    vol_sma = sma(vol, 20)
+    vol_strong = [(bool(np.isfinite(vol_sma[i]) and vol_sma[i] > 0 and vol[i] >= vol_sma[i] * 1.15)) for i in range(n)]
+    st_dir = _pulse_supertrend_dir(cs, 10, 3.0)
+    adx = _pulse_adx_series(cs, 14)
+    slope_gate = str(tf) in ("4h", "1d", "1w", "1M")
+    prev_dir = 0
+    for i in range(n):
+        if adx[i] is not None and float(adx[i]) < 18.0:
+            out[i] = 0
+            continue
+        s = 0
+        if st_dir[i] == 1:
+            s += 2
+        elif st_dir[i] == -1:
+            s -= 2
+        if np.isfinite(ma[20][i]) and np.isfinite(ma[60][i]):
+            s += 1 if ma[20][i] > ma[60][i] else -1
+        if np.isfinite(ma[60][i]) and np.isfinite(ma[120][i]):
+            s += 1 if ma[60][i] > ma[120][i] else -1
+        if np.isfinite(em[20][i]) and np.isfinite(em[60][i]):
+            s += 1 if em[20][i] > em[60][i] else -1
+        if np.isfinite(em[60][i]) and np.isfinite(em[200][i]):
+            s += 1 if em[60][i] > em[200][i] else -1
+        raw = 1 if s > 0 else (-1 if s < 0 else 0)
+        if raw == 0:
+            out[i] = 0
+            continue
+        if prev_dir == 0 or raw == prev_dir:
+            prev_dir = raw
+            out[i] = raw
+            continue
+        ok = vol_strong[i]
+        if ok and slope_gate:
+            tb = tmid[i - 3] if i >= 3 else None
+            ok = (tb is not None and tmid[i] is not None and (tmid[i] > tb if raw == 1 else tmid[i] < tb))
+        if not ok:
+            out[i] = prev_dir
+            continue
+        prev_dir = raw
+        out[i] = raw
+    return out
+
+
+def detect_corezone_signal(cs: Optional[List[Dict[str, Any]]], tf: str = "15m", tf_label: str = "",
+                           now: Optional[datetime.datetime] = None, day_close_h: float = 24.0,
+                           mult: float = 1.0) -> Dict[str, Any]:
+    """🟨 핵심존(VAH) + 💓 맥박선 봉 마감 신호.
+    state: confirmed(직전 마감 봉이 VAH 위 몸통 안착 + 맥박선 초록) / imminent(VAH ±1% 안 · 마감 전) / none."""
+    try:
+        out: Dict[str, Any] = {"state": "none", "hit": False}
+        if not cs or len(cs) < 12:
+            return out
+        va = _calc_value_area(cs)
+        if not va:
+            return out
+        vah = float(va.get("vah") or 0.0)
+        val = float(va.get("val") or 0.0)
+        poc = float(va.get("poc") or 0.0)
+        if not (vah > 0 and val > 0):
+            return out
+        idx = _reb_last_closed_idx(cs, tf, now=now, day_close_h=day_close_h)
+        if idx is None or idx < 0 or idx >= len(cs):
+            idx = len(cs) - 1
+        c = cs[idx]
+        o, h, l, cl = float(c.get("o") or 0), float(c.get("h") or 0), float(c.get("l") or 0), float(c.get("c") or 0)
+        if not (o > 0 and h > 0 and l > 0 and cl > 0):
+            return out
+        tdir = _calc_pulse_dir(cs, tf)
+        p_dir = int(tdir[idx]) if idx < len(tdir) else 0
+        cur = float(cs[-1].get("c") or cl)
+        body_lo = min(o, cl)
+        body_above = bool(body_lo >= vah * (1.0 - 1e-9) and cl > vah)
+        confirmed = bool(body_above and p_dir == 1)
+        dist_pct = (vah - cur) / vah * 100.0
+        near = abs(cur - vah) / vah <= _COREZONE_NEAR_PCT
+        state = "confirmed" if confirmed else ("imminent" if near else "none")
+        m = (mult if (mult and mult > 0) else 1.0)
+        rnd = (lambda x: round(x, 4)) if m > 10 else (lambda x: round(x, 2))
+        lbl = _COREZONE_TF_LABEL.get(str(tf), str(tf_label or tf or ""))
+        return {
+            "state": state,
+            "hit": confirmed,
+            "tf": lbl,
+            "vah": rnd(vah * m),
+            "val": rnd(val * m),
+            "poc": rnd(poc * m),
+            "open": rnd(o * m),
+            "high": rnd(h * m),
+            "low": rnd(l * m),
+            "close": rnd(cl * m),
+            "cur": rnd(cur * m),
+            "t": str(c.get("t") or ""),
+            "pulse": p_dir,
+            "body_above": body_above,
+            "dist_pct": round(dist_pct, 2),
+        }
+    except Exception:
+        return {"state": "none", "hit": False}
+
+
+def attach_mode_corezones(modes: Dict[str, Any], sources: Dict[str, Any], mult: float = 1.0,
+                         day_close_h: float = 24.0) -> None:
+    """모드별 기준 봉(단타 15분 · 빠른 단타 5분 · 스윙 일봉 · 장기 주봉)으로 핵심존+맥박선 신호를 붙인다."""
+    m_mul = (mult if (mult and mult > 0) else 1.0)
+    for mk in ("day", "day_fast", "swing", "long"):
+        m = modes.get(mk)
+        if m is None:
+            m = {}
+            modes[mk] = m
+        src = sources.get(mk) or ("", [])
+        tf, cs = (src[0], src[1]) if isinstance(src, (tuple, list)) and len(src) >= 2 else (str(src), [])
+        try:
+            m["corezone"] = detect_corezone_signal(cs, tf=tf, tf_label=_COREZONE_TF_LABEL.get(str(tf), ""),
+                                                   day_close_h=day_close_h, mult=m_mul)
+        except Exception:
+            m["corezone"] = {"state": "none", "hit": False}
+
+
 def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     info = resolve_input(raw_q)
     macro = fetch_macro_mood()
@@ -5947,6 +6188,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         except Exception:
             for _mk in ("day", "day_fast", "swing", "long"):
                 modes[_mk].setdefault("rebound", {"hit": False})
+        # 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 신호 (기준 봉: 단타 15분 · 빠른 단타 5분 · 스윙 일봉 · 장기 주봉)
+        try:
+            attach_mode_corezones(modes, {"day": ("15m", c15), "day_fast": ("5m", c5m),
+                                          "swing": ("1d", d_cs), "long": ("1w", c1w)},
+                                  mult, day_close_h=(33.0 if is_usd_src else 24.0))
+        except Exception:
+            for _mk in ("day", "day_fast", "swing", "long"):
+                modes[_mk].setdefault("corezone", {"state": "none", "hit": False})
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
             build_tf_signals(c1m, "1분봉 (진입봉)", use_ema=True, mult=mult, cur_label="KRW"),
@@ -5999,6 +6248,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "price_usd": round(ref_last, 4) if is_usd_src else (round(display_krw / usdkrw, 4) if usdkrw else None),
             "kimp_pct": kimp_pct, "chg_pct": round(chg_pct, 2), "currency": "KRW",
             "mult": mult,
+            "fx_usdkrw": round(float(usdkrw), 2) if usdkrw else None,
             "mcap_info": mcap_info,
             "small_cap_warn": small_cap_warn,
             "is_kimchi": bool(kimchi["is_kimchi"]), "kimchi_kind": kimchi["kimchi_kind"],
@@ -6196,6 +6446,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     except Exception:
         for _mk in ("day", "day_fast", "swing", "long"):
             modes[_mk].setdefault("rebound", {"hit": False})
+    # 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 신호 (기준 봉: 단타 15분 · 빠른 단타 5분 · 스윙 일봉 · 장기 주봉)
+    try:
+        attach_mode_corezones(modes, {"day": ("15m", c15), "day_fast": ("5m", c5m),
+                                      "swing": ("1d", d_cs), "long": ("1w", c1w)},
+                              1.0, day_close_h=(15.5 if cur == "KRW" else 30.0))
+    except Exception:
+        for _mk in ("day", "day_fast", "swing", "long"):
+            modes[_mk].setdefault("corezone", {"state": "none", "hit": False})
 
     easy_signals = {
         "power_daily": pwr_d, "power_hourly": pwr_h,
@@ -6220,6 +6478,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "kind": "stock", "name": disp_name, "price_display": round(price, 2),
         "chg_pct": round(chg_pct, 2), "currency": cur,
         "mult": 1.0,
+        "fx_usdkrw": round(float(_usdkrw_s), 2),
         "mcap_info": mcap_info,
         "small_cap_warn": small_cap_warn,
         "is_kimchi": False, "kimchi_kind": "", "kimchi_reason": "", "kimchi_note": "",
@@ -7199,6 +7458,64 @@ _KR_FLOW_CACHE: Dict[str, Dict[str, Any]] = {}
 _MAX_KR_FLOW = 60
 _CHART_TFS = ("5m", "15m", "1h", "4h", "1d", "1w", "1M")
 _CHART_ROWS = 500   # 차트 봉 수 — 받아올 수 있는 한 많이(아일비 요청 2026-12-27)
+_CHART_NAME_CACHE: Dict[str, Any] = {}
+
+
+def _clean_chart_name(nm: str, sym: str) -> str:
+    """'화신 (010690.KS)' → '화신', 'AAPL (애플)' → '애플' — 차트 헤더에서 이름과 코드를 따로 보여주기 위해 코드 괄호를 뗀다."""
+    s = str(nm or "").strip()
+    q = str(sym or "").strip()
+    if not s:
+        return q
+    base = q.split(".")[0] if q.endswith((".KS", ".KQ")) else q
+    if s == q or s == base:
+        return s
+    if q and s.endswith(" (" + q + ")"):
+        return s[: -(len(q) + 3)].strip() or q
+    if q and s.startswith(q + " (") and s.endswith(")"):
+        return s[len(q) + 2 : -1].strip() or q
+    if base and s.endswith(" (" + base + ")"):
+        return s[: -(len(base) + 3)].strip() or q
+    if base and s.startswith(base + " (") and s.endswith(")"):
+        return s[len(base) + 2 : -1].strip() or q
+    return s
+
+
+def _chart_symbol_name(sym: str, cur: str, fallback: str = "") -> str:
+    """차트 헤더용 종목명 — 한국주식은 네이버 종목명(캐시), 미국주식은 맵·야후 이름, 실패 시 코드 폴백."""
+    sym = str(sym or "").upper()
+    now = time.time()
+    ent = _CHART_NAME_CACHE.get(sym)
+    if ent and (now - ent.get("ts", 0)) < 1800 and ent.get("name"):
+        return ent["name"]
+    nm = ""
+    if cur == "KRW":
+        if sym.endswith((".KS", ".KQ")):
+            try:
+                code = sym.split(".")[0]
+                r = requests.get(f"https://m.stock.naver.com/api/stock/{code}/basic", headers=HEADERS, timeout=2.5)
+                if r.status_code == 200:
+                    nm = str(r.json().get("stockName") or "").strip()
+            except Exception:
+                nm = ""
+        if not nm:
+            nm = KR_NAME_MAP.get(sym, "") or _clean_chart_name(fallback, sym)
+    else:
+        nm = _clean_chart_name(US_NAME_MAP.get(sym, ""), sym) if US_NAME_MAP.get(sym) else ""
+        if not nm or nm == sym:
+            try:
+                r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval=1d&range=5d", headers=HEADERS, timeout=2.5)
+                ym = ((r.json().get("chart") or {}).get("result") or [{}])[0].get("meta", {})
+                nm = str(ym.get("shortName") or ym.get("longName") or "").strip()
+            except Exception:
+                nm = ""
+        if not nm:
+            nm = _clean_chart_name(fallback, sym)
+    if not nm:
+        nm = sym
+    if nm and nm != sym:
+        _CHART_NAME_CACHE[sym] = {"ts": now, "name": nm}
+    return nm
 
 
 @app.get("/api/chart")
@@ -7234,7 +7551,7 @@ def api_chart():
                 rows = resample_candles(fetch_yahoo_candles(sym, "1h", limit=_CHART_ROWS * 4, wide=True), 4)
             else:
                 rows = fetch_yahoo_candles(sym, tf, limit=_CHART_ROWS, wide=True)
-            name = info.get("name") or sym
+            name = _chart_symbol_name(sym, cur, info.get("name") or "")
         if not rows:
             raise ValueError(f"'{q}' 차트 데이터를 찾지 못했어요.")
         rows = rows[-_CHART_ROWS:]

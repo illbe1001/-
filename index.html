@@ -115,6 +115,14 @@ body{
 .hero-name{font-size:17px;font-weight:700;color:rgba(255,255,255,.88);margin-bottom:6px}
 .hero-price{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .hero-usd{font-size:14px;font-weight:600;color:rgba(255,255,255,.78);margin-top:4px}
+.krw-equiv{font-size:12px;font-weight:600;color:var(--quiet);letter-spacing:-.01em;white-space:nowrap}
+.hero .krw-equiv{color:rgba(255,255,255,.72);font-size:14px;margin-left:8px;vertical-align:middle}
+.val-note{font-weight:600;opacity:.75}
+.val-note-usd{font-size:.72em;opacity:.6;letter-spacing:-.01em}
+.timing-mode-chips{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.timing-mode-chip{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border-radius:999px;cursor:pointer;font:800 13.5px/1.2 Pretendard,sans-serif;border:1.5px solid rgba(148,163,184,.45);background:var(--fill);color:var(--quiet)}
+.timing-mode-chip.on{border-color:var(--green);background:var(--green);color:var(--on-key);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.timing-chip-cap{font-size:11.5px;color:var(--quiet);font-weight:600;margin:-2px 0 8px;text-align:center;line-height:1.4}
 .hero-sub{font-size:13px;color:rgba(255,255,255,.75);margin-top:6px}
 .chg-pill{display:inline-block;margin-left:8px;font-size:15px;font-weight:700;padding:4px 10px;border-radius:999px}
 .chg-up{background:rgba(52,211,153,.28);color:#6EE7B7}
@@ -421,7 +429,7 @@ body{
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
       <button class="cat-btn" id="c-chart" onclick="switchCat('chart')">📊 차트</button>
-      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림·꿀팁</button>
+      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림</button>
     </div>
     <div class="cat-row-4">
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
@@ -622,68 +630,34 @@ body{
   <div id="view-alerts" class="hidden">
     <div class="card">
       <h3 class="sec-title">🔔 앱 내 알림 설정</h3>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin-bottom:10px">알림은 <strong style="color:var(--text)">종목 화면에서 🔔 알림을 켠 종목</strong>과 <strong style="color:var(--text)">대기·보유 주문이 걸린 종목</strong>만, 종목마다 고른 모드(<strong style="color:var(--text)">⚡ 단타 · 🌊 스윙 · 🏦 장기</strong>)에 맞춰 울려요. <strong style="color:var(--text)">☆ 즐겨찾기</strong>는 모아보기 전용이라 알림이 울리지 않아요.</div>
       <div class="row-list">
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">📅 큰 일정 (CPI·FOMC·고용 등) 전날·당일 배너</span>
-          <input type="checkbox" id="al-macro" onchange="saveAlertPref()" style="width:20px;height:20px" />
+          <span class="row-l">🎯 타점 도달<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">1·2·3차 타점 구간에 들어왔을 때</small></span>
+          <input type="checkbox" id="al-zone" data-alert-kind="zone" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">🎯 내 보유 종목 매수존·익절가 근접 알림</span>
-          <input type="checkbox" id="al-price" onchange="saveAlertPref()" style="width:20px;height:20px" />
+          <span class="row-l">🟨 핵심존 + 💓 맥박선<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">VAH 위 안착 봉 마감 확정 (돌파 임박은 알림 없음)</small></span>
+          <input type="checkbox" id="al-core" data-alert-kind="core" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">⭐ 즐겨찾기 종목 매수존·목표가 알림</span>
-          <input type="checkbox" id="al-fav" onchange="saveAlertPref()" style="width:20px;height:20px" />
+          <span class="row-l">🕯️ 반등 캔들<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">타점 안 거래량 실린 반등 캔들 마감</small></span>
+          <input type="checkbox" id="al-rebound" data-alert-kind="rebound" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">🚀 추천 종목 눌림(단타)·바닥 근접(스윙) 알림</span>
-          <input type="checkbox" id="al-pick" onchange="saveAlertPref()" style="width:20px;height:20px" />
+          <span class="row-l">⚡ 내 주문·보유<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">체결 · 익절/손절 · 대기 자동 취소</small></span>
+          <input type="checkbox" id="al-orders" data-alert-kind="orders" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
       </div>
       <button class="chip" id="web-push-btn" onclick="toggleBrowserNotify()" style="display:block;width:100%;text-align:center;margin-top:12px;font-weight:800;padding:10px">🔔 브라우저(크롬) 알림 허용하기</button>
     </div>
     <div class="card">
+      <h3 class="sec-title">🔔 알림 켜 둔 종목</h3>
+      <div id="alerts-watch-body" style="font-size:13.5px;color:var(--quiet);line-height:1.55">불러오는 중...</div>
+    </div>
+    <div class="card">
       <h3 class="sec-title">🔔 최근 알림 기록</h3>
       <div id="alerts-log-body" style="font-size:13.5px;color:var(--quiet);line-height:1.55">아직 받은 알림이 없어요. 종목 화면에서 <b>🔔 이 종목 타점+진입 타이밍 알림 받기</b>를 켜 두거나 대기 주문을 걸어 두면, 타점 안에서 상승 신호가 맞을 때 여기에 쌓여요.</div>
-    </div>
-    <div class="card">
-      <h3 class="sec-title">🎯 내 보유 종목 타점 알림</h3>
-      <div id="alerts-price-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
-    </div>
-    <div class="card">
-      <h3 class="sec-title">⭐ 즐겨찾기 종목 매수존·목표가 알림</h3>
-      <div id="alerts-fav-body" style="font-size:13.5px;color:var(--quiet)">확인 중...</div>
-    </div>
-    <div class="card">
-      <h3 class="sec-title">⏳ 단타·스윙·장기 예상 보유 기간</h3>
-      <div style="font-size:13px;color:var(--quiet);margin-bottom:8px;line-height:1.45">방식마다 들고 가는 기간이 달라요. 시간이 너무 지나면 힘이 빠진 자리니 본전·목표 근처에서 정리해 주세요.</div>
-      <div class="row-list">
-        <div class="row-item"><span class="row-l">🔥 단타 <small>(15분봉)</small></span><span class="row-r">보통 2시간~당일<br><small>(하루 넘기면 정리 권장)</small></span></div>
-        <div class="row-item"><span class="row-l">🌊 스윙 <small>(주봉·일봉)</small></span><span class="row-r">보통 2주~2개월<br><small>(1차 목표가 · 비트코인은 수개월)</small></span></div>
-        <div class="row-item"><span class="row-l">🏔️ 장기 <small>(월봉·주봉)</small></span><span class="row-r">보통 3~6개월 이상<br><small>(2차 목표가 · 비트코인은 6개월~1년+)</small></span></div>
-      </div>
-    </div>
-    <div class="card">
-      <h3 class="sec-title">⏰ 시장별 주로 움직이는 시간대 (한국시간)</h3>
-      <div style="font-size:13px;color:var(--quiet);margin-bottom:8px;line-height:1.45">무조건 오르내리는 시간은 없지만, 돈이 몰려 방향이 잘 나오는 시간대와 쉬어가는 시간대가 있어요.</div>
-      <div class="row-list">
-        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
-          <span class="row-l">🌅 아침 단타 팁 (한국주식 · 코인)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>08:30~08:55 준비</strong> 밤사이 미국장(나스닥) 마감·관심 종목 타점만 체크 (8시대 프리마켓 패스)<br>• <strong>09:00~09:05 구경</strong> 코인 일봉 리셋·주식 개장 갭 흔들림 지나가기<br>• <strong>09:05~09:20 진입</strong> 방향 정해진 뒤 1·5분봉 1차 눌림에서 반등 신호 나올 때 진입</span>
-        </div>
-        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
-          <span class="row-l">🇰🇷 한국주식 (09:00~15:30)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>09:00~09:30</strong> 갭 변동·차익실현 흔들림 (9:20 이후 안정)<br>• <strong>10:30~13:30</strong> 점심 거래량 감소·횡보/소폭 눌림 잦음<br>• <strong>14:30~15:20</strong> 마감 수급 유입·오후 방향성 구간</span>
-        </div>
-        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
-          <span class="row-l">🇺🇸 미국주식 (23:30~06:00 · 서머타임 22:30~)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>23:30~00:30</strong> 개장 첫 1시간 변동성 폭발·꼬리 털기<br>• <strong>01:30~04:00</strong> 새벽 거래량 감소·눌림목/횡보 구간<br>• <strong>05:00~06:00</strong> 마감 전 파워아워·추세 가속</span>
-        </div>
-        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:4px">
-          <span class="row-l">🪙 코인 (24시간)</span>
-          <span style="font-size:13px;color:var(--quiet);line-height:1.45">• <strong>09:00 전후</strong> 일봉 마감·리셋 출렁임<br>• <strong>16:00~18:00</strong> 유럽 자금 유입·움직임 시작<br>• <strong>22:30~01:00</strong> 미국장 연동 최대 변동성 구간<br>• <strong>03:00~06:00</strong> 유동성 얇아 갑작스런 휩쏘 주의</span>
-        </div>
-      </div>
     </div>
     <div class="card">
       <details id="det-events" style="margin:0">
@@ -696,7 +670,6 @@ body{
     </div>
   </div>
 </div>
-
 <!-- 💬 쉽게 물어보기 — 0원 규칙 기반 부모님 안내 챗봇 -->
 <button id="chat-fab" class="chat-fab" onclick="chatOpen()" aria-label="쉽게 물어보기">💬 쉽게 물어보기</button>
 <div id="chat-overlay" class="chat-overlay hidden">
@@ -1069,6 +1042,7 @@ async function runAnalyze(qOverride, silent=false){
   const cached = clientAnalyzeCache[q.toUpperCase()];
   if(!silent && cached && (Date.now() - cached.ts) < 90000){
     lastData = cached.data;
+    _setFxRate(cached.data && cached.data.fx_usdkrw);
     renderChips();
     renderResult(cached.data);
     _lvApplyPendingScroll();
@@ -1093,6 +1067,7 @@ async function runAnalyze(qOverride, silent=false){
       return;
     }
     clientAnalyzeCache[q.toUpperCase()] = { ts: Date.now(), data: js.data };
+    if(js.data) _setFxRate(js.data.fx_usdkrw);
     if(q.toUpperCase() === 'BTC'){
       try{ localStorage.setItem('hyodo_last_btc', JSON.stringify(js.data)); }catch(_){}
     }
@@ -1161,8 +1136,47 @@ function setDayFast(on){
   _refreshAfterModeChange();
 }
 
-function fmtValHtml(s){
-  return (s||'-').replace(/\n(\([^)]+\))/g, '<br><small style="font-weight:600;opacity:0.75">$1</small>');
+// 💱 당일 환율(백엔드 usdkrw) — 미국주식 달러 가격 옆에 원화 가격을 괄호로 작게 보여준다 (2026-12-28)
+let USDKRW_RATE = 0;
+try{ USDKRW_RATE = Number(localStorage.getItem('hyodo_usdkrw_rate') || 0) || 0; }catch(_){}
+function _setFxRate(v){
+  const n = Number(v || 0);
+  if(n > 0){ USDKRW_RATE = n; try{ localStorage.setItem('hyodo_usdkrw_rate', String(n)); }catch(_){} }
+  return USDKRW_RATE;
+}
+function _krwEquivTxt(usd){
+  if(!(USDKRW_RATE > 0)) return '';
+  const v = Number(usd); if(!(v > 0)) return '';
+  const krw = v * USDKRW_RATE;
+  const txt = krw >= 100 ? Math.round(krw).toLocaleString('ko-KR') + '원' : Number(krw.toFixed(2)).toLocaleString('ko-KR') + '원';
+  return '(약 ' + txt + ')';
+}
+function _krwEquivHtml(usd){
+  const t = _krwEquivTxt(usd);
+  return t ? '<span class="krw-equiv">' + t + '</span>' : '';
+}
+function _fmtIsUsdStock(cur){
+  if(cur === 'USD') return true;
+  if(cur === undefined || cur === null){
+    try{ return !!(lastData && lastData.kind === 'stock' && (lastData.currency || 'KRW') === 'USD'); }catch(_){ return false; }
+  }
+  return false;
+}
+function fmtValHtml(s, cur){
+  let out = String(s == null ? '-' : s);
+  // ① 줄바꿈 뒤 괄호 — 작고 은은하게 (달러 괄호 ($...) 는 더 작고 덜 눈에 띄게)
+  out = out.replace(/\n(\([^)]*\))/g, function(mm, p){
+    const usdNote = /\(\s*\$/.test(p);
+    return '<br><small class="val-note' + (usdNote ? ' val-note-usd' : '') + '">' + p + '</small>';
+  });
+  // ② 미국주식 달러 가격 옆에 당일 환율 기준 원화 가격을 괄호로 작게 — 예: $204.50 (약 297,000원)
+  if(_fmtIsUsdStock(cur) && USDKRW_RATE > 0){
+    out = out.replace(/\$([0-9][0-9,]*(?:\.[0-9]+)?)/g, function(mm, num){
+      const t = _krwEquivTxt(num.replace(/,/g, ''));
+      return mm + (t ? '<small class="krw-equiv"> ' + t + '</small>' : '');
+    });
+  }
+  return out;
 }
 
 function getSessionTimeHint(kind, q){
@@ -2652,7 +2666,8 @@ function _sumBlocksHtml(es, d){
   }).join('');
   // 🕯️ 현재 모드 타점 안에서 거래량 실린 반등 캔들이 마감됐으면 결론 아래 1줄 상태 표시
   const rbCur = _reboundInfo(d, currentMode);
-  return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '');
+  const czCur = _corezoneStatusHtml(d, currentMode, { id: 'corezone-summary-status' });
+  return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '') + czCur;
 }
 // 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 (큰 손 봉 줄은 아일비 지시로 제거 — 데이터·상세 지표에는 유지)
 function _planFlowNoteHtml(m){
@@ -2785,7 +2800,7 @@ function renderResult(d){
   const isCoin = d.kind === 'coin';
   const cur = d.currency;
 
-  const priceTxt = isCoin ? fmtKrw(d.price_display) : fmtStock(d.price_display, cur);
+  const priceTxt = isCoin ? fmtKrw(d.price_display) : (fmtStock(d.price_display, cur) + ((cur === 'USD') ? _krwEquivHtml(d.price_display) : ''));
   const usdLine = (isCoin && d.price_usd) ? `<div class="hero-usd">해외 테더(달러) ≈ ${fmtUsd(d.price_usd)}</div>` : '';
   let kimpWarn = '';
   if(isCoin && d.kimp_pct !== null && d.kimp_pct !== undefined){
@@ -2975,38 +2990,7 @@ function renderResult(d){
   renderPlanBox();
   initHoldingBox();
   drawScenarioChart(d.chart, ((d.modes || {})[currentMode] || (d.modes || {}).day || {}).zones, (d.modes || {})[currentMode] || (d.modes || {}).day);
-  try{
-    const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
-    const sent1m = sessionStorage.getItem(nkey) || '';
-    if(_isDayFamily(currentMode)){
-      const fastNow = (currentMode === 'day_fast');
-      const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
-      const cur = Number(d.price_display || 0);
-      const eMax = Number(dz.entry_max || dz.entry || 0);
-      if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
-        const arrived = cur <= eMax;
-        notifyAlert(`⚡ ${fastNow ? '빠른 단타' : '단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
-        sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
-      }
-      const ss = fastNow ? (es.summary_fast_day || {}) : es.summary_short;
-      if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
-        notifyAlert(`⚡ ${fastNow ? '1분봉' : '1~5분봉'} 반등 신호 · ${d.name}`, ss.text);
-        sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
-      }
-    } else if(currentMode === 'swing' || currentMode === 'long' || currentMode === 'swing_long'){
-      const sw = (d.modes?.[currentMode]?.zones) || (d.modes?.swing_long?.zones) || {};
-      const cur = Number(d.price_display || 0);
-      const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
-      const inZone = cur > 0 && buys.some(b => Math.abs(cur - b) / b <= 0.02);
-      const m1 = (es.short_tfs || [])[0];
-      const m1Bull = m1 ? ['rsi','stoch','macd'].filter(k => (m1[k] || {}).type === 'bull').length : 0;
-      if(inZone && m1Bull >= 1 && !sent1m.includes('sw_' + currentQuery)){
-        notifyAlert(`🌊 ${currentMode==='swing'?'스윙':'장기'} 매수존 + 1분봉 반등 · ${d.name}`, `매수존(±2%) 안에서 1분봉 반등 신호(${m1Bull}개)가 떴어요!`);
-        sessionStorage.setItem(nkey, sent1m + ',sw_' + currentQuery);
-      }
-    }
-  }catch(_){}
-  // 🔔 타점+진입 타이밍 알림 감시 (앱 열람 시 · 감시 대상 종목만 가볍게 확인)
+  // 🔔 알림은 종목 화면을 보는 것만으로 울리지 않는다 — 🔔 알림 켠 종목 + 대기·보유 주문 종목만 4종 규칙으로 감시 (2026-12-28 정리)
   try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
 }
 
@@ -4900,12 +4884,14 @@ async function syncPaperPracticePrices(qMap){
     // ① 목표가 먼저 도달 — 타점에 안 오고 1차 목표가 이상이면 추격 금지로 즉시 자동 취소 (시간 상관없음 · 조용히 사유 기록)
     if(cur > 0 && pd.tp && cur >= pd.tp){
       _paperPushMissed(st, pd, PAPER_CANCEL_TP_FIRST);
+      if(_alertOn('orders')){ try{ notifyAlert(`⏭️ 대기 주문 자동 취소 · ${pd.name}`, PAPER_CANCEL_TP_FIRST); }catch(_){} }
       changed = true;
       continue;
     }
     // ② 파동·손절선 이탈 — 예정 손절선이 먼저 깨지거나 파동·추세가 반대로 꺾이면 즉시 자동 취소 (시간 상관없음 · 조용히 사유 기록)
     if(d && _paperPendingBreakReason(pd, d)){
       _paperPushMissed(st, pd, PAPER_CANCEL_WAVE_BREAK);
+      if(_alertOn('orders')){ try{ notifyAlert(`⏭️ 대기 주문 자동 취소 · ${pd.name}`, PAPER_CANCEL_WAVE_BREAK); }catch(_){} }
       changed = true;
       continue;
     }
@@ -4916,7 +4902,7 @@ async function syncPaperPracticePrices(qMap){
       if(_risk.blocked){
         const _rKey = _risk.reasons.join(' / ');
         const _prev = pd.riskHold || {};
-        if(pd.riskKey !== _rKey || !_prev.ts || (Date.now() - _prev.ts) > 15*60000){
+        if(_alertOn('orders') && (pd.riskKey !== _rKey || !_prev.ts || (Date.now() - _prev.ts) > 15*60000)){
           notifyAlert(`⏸️ 자동 체결 보류 · ${pd.name}`, _riskEasyReason((_risk.items && _risk.items[0]) || _risk.reasons[0]));
         }
         pd.riskKey = _rKey;
@@ -4936,7 +4922,7 @@ async function syncPaperPracticePrices(qMap){
         ex.lastPrice = cur;
         ex.tiers = (ex.tiers || 1) + 1;
         changed = true;
-        notifyAlert(`🎯 분할 추가 매수 체결 · ${pd.name}`, `${pd.tier ? pd.tier + '차 ' : ''}${fmtHoldPrice(cur, pd.currency)} · 새 평단 ${fmtHoldPrice(ex.entry, pd.currency)}`);
+        if(_alertOn('orders')) notifyAlert(`🎯 분할 추가 매수 체결 · ${pd.name}`, `${pd.tier ? pd.tier + '차 ' : ''}${fmtHoldPrice(cur, pd.currency)} · 새 평단 ${fmtHoldPrice(ex.entry, pd.currency)}`);
       } else {
         const sn = _paperSnap(d);
         st.open.push({
@@ -4950,7 +4936,7 @@ async function syncPaperPracticePrices(qMap){
           signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
         });
         changed = true;
-        notifyAlert(`🎯 모의매수 자동 체결 · ${pd.name}`, `${pd.tier ? pd.tier + '차 ' : ''}${fmtHoldPrice(cur, pd.currency)} 진입 완료`);
+        if(_alertOn('orders')) notifyAlert(`🎯 모의매수 자동 체결 · ${pd.name}`, `${pd.tier ? pd.tier + '차 ' : ''}${fmtHoldPrice(cur, pd.currency)} 진입 완료`);
       }
     } else {
       // ⏳ 시간 경과 점검 — 모드별 주기(단타 1h · 스윙 12h · 장기 48h)가 지나면 현재 파동·이평선·수급으로 유지/취소 근거 1줄 저장
@@ -4982,7 +4968,7 @@ async function syncPaperPracticePrices(qMap){
     if(ov && !pos.overdueNotified){
       pos.overdueNotified = true;
       changed = true;
-      notifyAlert(`⏰ 오래 들고 있어요 · ${pos.name}`, `${ov} (본전·목표 근처면 정리해 보세요)`);
+      if(_alertOn('orders')) notifyAlert(`⏰ 오래 들고 있어요 · ${pos.name}`, `${ov} (본전·목표 근처면 정리해 보세요)`);
     }
     const tpm = pos.tpMode || (pos.tp2 ? 'split' : 'tp1_all');
     const sr = _paperRaiseStop(pos, cur, d);
@@ -5029,9 +5015,9 @@ async function syncPaperPracticePrices(qMap){
         pos.tp = pos.tp2;
         pos.tp2 = 0;
         stillOpen.push(pos);
-        notifyAlert(`✂️ 모의매매 1차 절반 익절 · ${pos.name}`, `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원) · 남은 절반은 보호선 ${fmtHoldPrice(pos.stop, pos.currency)} 위에서 2차 목표까지!`);
+        if(_alertOn('orders')) notifyAlert(`✂️ 모의매매 1차 절반 익절 · ${pos.name}`, `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원) · 남은 절반은 보호선 ${fmtHoldPrice(pos.stop, pos.currency)} 위에서 2차 목표까지!`);
       } else {
-        notifyAlert(`${reason.startsWith('자동 익절') ? '🟢' : '🔴'} 모의매매 ${reason} · ${pos.name}`, `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원)`);
+        if(_alertOn('orders')) notifyAlert(`${reason.startsWith('자동 익절') ? '🟢' : '🔴'} 모의매매 ${reason} · ${pos.name}`, `${(netRet*100).toFixed(2)}% (${pnl>=0?'+':''}${pnl.toLocaleString()}원)`);
       }
     } else {
       stillOpen.push(pos);
@@ -5566,17 +5552,12 @@ function renderPicks(){
     us_stocks: ['미국주식 추천', 'stock'],
   }[currentPickSub] || ['코인 추천', 'coin'];
   const [title, kind] = meta;
-  const pref = loadAlertPref();
-  const pickOn = !!pref.pickStrong;
   const hasKimchiPick = (items||[]).some(it => it.is_kimchi);
   const hasLowPick = (items||[]).some(it => it.mcap_level === 'ultra' || it.mcap_level === 'low');
   const pickRiskLegend = (hasKimchiPick || hasLowPick) ? `<div style="font-size:12.5px;color:var(--quiet);line-height:1.45;margin:-2px 0 8px">${hasKimchiPick ? '🌶️ 김치 = 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요.' : ''}${hasKimchiPick && hasLowPick ? '<br>' : ''}${hasLowPick ? '🚨 초저시총·⚠️ 저시총 = 시총이 작아 크게 꺾이거나 상장폐지 위험이 있어요. 소액으로만 조심하세요!' : ''}</div>` : '';
   body.innerHTML = `
     <div style="margin-top:4px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <div style="font-size:15px;font-weight:800">${title}</div>
-        <button class="chip" onclick="togglePickStrongAlert()" style="font-size:12px;font-weight:800;${pickOn?'border:1.5px solid var(--green);color:var(--green)':''}">${pickOn?'🔔 눌림·바닥 알림 켜짐':'🔕 눌림·바닥 알림 받기'}</button>
-      </div>
+      <div style="margin-bottom:8px"><div style="font-size:15px;font-weight:800">${title}</div></div>
       ${pickRiskLegend}
       <div class="row-list">
         ${(items||[]).length ? (items||[]).map((it, idx) => {
@@ -5668,6 +5649,24 @@ let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[
 } }catch(_){}})();
 function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, patOpen: CH.patOpen, detailOpen: CH.detailOpen, _liqDefOff: true, _detOffV2: true, _chOffV2: true})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
+// 🏷️ 차트 헤더 종목명 정리 (2026-12-28) — '화신 (010690.KS)'→'화신', 'AAPL (애플)'→'애플', 코드만 오면 빈 이름으로 보고 분석 응답 이름으로 폴백
+function _chCleanName(raw, q){
+  let s = String(raw == null ? '' : raw).trim();
+  const Q = String(q || '').trim();
+  if(!s) return '';
+  if(!Q) return s;
+  const base = Q.replace(/\.(KS|KQ)$/i, '');
+  const codes = [Q, Q.toUpperCase(), base];
+  for(const code of codes){
+    if(!code) continue;
+    if(s === code) return '';
+    const p1 = ' (' + code + ')';
+    if(s.endsWith(p1)) return s.slice(0, -p1.length).trim();
+    const p2 = code + ' (';
+    if(s.startsWith(p2) && s.endsWith(')')) return s.slice(p2.length, -1).trim();
+  }
+  return s;
+}
 function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
 function _chMode(){ const base = CH_TFMODE[CH.tf] || 'day'; return (base === 'day' && dayFastOn) ? 'day_fast' : base; }
 function _chModeName(mode){ const m = _timingNormMode(mode); return m === 'swing' ? '스윙' : (m === 'long' ? '장기' : (m === 'day_fast' ? '빠른 단타' : '단타')); }
@@ -7712,8 +7711,11 @@ function chPanel(){
   if(A && A.chg_pct !== undefined && A.chg_pct !== null) chg = Number(A.chg_pct);
   if(sub){
     const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const nm = CH.name || CH.q || '';
-    const code = (CH.q && CH.q !== nm) ? CH.q : '';
+    const anNm = (A && A.name) ? _chCleanName(A.name, CH.q) : '';
+    let nm = _chCleanName(CH.name || '', CH.q);
+    if(!nm) nm = anNm || CH.name || String(CH.q || '');
+    const qCode = String(CH.q || '');
+    const code = (qCode && qCode !== nm) ? qCode : '';
     const tfLab = CH_TFLABEL[CH.tf] || CH.tf || '';
     const px = cs.length ? chFmtP(cs[cs.length-1][4]) : '';
     const chgCls = chg === null ? 'flat' : (chg > 0 ? 'up' : (chg < 0 ? 'dn' : 'flat'));
@@ -7738,8 +7740,10 @@ function chPanel(){
     } else {
       const sum = _sumForMode(A, mode);
       const txt = sum ? (sum.text || sum.title || sum.desc || '') : '';
+      const czHint = _corezoneStatusHtml(A, mode, { id: 'ch-corezone-status' });
       sumEl.innerHTML = '<div class="ch-read-t">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
         '<div>' + (txt ? mdFormat(txt) : '요약 정보가 없어요.') + '</div>' +
+        czHint +
         '<div style="margin-top:8px"><button class="chip" style="min-height:36px;padding:8px 14px;font-size:13px;font-weight:800" onclick="chartGoAnalyze()">📱 종목 분석 화면으로 보기 →</button></div>';
     }
   }
@@ -7768,7 +7772,7 @@ function chPanel(){
       const mo = (A.modes || {})[mode] || null;
       let lvHtml = '<div class="ch-row-sub">타점 정보가 없어요.</div>';
       if(mo){
-        const f = (lbl, val) => val ? '<div class="ch-lv"><span class="ch-lv-l">' + lbl + '</span><span class="ch-lv-v">' + fmtValHtml(val) + '</span></div>' : '';
+        const f = (lbl, val) => val ? '<div class="ch-lv"><span class="ch-lv-l">' + lbl + '</span><span class="ch-lv-v">' + fmtValHtml(val, CH.cur) + '</span></div>' : '';
         lvHtml = mo.split
           ? (f(_cleanTajLabel(mo.buy1_lbl, '1차 타점'), mo.buy1) + f(_cleanTajLabel(mo.buy2_lbl, '2차 타점'), mo.buy2) + f(_cleanTajLabel(mo.buy3_lbl, '3차 타점'), mo.buy3) + f('1차만 샀을 때 손절가', mo.stop1) + f(mo.buy3 ? '1·2·3차 손절가' : '1·2차 손절가', mo.stop) + f('1차 목표가', mo.target1 || mo.sc1) + f('2차 목표가', mo.target2 || mo.sc2) + f('3차 목표가', mo.target3 || mo.sc3) + f('4차 목표가', mo.target4 || mo.sc4))
           : (f(_cleanTajLabel(mo.entry_lbl, '1차 타점'), mo.entry) + f(_cleanTajLabel(mo.buy2_lbl, '2차 타점'), mo.buy2) + f(mo.stop2 ? '1차만 샀을 때 손절가' : '손절가', mo.stop) + f(mo.stop2 ? '1·2차 나눠 샀을 때 손절가' : '', mo.stop2) + f('목표가', mo.target));
@@ -8186,7 +8190,7 @@ function chartSearchGo(){
   const v = (inp && inp.value || '').trim();
   if(!v) return;
   chCloseSuggest();
-  CH.q = v; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  CH.q = v; CH.name = ''; CH._nameQ = ''; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
   if(inp){ inp.value = ''; if(inp.blur) inp.blur(); }
   chartLoad(true);
 }
@@ -8243,7 +8247,8 @@ function chRenderSuggest(items, q){
   }
   box.innerHTML = items.map(it => {
     const qj = String(it.query).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    return '<button class="ac-item" onclick="chartPickSuggest(\'' + qj + '\')"><span>' + (it.label || it.query) + '</span><span class="ac-tag">' + (it.tag || '종목') + '</span></button>';
+    const lj = String(it.label || it.query).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    return '<button class="ac-item" onclick="chartPickSuggest(\'' + qj + '\', \'' + lj + '\')"><span>' + (it.label || it.query) + '</span><span class="ac-tag">' + (it.tag || '종목') + '</span></button>';
   }).join('');
   box.classList.remove('hidden');
 }
@@ -8278,12 +8283,12 @@ function chAcRemote(q, seq){
     chRenderSuggest(chMergeSuggest(q, (js && js.items) || []), q);
   }).catch(() => {});
 }
-function chartPickSuggest(q){
+function chartPickSuggest(q, label){
   chCloseSuggest();
   const inp = _chEl('ch-q');
   if(inp){ inp.value = ''; if(inp.blur) inp.blur(); }
   if(!q) return;
-  CH.q = q; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+  CH.q = q; CH.name = _chCleanName(label || '', q) || ''; CH._nameQ = CH.name ? String(q).toUpperCase() : ''; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
   chartLoad(true);
 }
 function chartBindSearch(){
@@ -8342,7 +8347,7 @@ function chartEnsure(qOverride){
   }
   if(wantQ && String(CH.q || '').trim().toUpperCase() !== wantQ.toUpperCase()){
     // 보던 종목이 지금 차트 종목과 다르면 그 종목으로 바로 전환
-    CH.q = wantQ; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+    CH.q = wantQ; CH.name = ''; CH._nameQ = ''; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
     if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : (currentMode === 'day_fast' ? '5m' : '15m');
     CH._keepTf = false;
     _lvSaveView();
@@ -8370,6 +8375,7 @@ function openChartForMode(q, mode, kind, catOverride){
   const vc = document.getElementById('view-chart'); if(vc) vc.classList.remove('hidden');
   CH.inited = true;
   CH.q = q; CH.tf = chartTfForMode(md);
+  CH.name = ''; CH._nameQ = '';
   CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
   _lvSaveView();
   if(window.scrollTo) window.scrollTo(0, 0);
@@ -8428,7 +8434,12 @@ async function chartLoad(force){
       return;
     }
     const d = js.data;
-    CH.kind = d.kind || 'coin'; CH.cur = d.cur || 'KRW'; CH.name = d.name || q; CH.rowsRaw = d.rows;
+    const qKeyC = q.toUpperCase();
+    const gotName = _chCleanName(d.name || '', q);
+    CH.kind = d.kind || 'coin'; CH.cur = d.cur || 'KRW';
+    if(gotName){ CH.name = gotName; CH._nameQ = qKeyC; }
+    else if(CH._nameQ !== qKeyC){ CH.name = ''; }
+    CH.rowsRaw = d.rows;
     CH.mult = (CH.analysis && CH.anq === q.toUpperCase() && CH.analysis.mult) ? CH.analysis.mult : (d.mult || 1);
     CH.tf = d.tf || tf;
     chApplyRows(); chCompute(); chRender(); chPanel();
@@ -8444,6 +8455,11 @@ async function chartLoad(force){
     if(seq !== CH.seq) return;
     if(js && js.ok && js.data){
       CH.analysis = js.data; CH.anq = q.toUpperCase(); CH.ants = Date.now();
+      _setFxRate(js.data.fx_usdkrw);
+      // 차트 헤더 종목명 폴백 — 차트 응답에 이름이 비거나 코드만 와도 분석 응답의 한글 이름을 쓴다 (2026-12-28)
+      const anName = _chCleanName(js.data.name || '', q);
+      const qKeyA = q.toUpperCase();
+      if(anName && (!CH.name || CH._nameQ !== qKeyA || CH.name === q || CH.name === qKeyA)){ CH.name = anName; CH._nameQ = qKeyA; }
       if(CH.rowsRaw.length && js.data.mult){ CH.mult = js.data.mult; chApplyRows(); chCompute(); }
       chRender(); chPanel();
     }
@@ -8468,91 +8484,27 @@ async function chartLoadKrFlow(q, seq){
   }
 }
 
+// 🔔 앱 내 알림 설정 — 타점 프로와 같은 딱 4종 (기본 모두 ON)
+//   1) zone 🎯 타점 도달 · 2) core 🟨 핵심존 + 💓 맥박선 · 3) rebound 🕯️ 반등 캔들 · 4) orders ⚡ 내 주문·보유
 function loadAlertPref(){
   try{
     const raw = localStorage.getItem('parents_alert_pref');
     if(raw){
-      const p = JSON.parse(raw);
-      if(p.fav === undefined) p.fav = true;
-      return p;
+      const p = JSON.parse(raw) || {};
+      return { zone: p.zone !== false, core: p.core !== false, rebound: p.rebound !== false, orders: p.orders !== false };
     }
   }catch(_){}
-  return { macro: true, price: true, fav: true, pickStrong: false };
+  return { zone: true, core: true, rebound: true, orders: true };
 }
-
+function _alertOn(kind){
+  try{ return !!loadAlertPref()[kind]; }catch(_){ return true; }
+}
 function saveAlertPref(){
-  const m = document.getElementById('al-macro')?.checked ?? true;
-  const p = document.getElementById('al-price')?.checked ?? true;
-  const f = document.getElementById('al-fav')?.checked ?? true;
-  const ps = document.getElementById('al-pick')?.checked ?? false;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ macro: m, price: p, fav: f, pickStrong: ps })); }catch(_){}
-  renderTopAlertBanner(window.initialData?.upcoming_alert);
-}
-
-function togglePickStrongAlert(){
-  const pref = loadAlertPref();
-  const next = !pref.pickStrong;
-  if(next && 'Notification' in window && Notification.permission !== 'granted'){
-    Notification.requestPermission().then(res => {
-      if(res === 'granted'){
-        pref.pickStrong = true;
-        try{ localStorage.setItem('parents_alert_pref', JSON.stringify(pref)); }catch(_){}
-        renderPicks();
-        checkStrongPickSignals();
-      }
-    });
-    return;
-  }
-  pref.pickStrong = next;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify(pref)); }catch(_){}
-  renderPicks();
-  if(next) checkStrongPickSignals();
-}
-
-async function checkStrongPickSignals(){
-  const pref = loadAlertPref();
-  if(!pref.pickStrong) return;
-  const isScalpTab = (currentCategory === 'picks_scalp');
-  const items = ((picksData[isScalpTab ? 'scalp' : 'swing'] || {})[currentPickSub]) || [];
-  for(const it of items.slice(0, 3)){
-    try{
-      const js = await fetch('api/analyze?q=' + encodeURIComponent(it.query)).then(r=>r.json());
-      if(!js.ok || !js.data) continue;
-      const d = js.data;
-      const cur = Number(d.price_display || 0);
-      const es = d.easy_signals || {};
-      const ss = es.summary_short || {};
-      const stfs = es.short_tfs || [];
-      const nkey = 'notified_pick_1m_' + new Date().toISOString().slice(0,13);
-      const sent = sessionStorage.getItem(nkey) || '';
-
-      if(isScalpTab){
-        // 단타: 15분·1시간봉 상승 추세 + 눌림 진입 범위 도달 + 1분봉 반등(상승 신호/다이버전스)
-        const tf15Bull = stfs[2] && (stfs[2].macd?.type === 'bull' || stfs[2].stoch?.type === 'bull');
-        const m1Bull = stfs[0] && ['rsi','stoch','macd'].some(k => stfs[0][k]?.type === 'bull');
-        const dz = (d.modes?.day?.zones) || (d.modes?.scalp?.zones) || {};
-        const entryMax = Number(dz.entry_max || dz.entry || 0);
-        const nearDip = cur > 0 && entryMax > 0 && cur <= entryMax * 1.006;
-        if((tf15Bull && nearDip && m1Bull) || (ss.type === 'bull' && nearDip)){
-          if(!sent.includes('sc_' + it.query)){
-            notifyAlert(`⚡ 단타 눌림 + 1분봉 반등! · ${d.name}`, `15분 추세 상승 중 눌림 자리(${fmtHoldPrice(entryMax, d.currency)}) 도달 + 1분봉 신호가 떴어요!`);
-            sessionStorage.setItem(nkey, sent + ',sc_' + it.query);
-          }
-        }
-      } else {
-        // 스윙: 바닥 다지기/조정 구간 + 1·2·3차 매수존(±2.5%) 근접
-        const sw = (d.modes?.swing_long?.zones) || {};
-        const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
-        const nearBase = cur > 0 && buys.find(b => Math.abs(cur - b) / b <= 0.025);
-        const wNote = ((d.verdict?.title || '') + (es.overlap_swing?.tags?.join(' ') || ''));
-        const isBottomArea = /바닥|조정|눌림|모이는/.test(wNote) || (d.verdict?.tone !== 'bear');
-        if(nearBase && isBottomArea && !sent.includes('sw_' + it.query)){
-          notifyAlert(`🌊 스윙 바닥 매수존 근접! · ${d.name}`, `바닥 다지는 구간에서 매수존(${fmtHoldPrice(nearBase, d.currency)} ±2.5%)에 들어왔어요!`);
-          sessionStorage.setItem(nkey, sent + ',sw_' + it.query);
-        }
-      }
-    }catch(_){}
-  }
+  const z = document.getElementById('al-zone')?.checked ?? true;
+  const c = document.getElementById('al-core')?.checked ?? true;
+  const r = document.getElementById('al-rebound')?.checked ?? true;
+  const o = document.getElementById('al-orders')?.checked ?? true;
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ zone: z, core: c, rebound: r, orders: o })); }catch(_){}
 }
 
 function _parseEventMinutes(ev){
@@ -8563,18 +8515,15 @@ function _parseEventMinutes(ev){
 }
 
 function renderTopAlertBanner(ev){
+  // 🔔 큰 일정 배너만 — 예전 '아침 단타 팁·시간대·예상 보유기간' 꿀팁 배너는 2026-12-28 알림 정리 때 제거
   const el = document.getElementById('top-alert-banner');
   if(!el) return;
+  if(!ev){ el.classList.add('hidden'); el.innerHTML = ''; return; }
   const kst = new Date(Date.now() + 9 * 3600000);
-  const hh = kst.getUTCHours();
-  const mm = kst.getUTCMinutes();
-  const hhmm = hh * 100 + mm;
-  const nowMin = hh * 60 + mm;
+  const nowMin = kst.getUTCHours() * 60 + kst.getUTCMinutes();
   const kstDate = kst.toISOString().slice(0, 10);
-  const pref = loadAlertPref();
-
-  // 0) 최우선: 오늘 큰 일정 발표 1시간 전 ~ 발표 후 15분
-  if(pref.macro && ev && (ev.days_left === 0 || ev.date === kstDate)){
+  // 오늘 큰 일정 발표 1시간 전 ~ 발표 후 15분
+  if(ev.days_left === 0 || ev.date === kstDate){
     const evMin = _parseEventMinutes(ev);
     if(evMin !== null && nowMin >= evMin - 60 && nowMin <= evMin + 15){
       const left = evMin - nowMin;
@@ -8584,54 +8533,9 @@ function renderTopAlertBanner(ev){
       return;
     }
   }
-
-  // 1) 아침 단타 팁 (08:30 ~ 09:05)
-  if(hhmm >= 830 && hhmm < 905){
-    el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">☀️ <strong>아침 단타 팁 (08:30~09:05)</strong><br><span style="font-weight:500;opacity:.92">· <b>08:30~08:55</b>: 전날 미장·코인·관심종목 자리 체크<br>· <b>09:00~09:05</b>: 시초가 흔들림 구경 (바로 추격 금지!)</span></div>`;
-    return;
-  }
-
-  const holdOneLine = `<div style="margin-top:5px;padding-top:5px;border-top:1px dashed rgba(148,163,184,.35);font-size:12px;opacity:.85">⏳ <b>보유기간:</b> 단타 2시간~당일 · 스윙 2주~6개월+</div>`;
-
-  // 2) 한국주식 움직이는 시간대 (09:05 ~ 15:20)
-  if(hhmm >= 905 && hhmm < 1520){
-    el.classList.remove('hidden');
-    let krSub = '오후 수급 들어오는 시간대예요. 눌림 확인 후 분할 대응하세요.';
-    let krIcon = '🇰🇷';
-    if(hhmm < 925) krSub = '개장 초반 첫 눌림 + 거래량 붙을 때만 진입! (추격 금지)';
-    else if(hhmm < 1130) krSub = '오전 수급이 가장 활발한 시간대예요. 익절·손절선 지키며 대응하세요.';
-    else if(hhmm < 1330){ krIcon = '🍱'; krSub = '점심시간(11:30~13:30)은 거래량이 빠져 횡보·가짜 신호가 잦아요.'; }
-    else if(hhmm >= 1450) krSub = '장 마감 정리 시간대예요. 단타는 15:20 전까지 정리 권장!';
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.4)" onclick="switchCat('alerts')">${krIcon} <strong>한국주식 장중 시간대 (09:05~15:20)</strong><br><span style="font-weight:500;opacity:.92">${krSub}</span>${holdOneLine}</div>`;
-    return;
-  }
-
-  // 3) 오후 코인 활발 시간대 (15:40 ~ 17:00, 유럽장 시작 전후)
-  if(hhmm >= 1540 && hhmm < 1700){
-    el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(245,158,11,.45)" onclick="switchCat('alerts')">🪙 <strong>코인 움직이는 시간대 (15:40~17:00)</strong><br><span style="font-weight:500;opacity:.92">한국장 마감 후 유럽장 수급이 들어오며 코인 변동성이 살아나는 시간이에요.</span>${holdOneLine}</div>`;
-    return;
-  }
-
-  // 4) 미국주식 시간대 (23:15 ~ 00:30)
-  if(hhmm >= 2315 || hhmm < 30){
-    el.classList.remove('hidden');
-    const isWhip = (hhmm >= 2315 && hhmm < 2345);
-    el.innerHTML = isWhip
-      ? `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(239,68,68,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 개장(23:30) 전후 휩쏘 주의</strong><br><span style="font-weight:500;opacity:.92">23:15~23:45 사이엔 본장 갭으로 손절선이 뚫리기 쉬워요. 신규 진입은 <b>23:45 이후</b> 권장!</span>${holdOneLine}</div>`
-      : `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(59,130,246,.45)" onclick="switchCat('alerts')">🇺🇸 <strong>미국주식 본장 활발 시간대</strong><br><span style="font-weight:500;opacity:.92">본장 수급이 붙어 움직임이 큰 시간이에요. 큰 지표 발표 시간만 같이 확인하세요.</span>${holdOneLine}</div>`;
-    return;
-  }
-
-  // 5) 그 외 시간: 오늘/내일 경제 일정 배너, 일정 없으면 예상 보유기간 안내
-  if(pref.macro && ev){
-    el.classList.remove('hidden');
-    el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
-    return;
-  }
+  // 그 외: 오늘/내일 경제 일정 배너
   el.classList.remove('hidden');
-  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer;border-color:rgba(16,185,129,.4)" onclick="switchCat('alerts')">⏳ <strong>예상 보유기간 한눈에 보기</strong><br><span style="font-weight:500;opacity:.92">🔥 단타 2시간~당일 · 🌊 스윙 2주~6개월+ · 🏦 장기 3~6개월+ (눌러서 자세히 보기)</span></div>`;
+  el.innerHTML = `<div class="warn-box" style="margin:0;cursor:pointer" onclick="switchCat('alerts')">🔔 <strong>${ev.dday} (${ev.date} ${ev.time})</strong> · ${ev.title}<br><span style="font-weight:500;opacity:.9">${ev.desc}</span></div>`;
 }
 
 let _swReg = null;
@@ -8716,29 +8620,124 @@ function _reboundInfo(d, mk){
   const rb = m && m.rebound;
   return (rb && rb.hit) ? rb : null;
 }
+// ── 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 신호 (2026-12-28) ─────────────────
+//   백엔드 modes[mk].corezone = { state:'confirmed'|'imminent'|'none', vah, val, poc, close, tf, t, pulse, dist_pct ... }
+//   · confirmed: 직전 마감 봉이 VAH 위 몸통 안착 + 💓 맥박선 초록(상승) → '매수 돌파 확정' (알림은 확정만!)
+//   · imminent : 아직 VAH ±1% 안(돌파 직전) → 화면에 '돌파 임박' 안내만
+function _corezoneInfo(d, mk){
+  const k = _timingNormMode(mk);
+  const ms = (d && d.modes) || {};
+  const m = ms[k] || ms.swing_long || ms.long || ms.day || null;
+  const cz = m && m.corezone;
+  if(!cz) return null;
+  if(cz.state === 'confirmed' || cz.hit === true) return Object.assign({}, cz, { state: 'confirmed' });
+  if(cz.state === 'imminent') return cz;
+  return null;
+}
+function _corezoneStatusText(cz, d){
+  const cur = (d && d.currency) || 'KRW';
+  const vahTxt = fmtHoldPrice(Number(cz.vah || 0), cur);
+  if(cz.state === 'confirmed'){
+    return '🟨💓 핵심존 돌파 확정! ' + _escHtml(cz.tf || '') + ' 봉이 VAH(' + _escHtml(vahTxt) + ') 위에 몸통 안착 + 💓 맥박선 초록(상승) — 매수 돌파 확정이에요.';
+  }
+  const dp = Number(cz.dist_pct);
+  const distTxt = (isFinite(dp) && dp > 0) ? ('까지 ' + dp.toFixed(1) + '% 남았어요') : ' 위에서 움직이고 있어요';
+  return '🟨 핵심존 돌파 임박! VAH(' + _escHtml(vahTxt) + ')' + distTxt + ' — 봉 마감 때 VAH 위 몸통 안착 + 💓 맥박선 초록이면 매수 돌파 확정으로 알려드려요.';
+}
+function _corezoneStatusHtml(d, mk, opts){
+  const cz = _corezoneInfo(d, mk);
+  if(!cz) return '';
+  const conf = (cz.state === 'confirmed');
+  const id = (opts && opts.id) || 'corezone-now-status';
+  const st = 'margin-top:6px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid ' + (conf ? 'rgba(0,208,132,.55)' : 'rgba(250,204,21,.55)') + ';font-size:13.5px;font-weight:800;line-height:1.5;color:' + (conf ? 'var(--green)' : 'var(--amber)');
+  return `<div id="${id}" data-corezone="${cz.state}" data-corezone-vah="${Number(cz.vah || 0)}" style="${st}">${_corezoneStatusText(cz, d)}</div>`;
+}
+// 🔔 종목별 알림 모드 키 — 저장은 기존 q|mode 형식 유지(여러 모드 = 여러 키), 칩은 3종(단타·스윙·장기)으로 묶는다
+function _timingChipMode(mode){
+  const m = _timingNormMode(mode);
+  return m === 'swing' ? 'swing' : (m === 'long' ? 'long' : 'day');
+}
+function _timingChipName(mode){ const m = _timingChipMode(mode); return m === 'swing' ? '🌊 스윙' : (m === 'long' ? '🏦 장기' : '⚡ 단타'); }
+function _timingWatchKeysFor(q, w){
+  const Q = String(q || '').trim().toUpperCase();
+  const ww = w || loadTimingWatch();
+  return Object.keys(ww).filter(k => { const e = ww[k]; return e && e.q && String(e.q).trim().toUpperCase() === Q; });
+}
 function loadTimingWatch(){
   try{ const j = JSON.parse(localStorage.getItem(TIMING_WATCH_KEY) || '{}'); return (j && typeof j === 'object' && !Array.isArray(j)) ? j : {}; }catch(_){ return {}; }
 }
+// 종목별 알림 ON = 이 종목의 어느 모드든 알림 키가 켜져 있음 (칩은 3종 · 기본값은 현재 보던 모드)
 function isTimingWatch(q, mode){
-  const w = loadTimingWatch(); const e = w[_timingWatchKey(q, mode)]; return !!(e && e.on);
+  const w = loadTimingWatch();
+  const Q = String(q || '').trim().toUpperCase();
+  const chip = _timingChipMode(mode);
+  return Object.keys(w).some(k => {
+    const e = w[k];
+    if(!e || !e.on || !e.q) return false;
+    if(String(e.q).trim().toUpperCase() !== Q) return false;
+    return _timingChipMode(e.mode || (k.split('|')[1] || 'day')) === chip;
+  });
 }
 function toggleTimingWatch(){
   if(!currentQuery || !lastData) return;
   const q = currentQuery;
-  const mode = _timingNormMode(currentMode);
-  const key = _timingWatchKey(q, mode);
   const w = loadTimingWatch();
-  if(w[key] && w[key].on){
-    delete w[key];
+  const keys = _timingWatchKeysFor(q, w);
+  if(keys.length){
+    keys.forEach(k => delete w[k]);
     try{ localStorage.setItem(TIMING_WATCH_KEY, JSON.stringify(w)); }catch(_){}
-    _showToastBanner('🔕 알림 꺼짐 · ' + lastData.name, _timingModeName(mode) + ' 기준 타점 알림을 꺼 두었어요.');
+    _showToastBanner('🔕 알림 꺼짐 · ' + lastData.name, '이 종목의 알림을 모두 꺼 두었어요.');
   } else {
+    const mode = _timingNormMode(currentMode);
+    const key = _timingWatchKey(q, mode);
     w[key] = { q: q, name: lastData.name || q, kind: lastData.kind || '', mode: mode, on: true, ts: Date.now() };
     try{ localStorage.setItem(TIMING_WATCH_KEY, JSON.stringify(w)); }catch(_){}
-    _showToastBanner('🔔 알림 켜짐 · ' + lastData.name, _timingModeName(mode) + ' 타점 근처에서 상승 신호가 뜨면 바로 알려드려요. (대기 주문 종목은 자동 감시)');
+    _showToastBanner('🔔 알림 켜짐 · ' + lastData.name, _timingModeName(mode) + ' 타점 근처에서 상승 신호가 뜨면 바로 알려드려요. 아래 칩으로 받을 모드를 바꿀 수 있어요. (대기 주문 종목은 자동 감시)');
     checkTimingEntryAlerts().catch(() => {});
   }
   renderPlanBox();
+  try{ renderAlertWatchBox(); }catch(_){}
+}
+function _toggleWatchModeFor(q, mode, name, kind){
+  q = String(q || '').trim(); if(!q) return null;
+  const Q = q.toUpperCase();
+  const chip = _timingChipMode(mode);
+  const w = loadTimingWatch();
+  const keys = _timingWatchKeysFor(q, w);
+  const info = keys.length ? (w[keys[0]] || {}) : {};
+  const nm = name || info.name || q;
+  const kd = kind || info.kind || '';
+  const active = keys.filter(k => _timingChipMode(w[k].mode || (k.split('|')[1] || 'day')) === chip);
+  let nowOn = false;
+  if(active.length){
+    active.forEach(k => delete w[k]);
+  } else {
+    const dm = (chip === 'day') ? _timingNormMode(dayFastOn ? 'day_fast' : 'day') : chip;
+    const key = _timingWatchKey(q, dm);
+    w[key] = { q: q, name: nm, kind: kd, mode: dm, on: true, ts: Date.now() };
+    nowOn = true;
+  }
+  try{ localStorage.setItem(TIMING_WATCH_KEY, JSON.stringify(w)); }catch(_){}
+  return { on: nowOn, chip: chip, name: nm, anyOn: _timingWatchKeysFor(q, w).length > 0 };
+}
+function toggleTimingWatchMode(mode){
+  if(!currentQuery) return;
+  const r = _toggleWatchModeFor(currentQuery, mode, lastData && lastData.name, lastData && lastData.kind);
+  if(!r) return;
+  const cn = _timingChipName(r.chip);
+  if(r.on) _showToastBanner('🔔 알림 모드 켬 · ' + (lastData && lastData.name || currentQuery), cn + ' 모드 알림을 받아요.' + (r.anyOn ? '' : ''));
+  else _showToastBanner('🔕 알림 모드 끔 · ' + (lastData && lastData.name || currentQuery), cn + ' 모드 알림을 껐어요.' + (r.anyOn ? '' : ' (남은 모드가 없어 이 종목 알림도 함께 꺼졌어요)'));
+  renderPlanBox();
+  try{ renderAlertWatchBox(); }catch(_){}
+  try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
+}
+function timingModeChipsHtml(q){
+  const chips = [['day', '⚡ 단타'], ['swing', '🌊 스윙'], ['long', '🏦 장기']];
+  return '<div id="timing-mode-chips" data-timing-modes="1" class="timing-mode-chips" role="group" aria-label="이 종목 알림 모드">' +
+    chips.map(([m, lab]) => {
+      const act = isTimingWatch(q, m);
+      return `<button type="button" class="timing-mode-chip${act ? ' on' : ''}" data-timing-mode="${m}" data-on="${act ? 'true' : 'false'}" aria-pressed="${act ? 'true' : 'false'}" onclick="toggleTimingWatchMode('${m}')">${lab}</button>`;
+    }).join('') + '</div>';
 }
 function _sumTimingState(d, mk){
   const cur = Number(d && d.price_display || 0);
@@ -8794,15 +8793,21 @@ function timingNowStatusHtml(d, mode){
 }
 function timingWatchBoxHtml(){
   if(!lastData || !currentQuery) return '';
-  const on = isTimingWatch(currentQuery, currentMode);
+  // 종목 알림 ON = 이 종목의 어느 모드든 켜져 있음 · 켜 둔 모드 칩 이름을 버튼에 표시
+  const on = _timingWatchKeysFor(currentQuery).length > 0;
   const mnm = _timingModeName(currentMode);
+  const onNames = [['day', '⚡ 단타'], ['swing', '🌊 스윙'], ['long', '🏦 장기']].filter(x => isTimingWatch(currentQuery, x[0])).map(x => x[1]).join(' · ');
   const bg = on ? 'var(--green)' : 'var(--amber-bg)';
   const bd = on ? 'var(--green)' : 'var(--amber)';
   const col = on ? 'var(--on-key)' : 'var(--text)';
-  const label = on ? ('🔔 알림 켜짐 · ' + mnm + ' 타점+진입 타이밍 (눌러서 끄기)') : '🔔 이 종목 타점+진입 타이밍 알림 받기';
+  const label = on ? ('🔔 알림 켜짐 · ' + (onNames || mnm) + ' 타점+진입 타이밍 (눌러서 끄기)') : '🔔 이 종목 타점+진입 타이밍 알림 받기';
+  const chips = on ? (timingModeChipsHtml(currentQuery) +
+    '<div class="timing-chip-cap">이 종목에서 받을 모드를 골라요 (여러 개 가능 · 기본은 지금 보는 모드)</div>') : '';
   return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:13px 10px;margin:0 0 8px;border-radius:14px;cursor:pointer;font:900 16px Pretendard,sans-serif;line-height:1.3;border:2px solid ${bd};background:${bg};color:${col};box-shadow:${on ? '0 2px 10px rgba(0,0,0,.18)' : 'none'}">${label}</button>
+    ${chips}
     <div style="margin:0 0 8px;padding:9px 11px;border-radius:10px;background:var(--fill)">${timingNowStatusHtml(lastData, currentMode)}</div>
-    <div style="font-size:11.5px;color:var(--quiet);margin:0 0 10px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 안에서 상승 신호가 맞물릴 때만 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>`;
+    ${_corezoneStatusHtml(lastData, currentMode, { id: 'corezone-now-status' })}
+    <div style="font-size:11.5px;color:var(--quiet);margin:0 0 10px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 핵심존+맥박선 확정 · 반등 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>`;
 }
 function loadAlertLog(){
   try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
@@ -8917,15 +8922,18 @@ function _timingCheckOne(d, mode, pd, q){
   const cur = Number(d.price_display || 0);
   if(!(cur > 0)) return null;
   const mk = _timingNormMode(mode);
+  const pref = loadAlertPref();
   const sig = _timingSignalInfo(d, mk);
-  const rb = _reboundInfo(d, mk);
-  if(!sig.ok && !rb) return null;
+  const rb = pref.rebound ? _reboundInfo(d, mk) : null;
+  const cz = _corezoneInfo(d, mk);
+  const czConfirmed = !!(pref.core && cz && cz.state === 'confirmed');
+  if(!sig.ok && !rb && !czConfirmed) return null;
   const cands = _timingCandidates(d, mk, pd);
-  if(!cands.length) return null;
   const fired = loadTimingFired();
   const now = Date.now();
   const qq = q || (pd && pd.query) || currentQuery || '';
-  const curTxt = fmtHoldPrice(cur, d.currency || 'KRW');
+  const ccy = d.currency || 'KRW';
+  const curTxt = fmtHoldPrice(cur, ccy);
   let out = null;
   // 🕯️ 타점 안 + 거래량 실린 반등 캔들 마감 → 진입 타이밍 알림 발화 (상승 신호가 아직 없어도)
   if(rb){
@@ -8938,13 +8946,13 @@ function _timingCheckOne(d, mode, pd, q){
       if(rb.vol_ratio != null) bparts.push('거래량 평균 ' + Number(rb.vol_ratio).toFixed(1) + '배');
       if(rb.tf) bparts.push(String(rb.tf) + ' 기준');
       const zp = Number(rb.zone_price || 0);
-      if(zp > 0) bparts.push('타점 ' + fmtHoldPrice(zp, d.currency || 'KRW'));
+      if(zp > 0) bparts.push('타점 ' + fmtHoldPrice(zp, ccy));
       bparts.push(_timingModeName(mk) + ' 기준');
       const rBody = bparts.join(' · ');
       const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'timing', ts: now,
         at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
         title: rTitle, body: rBody, query: qq, name: d.name || '', mode: mk, label: rb.label || '1차 타점',
-        price: cur, target: zp || null, currency: d.currency || 'KRW', why: rb.kind_txt || '반등 캔들', rebound: true };
+        price: cur, target: zp || null, currency: ccy, why: rb.kind_txt || '반등 캔들', rebound: true };
       fired[rkey] = now;
       try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
       try{ pushAlertLog(evt); }catch(_){}
@@ -8953,17 +8961,42 @@ function _timingCheckOne(d, mode, pd, q){
     }
   }
   if(out) return out;   // 반등 캔들 알림을 이번에 쐈으면 같은 순간 중복 알림은 쉰다
-  if(!sig.ok) return null;
+  // 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 확정 → 알림 (확정일 때만 · '돌파 임박'은 알림 없음)
+  if(czConfirmed){
+    const ckey = _timingWatchKey(qq, mk) + '|corezone|' + Number(cz.vah || 0).toFixed(4) + '|' + String(cz.t || '') + '|' + String(cz.tf || '');
+    const clast = Number(fired[ckey] || 0);
+    if(!clast || (now - clast) >= TIMING_COOLDOWN_MS){
+      const cTitle = '🔔 [' + (d.name || qq) + '] 🟨 핵심존 돌파 확정! VAH 위 안착 + 💓 맥박선 초록';
+      const cparts = [];
+      if(cz.tf) cparts.push(String(cz.tf) + ' 마감');
+      cparts.push('몸통 ' + fmtHoldPrice(Number(cz.close || 0), ccy) + '이 VAH ' + fmtHoldPrice(Number(cz.vah || 0), ccy) + ' 위에 안착');
+      cparts.push('💓 맥박선 초록(상승)');
+      cparts.push(_timingModeName(mk) + ' 기준');
+      const cBody = cparts.join(' · ');
+      const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'corezone', ts: now,
+        at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+        title: cTitle, body: cBody, query: qq, name: d.name || '', mode: mk, label: '핵심존 VAH 돌파',
+        price: cur, target: Number(cz.vah || 0) || null, currency: ccy, why: '핵심존 돌파 확정', corezone: true };
+      fired[ckey] = now;
+      try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
+      try{ pushAlertLog(evt); }catch(_){}
+      try{ notifyAlert(cTitle, cBody); }catch(_){}
+      out = evt;
+    }
+  }
+  if(out) return out;
+  // 🎯 타점 도달 (타점 안 + 상승 신호)
+  if(!pref.zone || !sig.ok || !cands.length) return null;
   for(const c of cands){
     if(!_timingInZone(cur, c)) continue;
     const fkey = _timingWatchKey(qq, mk) + '|' + c.label + '|' + c.price.toFixed(4);
     const last = Number(fired[fkey] || 0);
     if(last && (now - last) < TIMING_COOLDOWN_MS) continue;
     const title = '🔔 [' + (d.name || qq) + '] 지금 ' + c.label + ' 안 + 진입 타이밍! (현재가 ' + curTxt + ')';
-    const body = (sig.why ? sig.why + ' · ' : '') + '타점 ' + fmtHoldPrice(c.price, d.currency || 'KRW') + ' · ' + _timingModeName(mk) + ' 기준';
+    const body = (sig.why ? sig.why + ' · ' : '') + '타점 ' + fmtHoldPrice(c.price, ccy) + ' · ' + _timingModeName(mk) + ' 기준';
     const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'timing', ts: now,
       at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
-      title: title, body: body, query: qq, name: d.name || '', mode: mk, label: c.label, price: cur, target: c.price, currency: d.currency || 'KRW', why: sig.why || '' };
+      title: title, body: body, query: qq, name: d.name || '', mode: mk, label: c.label, price: cur, target: c.price, currency: ccy, why: sig.why || '' };
     fired[fkey] = now;
     try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
     try{ pushAlertLog(evt); }catch(_){}
@@ -8998,13 +9031,17 @@ async function checkTimingEntryAlerts(qMap){
     const fetched = {};
     if(qMap){ Object.keys(qMap).forEach(k => { if(qMap[k]) fetched[k] = qMap[k]; }); }
     if(lastData && currentQuery) fetched[currentQuery] = fetched[currentQuery] || lastData;
+    // 같은 종목에 모드를 여러 개 골라 두면(예: BTC|day + BTC|swing) 분석은 종목당 1번만 불러온다
+    const inflight = {};
     await Promise.all(keys.map(async k => {
       const t = targets[k];
       if(fetched[t.q]) return;
-      try{
-        const js = await fetch('api/analyze?q=' + encodeURIComponent(t.q)).then(r => r.json());
-        if(js && js.ok && js.data) fetched[t.q] = js.data;
-      }catch(_){}
+      if(!inflight[t.q]){
+        inflight[t.q] = fetch('api/analyze?q=' + encodeURIComponent(t.q)).then(r => r.json()).then(js => {
+          if(js && js.ok && js.data) fetched[t.q] = js.data;
+        }).catch(() => {});
+      }
+      await inflight[t.q];
     }));
     for(const k of keys){
       const t = targets[k];
@@ -9038,26 +9075,58 @@ function toggleBrowserNotify(){
   });
 }
 
+function renderAlertWatchBox(){
+  const el = document.getElementById('alerts-watch-body');
+  if(!el) return;
+  const w = loadTimingWatch();
+  const byQ = {};
+  Object.keys(w).forEach(k => {
+    const e = w[k];
+    if(!e || !e.on || !e.q) return;
+    const Q = String(e.q).trim().toUpperCase();
+    const m = _timingNormMode(e.mode || (k.split('|')[1] || 'day'));
+    if(!byQ[Q]) byQ[Q] = { q: e.q, name: e.name || e.q, modes: {} };
+    byQ[Q].modes[m] = true;
+    if(e.name) byQ[Q].name = e.name;
+  });
+  const list = Object.keys(byQ).map(k => byQ[k]);
+  if(!list.length){
+    el.innerHTML = '아직 🔔 알림을 켠 종목이 없어요. 종목 화면에서 <b>🔔 이 종목 타점+진입 타이밍 알림 받기</b>를 누르면 여기에 표시되고, 아래 칩으로 받을 모드를 바꿀 수 있어요.';
+    return;
+  }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px">' + list.map(sy => {
+    const qq = String(sy.q).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const nm = String(sy.name || sy.q).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const hasDay = !!(sy.modes.day || sy.modes.day_fast);
+    const chips = [['day', '⚡ 단타'], ['swing', '🌊 스윙'], ['long', '🏦 장기']].map(([m, lab]) => {
+      const act = (m === 'day') ? hasDay : !!sy.modes[m];
+      return `<button type="button" class="timing-mode-chip${act ? ' on' : ''}" data-watch-q="${_escHtml(sy.q)}" data-watch-mode="${m}" aria-pressed="${act ? 'true' : 'false'}" onclick="toggleAlertWatchMode('${qq}','${nm}','${m}')">${lab}</button>`;
+    }).join('');
+    return `<div data-watch-row="${_escHtml(sy.q)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:10px;background:var(--fill)">
+      <div style="min-width:0"><div style="font-size:14px;font-weight:800;color:var(--text)">🔔 ${_escHtml(sy.name || sy.q)} <span style="font-size:11.5px;color:var(--quiet);font-weight:600">${_escHtml(sy.q)}</span></div></div>
+      <div class="timing-mode-chips" style="margin:0">${chips}</div>
+    </div>`;
+  }).join('') + '</div>';
+}
+function toggleAlertWatchMode(q, name, mode){
+  _toggleWatchModeFor(q, mode, name, '');
+  try{ renderAlertWatchBox(); }catch(_){}
+  if(lastData && currentQuery && String(currentQuery).toUpperCase() === String(q).toUpperCase()){ try{ renderPlanBox(); }catch(_){} }
+}
 async function renderAlertsView(){
   try{ renderAlertLogBox(); }catch(_){}
+  try{ renderAlertWatchBox(); }catch(_){}
   const pref = loadAlertPref();
-  const mEl = document.getElementById('al-macro');
-  const pEl = document.getElementById('al-price');
-  const fEl = document.getElementById('al-fav');
-  const pkEl = document.getElementById('al-pick');
-  if(mEl) mEl.checked = !!pref.macro;
-  if(pEl) pEl.checked = !!pref.price;
-  if(fEl) fEl.checked = pref.fav !== false;
-  if(pkEl) pkEl.checked = !!pref.pickStrong;
-
+  [['zone', 'al-zone'], ['core', 'al-core'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
+    const el = document.getElementById(pair[1]);
+    if(el) el.checked = !!pref[pair[0]];
+  });
   const evBody = document.getElementById('alerts-events-body');
-  const prBody = document.getElementById('alerts-price-body');
-  const fvBody = document.getElementById('alerts-fav-body');
-
+  const sumEl = document.getElementById('events-summary');
   try{
     const res = await fetch('api/events');
     const js = await res.json();
-    if(js.ok && js.events){
+    if(js.ok && js.events && evBody){
       evBody.innerHTML = `<div class="pick-list">` + js.events.map(ev => {
         const bCls = ev.days_left <= 1 ? 'b-bear' : (ev.impact === 'high' ? 'b-warn' : 'b-bull');
         const impTxt = ev.impact === 'high' ? '변동성 매우 큼' : '변동성 주의';
@@ -9070,7 +9139,6 @@ async function renderAlertsView(){
           <div style="font-size:13px;color:var(--text);line-height:1.45;margin-top:2px">${ev.desc}</div>
         </div>`;
       }).join('') + `</div>`;
-      const sumEl = document.getElementById('events-summary');
       if(sumEl){
         const n = js.events.length;
         const ev0 = js.events[0];
@@ -9078,125 +9146,7 @@ async function renderAlertsView(){
       }
     }
   }catch(_){
-    evBody.innerHTML = `일정을 불러오지 못했어요.`;
-  }
-
-  if(!pref.price){
-    prBody.innerHTML = `종목 타점 알림이 꺼져 있어요. 위에서 스위치를 켜면 내 보유 종목이 매수존이나 목표가에 왔을 때 바로 알려드려요.`;
-    return;
-  }
-  const holds = getAllHoldings();
-  if(!holds.length){
-    prBody.innerHTML = `보유 종목에 평단가를 입력해 두면, 매수존(물타기)이나 익절 목표가에 가까워질 때 여기에 알림이 떠요.`;
-    return;
-  }
-  prBody.innerHTML = `보유 종목 타점 확인 중...`;
-  const resList = await Promise.all(holds.map(async item => {
-    try{
-      const r = await fetch('api/analyze?q=' + encodeURIComponent(item.query));
-      const j = await r.json();
-      if(j.ok && j.data) return { item, d: j.data };
-    }catch(_){}
-    return null;
-  }));
-  const alerts = [];
-  resList.filter(Boolean).forEach(({item, d}) => {
-    const curP = Number(d.price_display);
-    const cur = d.currency || item.currency || 'KRW';
-    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
-    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (sw.tp1 || sw.sc1);
-    const stopP = (item.raisedStop > 0) ? Number(item.raisedStop) : ((item.locked && item.lockedStop) ? item.lockedStop : sw.stop);
-    const isShort = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast'));
-    const nearM = isShort ? 0.008 : 0.025;
-    const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
-    const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.03);
-    if(tp1 && curP >= tp1 * (1 - nearM)){
-      alerts.push({ query: item.query, kind: 'tp', name: d.name, msg: `🎯 익절 목표가(${fmtHoldPrice(tp1, cur)}) 근접·도달! 익절 준비하세요.` });
-    } else if(stopP && curP <= stopP * (1 + nearM)){
-      alerts.push({ query: item.query, kind: 'sl', name: d.name, msg: `🚨 손절가(${fmtHoldPrice(stopP, cur)}) 근접·이탈! 손절 준비·체크하세요.` });
-    } else if(!isShort && nearBuy){
-      alerts.push({ query: item.query, kind: 'buy', name: d.name, msg: `💧 매수존(${fmtHoldRange(nearBuy, cur)}) 근처예요! 분할·물타기 체크하세요.` });
-    }
-  });
-  if(!alerts.length){
-    prBody.innerHTML = `지금 당장 익절가·손절가·매수존에 바짝 다가온 보유 종목은 없어요. (정상 대기 중)`;
-  } else {
-    prBody.innerHTML = `<div class="pick-list">` + alerts.map(a =>
-      `<div class="pick-btn" style="cursor:default"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></div>`
-    ).join('') + `</div>`;
-    if('Notification' in window && Notification.permission === 'granted'){
-      const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);
-      const sent = sessionStorage.getItem(nkey) || '';
-      for(const a of alerts){
-        const tag = `${a.kind}_${a.query}`;
-        if(!sent.includes(tag)){
-          notifyAlert(`${a.kind==='sl'?'🚨':'🎯'} ${a.name}`, a.msg);
-          sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + tag);
-        }
-      }
-    }
-  }
-
-  // 즐겨찾기 종목 매수존·목표가 알림
-  const favs = loadFavs();
-  if(!favs.length){
-    fvBody.innerHTML = `아직 즐겨찾기한 종목이 없어요. 원하는 종목에서 <strong>☆ 즐겨찾기</strong>를 눌러두면 매수존에 왔을 때 여기서 바로 알려드려요!`;
-    return;
-  }
-  const favResList = await Promise.all(favs.map(async fItem => {
-    try{
-      const r = await fetch(`api/analyze?q=${encodeURIComponent(fItem.query)}`);
-      const j = await r.json();
-      if(j.ok && j.data) return { fItem, d: j.data };
-    }catch(_){}
-    return null;
-  }));
-  const favAlerts = [];
-  favResList.filter(Boolean).forEach(({fItem, d}) => {
-    const curP = Number(d.price_display);
-    const cur = d.currency || 'KRW';
-    const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
-    const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
-    const tp1 = sw.tp1 || sw.sc1;
-    const stopP = sw.stop;
-    const buys = [
-      { label: '1차 매수존', val: sw.buy1 },
-      { label: '2차 매수존', val: sw.buy2 },
-      { label: '3차 매수존', val: sw.buy3 },
-    ].filter(x => x.val && x.val > 0);
-    const nearBuy = buys.find(b => Math.abs(b.val - curP) / curP <= 0.025);
-    const hasHold = Boolean(localStorage.getItem('hold_avg_' + fItem.query));
-    const dEntry = Number(dy.entry_max || dy.entry || 0);
-    if(nearBuy){
-      const arr = Math.abs(nearBuy.val - curP) / curP <= 0.006;
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `💧 스윙 ${nearBuy.label}(${fmtHoldRange(nearBuy.val, cur)}) ${arr?'도착':'근접'}! 매수 준비하세요.` });
-    } else if(dEntry > 0 && curP <= dEntry * 1.008){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `⚡ 단타 진입가(${fmtHoldPrice(dEntry, cur)}) ${curP<=dEntry?'도착':'근접'}! 매수 준비하세요.` });
-    } else if(stopP && curP <= stopP * 1.025){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🚨 스윙 손절가(${fmtHoldPrice(stopP, cur)}) ${curP<=stopP?'이탈':'근접'}! 손절 체크하세요.` });
-    } else if(!hasHold && tp1 && curP >= tp1){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `⏭️ 타점 지나감 · 목표가(${fmtHoldPrice(tp1, cur)}) 먼저 도달 (새 자리 확인)` });
-    } else if(tp1 && curP >= tp1 * 0.975){
-      favAlerts.push({ query: fItem.query, kind: d.kind, name: d.name, msg: `🎯 스윙 1차 익절가(${fmtHoldRange(tp1, cur)}) ${curP>=tp1?'도달':'근접'}! 익절 준비하세요.` });
-    }
-  });
-  if(!favAlerts.length){
-    fvBody.innerHTML = `즐겨찾기한 ${favs.length}개 종목 중 지금 매수존(±3%)이나 1차 목표가에 바짝 다가온 종목은 없어요. (정상 대기 중)`;
-  } else {
-    fvBody.innerHTML = `<div class="pick-list">` + favAlerts.map(a =>
-      `<button class="pick-btn" onclick="openFromPick('${a.query}','${a.kind}')"><div style="font-size:14px;font-weight:700;color:var(--text)">${a.name} — ${a.msg}</div></button>`
-    ).join('') + `</div>`;
-    if(pref.fav !== false){
-      try{
-        const key = 'notified_fav_' + new Date().toISOString().slice(0,10);
-        const sent = sessionStorage.getItem(key) || '';
-        const first = favAlerts[0];
-        if(!sent.includes(first.query)){
-          notifyAlert(`⭐ 효도타점 · ${first.name}`, first.msg);
-          sessionStorage.setItem(key, sent + ',' + first.query);
-        }
-      }catch(_){}
-    }
+    if(evBody) evBody.innerHTML = `일정을 불러오지 못했어요.`;
   }
 }
 
@@ -9320,7 +9270,7 @@ function toggleTheme(){
           lastData.price_display = j.price;
           const isCoin = lastData.kind === 'coin';
           const cur = lastData.currency || 'KRW';
-          const pTxt = isCoin ? fmtKrw(j.price) : fmtStock(j.price, cur);
+          const pTxt = isCoin ? fmtKrw(j.price) : (fmtStock(j.price, cur) + ((cur === 'USD') ? _krwEquivHtml(j.price) : ''));
           const up = (lastData.chg_pct || 0) >= 0;
           const el = document.getElementById('hero-live-price');
           if(el) el.innerHTML = `${pTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${lastData.chg_pct}%</span>`;
@@ -9345,56 +9295,16 @@ function toggleTheme(){
       else syncPaperPracticePrices();
       if(isJournalVisible) renderTradeJournal();
       else if(isAutoVisible) renderAutoSettingsBox();
-      if(bgTick % 2 === 0){
-        checkStrongPickSignals();
-        checkHoldingAlertsBg();
-        checkFavAlertsBg();
-      }
+      // 🔔 알림 4종만 — 타점 도달 · 핵심존+맥박선 · 반등 캔들(타이밍 감시) + 내 주문·보유(보유 종목 익절·손절)
+      try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
+      if(bgTick % 2 === 0) checkHoldingAlertsBg();
     }
   }, 60000);
 })();
 
-async function checkFavAlertsBg(){
-  const pref = loadAlertPref();
-  if(!pref.fav) return;
-  const favs = loadFavs();
-  if(!favs.length) return;
-  const nkey = 'notified_fav_' + new Date().toISOString().slice(0,13);
-  for(const fItem of favs.slice(0, 8)){
-    try{
-      const j = await fetch('api/analyze?q=' + encodeURIComponent(fItem.query)).then(x=>x.json());
-      if(!j.ok || !j.data) continue;
-      const d = j.data;
-      const curP = Number(d.price_display || 0);
-      const cur = d.currency || 'KRW';
-      const sw = (d.modes?.swing_long?.zones) || {};
-      const dy = (d.modes?.day?.zones) || {};
-      const tp1 = sw.tp1 || sw.sc1;
-      const stopP = sw.stop;
-      const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
-      const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
-      const dEntry = Number(dy.entry_max || dy.entry || 0);
-      const sent = sessionStorage.getItem(nkey) || '';
-      if(nearBuy && !sent.includes('fbuy_' + fItem.query)){
-        notifyAlert(`💧 스윙 매수존 ${Math.abs(nearBuy-curP)/curP<=0.006?'도착':'근접'}! · ${d.name}`, `매수존(${fmtHoldPrice(nearBuy, cur)})에 왔어요! 매수 준비하세요.`);
-        sessionStorage.setItem(nkey, sent + ',fbuy_' + fItem.query);
-      } else if(dEntry > 0 && curP <= dEntry * 1.008 && !sent.includes('fdy_' + fItem.query)){
-        notifyAlert(`⚡ 단타 진입가 ${curP<=dEntry?'도착':'근접'}! · ${d.name}`, `단타 진입가(${fmtHoldPrice(dEntry, cur)}) 근처예요! 매수 준비하세요.`);
-        sessionStorage.setItem(nkey, sent + ',fdy_' + fItem.query);
-      } else if(stopP && curP <= stopP * 1.025 && !sent.includes('fsl_' + fItem.query)){
-        notifyAlert(`🚨 스윙 손절가 ${curP<=stopP?'이탈':'근접'}! · ${d.name}`, `손절가(${fmtHoldPrice(stopP, cur)}) 근처·이탈! 손절 체크하세요.`);
-        sessionStorage.setItem(nkey, sent + ',fsl_' + fItem.query);
-      } else if(tp1 && curP >= tp1 * 0.975 && !sent.includes('ftp_' + fItem.query)){
-        notifyAlert(`🎯 스윙 익절가 ${curP>=tp1?'도달':'근접'}! · ${d.name}`, `1차 익절가(${fmtHoldPrice(tp1, cur)}) 근처·도달! 익절 준비하세요.`);
-        sessionStorage.setItem(nkey, sent + ',ftp_' + fItem.query);
-      }
-    }catch(_){}
-  }
-}
-
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();
-  if(!pref.price) return;
+  if(!pref.orders) return;   // ⚡ 내 주문·보유 알림 체크 (4종 중 하나)
   const holds = getAllHoldings();
   if(!holds.length) return;
   const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);

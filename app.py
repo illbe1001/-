@@ -4382,10 +4382,8 @@ def build_tight_short_plan(
     if is_counter_ma:
         fib_res = fib382 if fib382 > entry_u * 1.008 else hi_u
         tp_u = min(rr_tp, fib_res) if fib_res > entry_u + sl_dist * 1.1 else rr_tp
-        tp_lbl = "손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
     else:
         tp_u = max(rr_tp, min(hi_u, entry_u + sl_dist * (rr + 0.3)))
-        tp_lbl = "손익비 1:" + f"{(tp_u - entry_u)/sl_dist:.1f}"
 
     # 3점 추세 기반 확장 피보나치 참고
     #  - 상승 추세: 1.272배 확장 목표가 현실적인 범위(손절폭×(rr+1.5), 현재가 +18% 이내)면 목표가를 거기까지 열어준다
@@ -4399,7 +4397,6 @@ def build_tight_short_plan(
             cand_u = min(e1272_s, cap_u)
             if cand_u > tp_u * 1.03:
                 tp_u = cand_u
-                tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
         tgt_bits = [f"{n_i}차 {_fib_ref_txt(v_f, mult, fmt_fn, is_coin)}" for n_i, v_f in ((1, e10_s), (2, e1272_s)) if v_f > 0]
         if tgt_bits:
             fib_bits.append("추가 상승 목표 " + " · ".join(tgt_bits))
@@ -4409,7 +4406,6 @@ def build_tight_short_plan(
             rn_s = res_cands[0]
             if rn_s > entry_u + sl_dist * 1.1 and tp_u > rn_s:
                 tp_u = rn_s
-                tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
             fib_bits.append(f"1차 반등 저항 {_fib_ref_txt(rn_s, mult, fmt_fn, is_coin)}")
         if fe_s.get(1.0, 0) > 0:
             fib_bits.append(f"아래 목표 {_fib_ref_txt(fe_s[1.0], mult, fmt_fn, is_coin)}")
@@ -4422,8 +4418,6 @@ def build_tight_short_plan(
         _hi = (max(tp_u * 1.06, entry_u + sl_dist * 1.2) if is_counter_ma
                else min(entry_u + sl_dist * (rr + 1.8), cur_price * 1.20))
         tp_u, zone_tp = _kz_aim_target(tp_u, _rc, _lo, _hi, tol=0.06)
-        if zone_tp is not None:
-            tp_lbl = "손익비 1:" + f"{(tp_u - entry_u) / sl_dist:.1f}"
     actual_stop_pct = (stop_u - entry_u) / entry_u * 100.0
     actual_tp_pct = (tp_u - entry_u) / entry_u * 100.0
     if zone_entry is not None:
@@ -4527,7 +4521,7 @@ def build_tight_short_plan(
         "entry": _fmt_range(entry_lo, entry_hi, mult, fmt_fn, is_coin),
         "entry_lbl": "1차 타점",
         "stop": f"{_p(stop_u)}\n(약 {actual_stop_pct:.1f}% · 고정)",
-        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n({tp_lbl} · +{actual_tp_pct:.1f}%)",
+        "target": f"{_fmt_range(tp_lo, tp_hi, mult, fmt_fn, is_coin)}\n(+{actual_tp_pct:.1f}%)",
         "warn": None,
         "zones": {
             "entry": entry_u * mult,
@@ -5571,8 +5565,12 @@ def calc_fib_extension(
 # ── 🕯️ 타점 안 반등 캔들 감지 (2026-12-28) ────────────────────────────────────
 #   해당 모드 기준 봉(단타 15분/5분 · 스윙 일봉/4시간 · 장기 주봉)의 직전 마감 봉이
 #   ① 타점 구간(1차/2차 매수존 내부 또는 ±1% 이내) 안에서 생겼고,
-#   ② 반등 캔들 모양(긴 아래꼬리 반등 캔들 · 상승 장악형 양봉)이며,
-#   ③ 거래량이 직전 20봉 평균 이상(≥ 1.0배) 실렸을 때만 '반등 캔들'로 인정한다(속임수 반등 방지).
+#   ② 반등 캔들 모양(긴 아래꼬리 · 상승 장악형 · 도지 후 지지 반등 · 2봉 연속 지지 버팀)이며,
+#   ③ 거래량이 직전 20봉 평균 이상(≥ 1.0배) 실렸을 때만 '반등(바닥 확인) 캔들'로 인정한다(속임수 반등 방지).
+#   (우선순위: 긴 아래꼬리/상승 장악형 → 도지 후 지지 반등 → 2봉 연속 지지 버팀)
+#   화면 표시 이름(kind_txt, 어른들이 이해하기 쉬운 말):
+#     hammer → '아래로 밀렸다 다시 올라옴 (긴 아래꼬리)' · engulfing → '앞 봉을 덮고 올라섬 (강한 양봉)'
+#     doji → '힘겨루기 후 올라섬' · support2 → '안 빠지고 2번 연속 버팀'
 _REB_TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240}
 _REB_TF_LABEL = {"5m": "5분봉", "15m": "15분봉", "1d": "일봉", "4h": "4시간봉", "1w": "주봉"}
 _KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -5687,7 +5685,7 @@ def detect_rebound_candle(cs: Optional[List[Dict[str, Any]]], zones: Optional[Li
         c = cs[idx]
         p = cs[idx - 1]
         o, h, l, cl = float(c.get("o") or 0), float(c.get("h") or 0), float(c.get("l") or 0), float(c.get("c") or 0)
-        po, pc = float(p.get("o") or 0), float(p.get("c") or 0)
+        po, ph, pl, pc = float(p.get("o") or 0), float(p.get("h") or 0), float(p.get("l") or 0), float(p.get("c") or 0)
         if not (h > 0 and l > 0 and o > 0 and cl > 0):
             return {"hit": False}
         rng = max(0.0, h - l)
@@ -5702,7 +5700,14 @@ def detect_rebound_candle(cs: Optional[List[Dict[str, Any]]], zones: Optional[Li
         prev_bear = pc < po - eps
         engulf = (prev_bear and cl > o + eps and o <= pc + max(po * 0.0005, eps)
                   and cl >= po - max(po * 0.0005, eps) and (cl - o) >= (po - pc) * 0.8 - eps)
-        if not (hammer or engulf):
+        beauty = hammer or engulf
+        # ② (c) 도지(십자) 후 지지 반등 캔들: 전 봉이 작은 몸통 도지(몸통 ≤ 전체 길이 22% · 힘겨루기)이고,
+        #    마감 봉이 양봉으로 전 봉 몸통 위쪽(c.c > max(p.o, p.c)) 마감
+        prev_doji = (ph > pl and abs(pc - po) <= max(1e-9, ph - pl) * 0.22)
+        doji_bounce = (prev_doji and cl > o and cl > max(po, pc))
+        # ② (d) 2봉 연속 지지 버팀 캔들: 전 봉 저점을 깨지 않고(c.l ≥ p.l × 0.998) 양봉으로 전 봉 종가 이상 마감
+        two_support = (pl > 0 and cl > o and l >= pl * 0.998 and cl >= pc)
+        if not (beauty or doji_bounce or two_support):
             return {"hit": False}
         # ③ 거래량: 직전 20봉 평균 거래량 이상(≥ 1.0배)
         vs = [float(cs[j].get("v") or 0) for j in range(idx - 20, idx)]
@@ -5711,8 +5716,11 @@ def detect_rebound_candle(cs: Optional[List[Dict[str, Any]]], zones: Optional[Li
         if not (avg_v > 0 and cv >= avg_v):
             return {"hit": False}
         # ① 타점 구간(매수존 내부 또는 ±1% 이내)에서 발생 — 반등 캔들이 밴드에 닿고 밴드 아래로 마감하지 않음
+        #    (도지 후 반등 · 2봉 연속 버팀은 전 봉(p)도 같은 ±1% 구간과 겹치거나 근접해야 한다)
         best = None
         best_d = None
+        best_sup = None
+        best_sup_d = None
         for z in (zones or []):
             try:
                 zlo = float(z.get("lo") or z.get("price") or 0)
@@ -5723,17 +5731,34 @@ def detect_rebound_candle(cs: Optional[List[Dict[str, Any]]], zones: Optional[Li
                 continue
             lo_ext = min(zlo, zhi) * 0.99
             hi_ext = max(zlo, zhi) * 1.01
-            if l <= hi_ext and cl >= lo_ext:
-                zp = float(z.get("price") or ((zlo + zhi) / 2.0))
-                dist = abs(cl - zp)
-                if best is None or dist < best_d:
-                    best = z
-                    best_d = dist
-        if best is None:
-            return {"hit": False}
-        kind = "engulfing" if (engulf and not hammer) else ("hammer" if (hammer and not engulf) else "hammer+engulfing")
-        kind_txt = ("상승 장악형 양봉" if kind == "engulfing"
-                    else ("긴 아래꼬리 반등 캔들" if kind == "hammer" else "긴 아래꼬리 + 상승 장악형"))
+            c_ok = l <= hi_ext and cl >= lo_ext
+            p_ok = pl > 0 and pl <= hi_ext and pc >= lo_ext
+            zp = float(z.get("price") or ((zlo + zhi) / 2.0))
+            dist = abs(cl - zp)
+            if c_ok and (best is None or dist < best_d):
+                best = z
+                best_d = dist
+            if c_ok and p_ok and (best_sup is None or dist < best_sup_d):
+                best_sup = z
+                best_sup_d = dist
+        if beauty:
+            if best is None:
+                return {"hit": False}
+            kind = "engulfing" if (engulf and not hammer) else ("hammer" if (hammer and not engulf) else "hammer+engulfing")
+        elif doji_bounce:
+            if best_sup is None:
+                return {"hit": False}
+            best = best_sup
+            kind = "doji"
+        else:
+            if best_sup is None:
+                return {"hit": False}
+            best = best_sup
+            kind = "support2"
+        kind_txt = ("앞 봉을 덮고 올라섬 (강한 양봉)" if kind == "engulfing"
+                    else ("아래로 밀렸다 다시 올라옴 (긴 아래꼬리)" if kind == "hammer"
+                          else ("아래로 밀렸다 다시 올라옴 + 앞 봉을 덮고 올라섬" if kind == "hammer+engulfing"
+                                else ("힘겨루기 후 올라섬" if kind == "doji" else "안 빠지고 2번 연속 버팀"))))
         return {
             "hit": True,
             "kind": kind,

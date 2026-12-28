@@ -1329,11 +1329,15 @@ function loadSemiOrder(){
   const def = { entry: '', tp: '', sl: '' };
   try{
     const p = JSON.parse(localStorage.getItem(SEMI_ORDER_KEY) || 'null');
-    if(p) return {
-      entry: ['t1','t2','split','now'].includes(p.entry) ? p.entry : '',
-      tp: normTpMode(p.tp, ''),
-      sl: normSlMode(p.sl, '')
-    };
+    if(p){
+      // 2026-12-28: 1️⃣ 타점 고르기에서 '⚡ 현재가' 버튼 제거 → 옛 저장값 now 는 tp1(1차 타점)로 폴백
+      const e = (p.entry === 'now') ? 't1' : p.entry;
+      return {
+        entry: ['t1','t2','split'].includes(e) ? e : '',
+        tp: normTpMode(p.tp, ''),
+        sl: normSlMode(p.sl, '')
+      };
+    }
   }catch(_){}
   return def;
 }
@@ -1343,11 +1347,13 @@ function _semiScopeLoad(){
   try{ const p = JSON.parse(localStorage.getItem(SEMI_ENTRY_SCOPE_KEY) || 'null'); return (p && typeof p === 'object') ? p : null; }catch(_){ return null; }
 }
 function saveSemiOrder(patch){
-  const next = { ...loadSemiOrder(), ...patch };
+  // 2026-12-28: '⚡ 현재가' 버튼 제거 — 옛 저장값 now 는 1차 타점(t1)로 폴백
+  const p = (patch && patch.entry === 'now') ? { ...patch, entry: 't1' } : patch;
+  const next = { ...loadSemiOrder(), ...p };
   try{ localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(next)); }catch(_){}
   // 타점 선택은 '이 종목 · 이 모드'에서 누른 경우에만 기억한다 (다른 종목·모드에서는 ⭐ 추천 타점이 기본 선택)
-  if(patch && Object.prototype.hasOwnProperty.call(patch, 'entry')){
-    try{ localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: patch.entry ? _semiEntryFor(currentMode) : '' })); }catch(_){}
+  if(p && Object.prototype.hasOwnProperty.call(p, 'entry')){
+    try{ localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: p.entry ? _semiEntryFor(currentMode) : '' })); }catch(_){}
   }
   if(lastData) renderPlanBox();
 }
@@ -1355,7 +1361,8 @@ function _semiEntryOpt(semi, mode){
   // 2026-12-28: 기본 선택은 ⭐ 추천 배지가 붙은 타점 (예: rec.buy === 'buy2' → 2차 타점).
   //             이 종목·이 모드에서 방금 직접 고른 타점이 있으면 그 선택을 따른다.
   const sc = _semiScopeLoad();
-  if(semi && ['t1','t2','split','now'].includes(semi.entry) && sc && sc.for === _semiEntryFor(mode)) return semi.entry;
+  const e = (semi && semi.entry === 'now') ? 't1' : (semi && semi.entry);
+  if(['t1','t2','split'].includes(e) && sc && sc.for === _semiEntryFor(mode)) return e;
   return _semiRecEntryOpt(mode);
 }
 function _semiModeLabel(mode){
@@ -1498,10 +1505,10 @@ function renderSemiOrderHtml(){
   const semi = loadSemiOrder();
   const cfg = loadBuyCfg();
   const seedMan = getUserSeedMan();
-  const alloc = computeBuyAlloc();
   const cur = Number(lastData.price_display || 0);
   const currency = lastData.currency || 'KRW';
   const opt = _semiEntryOpt(semi, mode);
+  const alloc = computeBuyAlloc(mode, opt);
   const tiersAll = _semiTierPrices(mode);
   const orderTiers = _semiOrderTiers(mode, opt);
   const allocs = _semiAllocs(alloc, orderTiers);
@@ -1521,25 +1528,29 @@ function renderSemiOrderHtml(){
     fixed: '처음 정한 손절가는 그대로 두고 올리지 않아요.'
   };
 
+  // 1️⃣ 타점 고르기 — 2026-12-28: ⚡ 현재가 버튼 제거(직접 매수는 아래 💼 직접 샀어요 체크) → 1차 · 2차 · 분할 3개
   const optDefs = [
     { id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' },
     { id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' },
-    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' },
-    { id: 'now', label: '⚡ 현재가', sub: fmtHoldPrice(cur, currency) }
+    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' }
   ];
   const recEntryOpt = _semiRecEntryOpt(mode);
   const optBtns = optDefs.map(o => {
     const on = opt === o.id;
     const isRec = o.id === recEntryOpt;
-    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:11px 6px;min-height:66px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
-      <span style="font-size:15.5px;font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap">${o.label}${_recBadge(isRec, '13px')}</span>
-      <span style="font-size:14px;font-weight:700;line-height:1.25;opacity:.82">${o.sub}</span>
+    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 4px;min-height:66px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
+      <span style="font-size:14px;font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;white-space:normal;word-break:keep-all">${o.label}${_recBadge(isRec, '12px')}</span>
+      <span style="font-size:13px;font-weight:700;line-height:1.25;opacity:.82;white-space:normal">${o.sub}</span>
     </button>`;
   }).join('');
 
-  // 2️⃣ 금액 정하기 — 금액 퀵버튼(30·50·100·200만) + 직접 입력만 깔끔하게 (시드 %는 접기 안 보조)
+  // 2️⃣ 금액 정하기 — 💰 금액(만 원) ↔ 📊 몇 주(수량) 전환 · 금액은 30·50·100·200만 / 수량은 빠른 칩 + 직접 입력 → 예상 총 금액 자동 계산
+  const buyUnit = (cfg.unit === 'qty') ? 'qty' : 'amt';
+  const qtyVal = Math.max(0, Number(cfg.qty) || 0);
+  const qtyUnitTxt = _semiQtyUnit(lastData);
+  const refPrice = _semiWeightedPrice(orderTiers);
   const amtBtns = [30, 50, 100, 200].map(m => {
-    const on = Math.abs(Number(alloc) - m * 10000) < 1;
+    const on = buyUnit === 'amt' && Math.abs(Number(alloc) - m * 10000) < 1;
     return `<button type="button" class="chip${on ? ' active' : ''}" data-semi-amt="${m}" aria-pressed="${on}" style="font-size:16.5px;padding:10px 4px;min-height:52px;font-weight:900" onclick="saveBuyCfg({pct:0, custom:${m}})">${m}만</button>`;
   }).join('');
   const pctBtns = [10, 20, 30, 50].map(p => {
@@ -1559,7 +1570,31 @@ function renderSemiOrderHtml(){
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${pctBtns}</div>
     </details>`;
-  const allocBreak = orderTiers.length > 1 ? orderTiers.map((t, i) => `${t.label.replace(' 타점', '')} ${fmtMan(allocs[i])}`).join(' · ') : '';
+  const qtyQuick = _semiQtyQuickList(mode, opt);
+  const qtyBtns = qtyQuick.map(q => {
+    const on = buyUnit === 'qty' && Math.abs(qtyVal - q) < 1e-9;
+    return `<button type="button" class="chip${on ? ' active' : ''}" data-semi-qty="${q}" aria-pressed="${on}" style="font-size:16px;padding:10px 4px;min-height:52px;font-weight:900" onclick="saveBuyCfg({unit:'qty', qty:${q}})">${_fmtSemiQty(q)}${qtyUnitTxt}</button>`;
+  }).join('');
+  const qtyDirectBox = `<div style="display:flex;align-items:center;gap:6px;margin-top:7px">
+      <span style="font-size:15.5px;font-weight:800;color:var(--quiet);flex-shrink:0">직접</span>
+      <input type="number" inputmode="decimal" min="0" step="${lastData.kind === 'coin' ? 'any' : '1'}" value="${qtyVal > 0 ? qtyVal : ''}" placeholder="${lastData.kind === 'coin' ? '수량' : '주수'}" onchange="saveBuyCfg({unit:'qty', qty: Math.max(0, parseFloat(this.value)||0)})" aria-label="직접 ${qtyUnitTxt}수량" style="flex:1;min-width:60px;padding:8px 10px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);text-align:right;font:800 16px Pretendard,sans-serif;min-height:48px" />
+      <span style="font-size:15.5px;font-weight:800;color:var(--quiet);flex-shrink:0">${qtyUnitTxt}</span>
+    </div>`;
+  const qtyEstimateBox = `<div id="semi-qty-estimate" style="margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:15px;font-weight:800;line-height:1.5;color:var(--text)">
+      예상 총 금액: <strong>${fmtMan(alloc)}</strong>${alloc > 0 ? ` (${Math.round(alloc).toLocaleString()}원)` : ''}<br>
+      <span style="font-size:13.5px;font-weight:700;color:var(--quiet)">${qtyVal > 0 ? `${_fmtSemiQty(qtyVal)}${qtyUnitTxt} × ${fmtHoldPrice(refPrice, currency)}` : '수량을 입력하거나 빠른 칩을 골라 주세요'}</span>
+      ${alloc > 0 && insufficient ? `<div style="color:var(--red);font-weight:800;font-size:13.5px;margin-top:3px">⚠️ 남은 모의 예수금(${fmtMan(availCash)})보다 커요</div>` : ''}
+    </div>`;
+  const unitToggle = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px">
+      <button type="button" class="chip${buyUnit === 'amt' ? ' active' : ''}" data-semi-unit="amt" aria-pressed="${buyUnit === 'amt'}" onclick="switchBuyUnit('amt')" style="font-size:15px;padding:9px 6px;min-height:46px;font-weight:800">💰 금액으로</button>
+      <button type="button" class="chip${buyUnit === 'qty' ? ' active' : ''}" data-semi-unit="qty" aria-pressed="${buyUnit === 'qty'}" onclick="switchBuyUnit('qty')" style="font-size:15px;padding:9px 6px;min-height:46px;font-weight:800">📊 몇 주로(수량)</button>
+    </div>`;
+  const amtInputArea = buyUnit === 'qty'
+    ? `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${qtyBtns}</div>${qtyDirectBox}${qtyEstimateBox}`
+    : `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${amtBtns}</div>${directBox}${seedBox}`;
+  const allocBreak = buyUnit === 'qty'
+    ? (orderTiers.length > 1 ? orderTiers.map((t, i) => `${t.label.replace(' 타점', '')} ${_fmtSemiQty(qtyVal * Number(t.weight || 0))}${qtyUnitTxt}`).join(' · ') : '')
+    : (orderTiers.length > 1 ? orderTiers.map((t, i) => `${t.label.replace(' 타점', '')} ${fmtMan(allocs[i])}`).join(' · ') : '');
 
   const tpChips = TP_MODES.map(x => {
     const on = x.id === tpMode, isDef = x.id === recTp;
@@ -1591,9 +1626,11 @@ function renderSemiOrderHtml(){
       </div>` : '';
   const recWhyHtml = `<div id="semi-rec-why" style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13.5px;color:var(--text);line-height:1.45">${_escHtml(recTpSl.why)}</div>`;
 
-  const optLabel = opt === 't1' ? '🎯 1차 타점' : (opt === 't2' ? '🎯 2차 타점' : (opt === 'split' ? (isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할') : '⚡ 현재가'));
+  const optLabel = opt === 't2' ? '🎯 2차 타점' : (opt === 'split' ? (isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할') : '🎯 1차 타점');
   const priceTxt = orderTiers.map(t => fmtHoldPrice(t.price, currency)).join(' / ');
-  const amtTxt = `금액 ${fmtMan(alloc)}`;
+  const amtTxt = buyUnit === 'qty'
+    ? `수량 ${_fmtSemiQty(qtyVal)}${qtyUnitTxt} · 예상 총 금액 ${fmtMan(alloc)}`
+    : `금액 ${fmtMan(alloc)}`;
 
   const lm = getLockedMeta(currentQuery);
   const isLockedHere = !!(lm && lm.locked && lm.mode === mode);
@@ -1609,19 +1646,18 @@ function renderSemiOrderHtml(){
         <div class="sec-title" style="margin:0">⚡ 반자동 주문</div>
         <span class="badge b-warn" style="font-size:14px;padding:4px 9px">서버 연결 전 · 모의 연습 가능</span>
       </div>
-      <div style="font-size:15px;color:var(--quiet);line-height:1.5;margin-top:4px">타점 고르고 → 금액 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
+      <div style="font-size:15px;color:var(--quiet);line-height:1.5;margin-top:4px">타점 고르고 → 금액(또는 수량) 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
 
       <div id="semi-step1" style="${stepBox}">
         <div style="font-size:16.5px;font-weight:900;margin-bottom:8px">1️⃣ 타점 고르기 <span style="font-size:14px;font-weight:700;color:var(--quiet)">· ${_semiModeLabel(mode)} 기준</span></div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${optBtns}</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${optBtns}</div>
       </div>
 
       <div id="semi-step2" style="${stepBox}">
         <div style="font-size:16.5px;font-weight:900;margin-bottom:8px">2️⃣ 금액 정하기</div>
-        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${amtBtns}</div>
-        ${directBox}
-        ${seedBox}
-        <div style="font-size:14.5px;color:var(--quiet);margin-top:8px;line-height:1.5">총 <strong style="color:var(--text)">${fmtMan(alloc)}</strong>${allocBreak ? ` (${allocBreak})` : ''} · 남은 모의 예수금 ${fmtMan(availCash)}${insufficient ? ` · <span style="color:var(--red);font-weight:800">⚠️ 남은 예수금보다 커요</span>` : ''}</div>
+        ${unitToggle}
+        ${amtInputArea}
+        <div id="semi-total-line" style="font-size:14.5px;color:var(--quiet);margin-top:8px;line-height:1.5">총 <strong style="color:var(--text)">${fmtMan(alloc)}</strong>${allocBreak ? ` (${allocBreak})` : ''} · 남은 모의 예수금 ${fmtMan(availCash)}${insufficient ? ` · <span style="color:var(--red);font-weight:800">⚠️ 남은 예수금보다 커요</span>` : ''}</div>
       </div>
 
       <div id="semi-step3" style="${stepBox}">
@@ -2017,9 +2053,9 @@ function placeSemiPaperOrder(forceConfirm){
   const mode = currentMode;
   const semi = loadSemiOrder();
   const opt = _semiEntryOpt(semi, mode);
-  const totalAlloc = computeBuyAlloc();
+  const totalAlloc = computeBuyAlloc(mode, opt);
   if(!(totalAlloc > 0)){
-    setMsg('매수 금액이 0원이에요. 2️⃣ 금액 정하기에서 금액 버튼(30·50·100·200만)이나 직접 금액(만 원)을 정해 주세요.', 'var(--red)');
+    setMsg('매수 금액이 0원이에요. 2️⃣ 금액 정하기에서 💰 금액(30·50·100·200만·직접)이나 📊 몇 주로(수량)를 정해 주세요.', 'var(--red)');
     return;
   }
   const tiers = _semiOrderTiers(mode, opt);
@@ -3938,10 +3974,11 @@ function fmtManShort(won){
 }
 function buyModeClass(mode){ return (mode === 'scalp' || mode === 'day' || mode === 'day_fast') ? 'short' : 'long'; }
 function loadBuyCfg(){
-  const def = { pct: 10, custom: 0, splitShort: false, splitLong: true };
+  const def = { pct: 10, custom: 0, splitShort: false, splitLong: true, unit: 'amt', qty: 0 };
   try{
     const p = JSON.parse(localStorage.getItem(HOLD_BUY_CFG_KEY) || 'null');
-    if(p) return { pct: Number(p.pct ?? 10), custom: Number(p.custom ?? 0), splitShort: Boolean(p.splitShort), splitLong: p.splitLong === undefined ? true : Boolean(p.splitLong) };
+    if(p) return { pct: Number(p.pct ?? 10), custom: Number(p.custom ?? 0), splitShort: Boolean(p.splitShort), splitLong: p.splitLong === undefined ? true : Boolean(p.splitLong),
+      unit: (p.unit === 'qty') ? 'qty' : 'amt', qty: Math.max(0, Number(p.qty ?? 0)) };
   }catch(_){}
   return def;
 }
@@ -3953,8 +3990,48 @@ function saveBuyCfg(patch){
 function isSplitOn(cfg, mode){
   return buyModeClass(mode) === 'short' ? Boolean(cfg.splitShort) : Boolean(cfg.splitLong);
 }
-function computeBuyAlloc(){
+// 📊 몇 주(수량)로 사기 — 종목 유형·가격대에 맞는 빠른 수량 칩
+function _semiQtyQuickList(mode, opt, data){
+  const D = data || lastData;
+  const px = Number((D && D.price_display) || 0);
+  if(!D || D.kind !== 'coin') return [1, 5, 10, 50];
+  if(px >= 1000000) return [0.001, 0.01, 0.1, 1];
+  if(px >= 10000) return [0.1, 1, 5, 10];
+  if(px >= 100) return [1, 10, 100, 1000];
+  return [100, 1000, 10000, 100000];
+}
+function _semiQtyUnit(data){ return _holdQtyUnit((data || lastData || {}).kind); }
+function _fmtSemiQty(q){ return (Number(q) || 0).toLocaleString(undefined, { maximumFractionDigits: 6 }); }
+function _semiWeightedPrice(tiers){
+  const wSum = (tiers || []).reduce((s, t) => s + Number(t.weight || 1), 0) || 1;
+  const px = (tiers || []).reduce((s, t) => s + Number(t.price || 0) * Number(t.weight || 1), 0) / wSum;
+  return px > 0 ? px : 0;
+}
+function switchBuyUnit(u){
   const c = loadBuyCfg();
+  if(u === 'qty'){
+    const qs = _semiQtyQuickList();
+    saveBuyCfg({ unit: 'qty', qty: (Number(c.qty) > 0) ? Number(c.qty) : (qs[0] || 1) });
+  } else {
+    saveBuyCfg({ unit: 'amt' });
+  }
+}
+function computeBuyAlloc(mode, opt, data){
+  const c = loadBuyCfg();
+  if(c.unit === 'qty'){
+    const D = data || lastData;
+    const mk = mode || currentMode;
+    if(!D || !mk) return 0;
+    const semi = loadSemiOrder();
+    const o = opt || _semiEntryOpt(semi, mk);
+    const tiers = _semiOrderTiers(mk, o, D);
+    if(!tiers.length || tiers.some(t => !(t.price > 0))) return 0;
+    const qty = Math.max(0, Number(c.qty) || 0);
+    if(!(qty > 0)) return 0;
+    const avgPx = _semiWeightedPrice(tiers);
+    const fx = (D.currency === 'USD') ? (Number(D.fx_usdkrw || USDKRW_RATE || 0) || 1360) : 1;
+    return Math.max(0, Math.round(qty * avgPx * fx));
+  }
   const seedWon = getUserSeedMan() * 10000;
   if(c.pct > 0) return Math.round(seedWon * c.pct / 100);
   return Math.max(0, Math.round((Number(c.custom) || 0) * 10000));
@@ -8207,7 +8284,7 @@ function _chOrdConfirmHtml(kind){
   const mode = _chOrdMode(A);
   const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
   const pick = _chOrdPick(A, mode, opt);
-  const alloc = computeBuyAlloc();
+  const alloc = computeBuyAlloc(mode, opt, A);
   const seedMan = getUserSeedMan();
   const cfg = loadBuyCfg();
   const semi = loadSemiOrder();
@@ -8254,7 +8331,7 @@ function chartOrderCancel(){
 function _chSaveSemiEntryChoice(q, mode, opt){
   try{
     const semi = loadSemiOrder();
-    semi.entry = ['t1','t2','split','now'].includes(opt) ? opt : 't1';
+    semi.entry = ['t1','t2','split'].includes(opt) ? opt : 't1';
     localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(semi));
     localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: String(q || '').trim().toUpperCase() + '|' + (mode || 'day') }));
   }catch(_){}

@@ -325,6 +325,8 @@ body{
 .ch-sym-chg.dn{background:var(--red-bg);color:var(--red)}
 .ch-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .ch-summary{background:var(--fill);border-radius:14px;padding:12px 14px;margin-top:10px;font:600 13.5px/1.55 Pretendard,sans-serif;color:var(--text)}
+#ch-wave-sum{display:none;font-size:12px;font-weight:700;color:var(--quiet)}
+#ch-wave-card:not([open]) #ch-wave-sum{display:inline}
 .ch-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .ch-kv .k{background:var(--fill);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
 .ch-kv .kl{font-size:11px;color:var(--quiet);font-weight:700;white-space:nowrap}
@@ -479,6 +481,13 @@ body{
       <div id="ch-supply-body"></div>
     </div>
     <div class="card" id="ch-info-card" style="padding:14px 16px"></div>
+    <details class="card" id="ch-wave-card" style="padding:14px 16px" open ontoggle="chWaveDetails(this)">
+      <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span>🌊 파동 위치 (눌러서 접기/펼치기)</span>
+        <span id="ch-wave-sum"></span>
+      </summary>
+      <div id="ch-wave-body" style="margin-top:10px"></div>
+    </details>
     <details class="card" style="padding:14px 16px">
       <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">📖 차트 보는 법 (눌러서 접기/펼치기)</summary>
       <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:9px">
@@ -5559,6 +5568,11 @@ const CH_TFS = [['5m','5분(빠른단타)'],['15m','15분(단타)'],['1h','1시�
 const CH_TFMODE = {'5m':'day','15m':'day','1h':'day','4h':'swing','1d':'swing','1w':'long','1M':'long'};
 const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
+// 🌊 차트 탭 파동 위치 카드 — /api/analyze 의 waves(월·주·일·15분)를 지금 보는 차트 시간봉에 맞춰 보여 줌
+const CH_WAVES = [['monthly','초장기 · 월봉'],['weekly','큰 흐름 · 주봉'],['daily','중기 흐름 · 일봉'],['m15','단타 추세 · 15분봉']];
+const CH_TFWAVE = {'5m':'m15','15m':'m15','1h':'m15','4h':'daily','1d':'daily','1w':'weekly','1M':'monthly'};
+const CH_WAVE_TF = {monthly:'1M', weekly:'1w', daily:'1d', m15:'15m'};
+const CH_WAVE_TFLABEL = {monthly:'월봉', weekly:'주봉', daily:'일봉', m15:'15분봉'};
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
 const CH_LAYERS = [['s_trend','맥박선'],['s_sig','맥박 트리거'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vp_box','🟨 핵심존'],['vpvr','매물대'],['fib','피보나치'],['fib_tb','추세기반 피보'],['tl','추세선'],['channel','평행 채널'],['zone','타점'],['liq','청산 자석'],['pat','📐 차트 모양']];
 const CH_DEF_LAYERS = {s_trend:true, s_sig:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vp_box:true, vpvr:false, fib:false, fib_tb:false, tl:true, channel:false, zone:true, liq:false, pat:true};
@@ -5571,7 +5585,7 @@ const CH_DETAIL_GROUPS = [
   { id:'timing', title:'⚡ 타이밍·수급', keys:['macd','rsi','stoch3','vol','obv','vwap'] }
 ];
 let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[], name:'', analysis:null, anq:'', ants:0, kr:null, ind:null,
-  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], detailOpen: false, tlOpen: false, patOpen: false, viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
+  layers: Object.assign({}, CH_DEF_LAYERS), colorMode: true, subs: [], detailOpen: false, tlOpen: false, patOpen: false, waveOpen: true, waveOtherOpen: false, viewCount: 60, offsetRight: 0, crossIdx: -1, seq: 0, inited: false, loading: false };
 (function(){ try{ const raw = localStorage.getItem('hyodo_chart_cfg_v1'); if(raw){ const c = JSON.parse(raw);
   if(c && c.layers) CH.layers = Object.assign({}, CH_DEF_LAYERS, c.layers);
   if(typeof c.colorMode === 'boolean') CH.colorMode = c.colorMode;
@@ -7329,6 +7343,8 @@ function chKrDetails(el){ CH.krOpen = !!(el && el.open); }
 function chSupDetails(el){ CH.supOpen = !!(el && el.open); }
 function chTlDetails(el){ CH.tlOpen = !!(el && el.open); }
 function chPatDetails(el){ CH.patOpen = !!(el && el.open); _chSaveCfg(); }
+function chWaveDetails(el){ CH.waveOpen = !!(el && el.open); }
+function chWaveOtherDetails(el){ CH.waveOtherOpen = !!(el && el.open); }
 // 차트 봉 기준 큰 추세 (EMA20·50·200 배열 + 기울기 → 상승/하락/횡보)
 function chSupplyTrendDir(ind, cs){
   let dir = 'range';
@@ -7535,6 +7551,36 @@ function chRenderSupply(){
       '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none">📊 수급 자세히 보기 (눌러서 펼치기)</summary>' +
       '<div style="margin-top:8px">' + head(emoji, title, badge, cls, desc, detail.join('')) + '</div></details>';
 }
+function _chWaveKey(){ return CH_TFWAVE[CH.tf] || 'm15'; }
+function _chWaveLabel(k){ for(let i = 0; i < CH_WAVES.length; i++){ if(CH_WAVES[i][0] === k) return CH_WAVES[i][1]; } return ''; }
+function _chWaveHtml(A){
+  const wv = (A && A.waves) || {};
+  const cur = _chWaveKey();
+  const w = wv[cur] || null;
+  if(!w && !CH_WAVES.some(x => wv[x[0]])) return '<div class="ch-row-sub">🌊 파동 위치 정보가 없어요.</div>';
+  const tfLab = CH_TFLABEL[CH.tf] || CH.tf || '';
+  const curTfLab = CH_WAVE_TFLABEL[cur] || '';
+  const mapped = CH_WAVE_TF[cur] !== CH.tf;
+  let h = '<div class="ch-sec-t" style="margin-bottom:6px">지금 보는 봉 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + (mapped ? tfLab + ' 차트 → ' + curTfLab + ' 파동 참고' : tfLab + ' 차트 기준') + ')</span></div>';
+  h += '<div class="row-list">' + renderWaveRow(_chWaveLabel(cur), w) + '</div>';
+  if(mapped) h += '<div class="ch-row-sub" style="margin-top:5px">※ ' + tfLab + ' 차트를 보고 있어서 ' + curTfLab + ' 파동 위치로 같이 참고해요.</div>';
+  const mode = _chMode();
+  const mo = (A.modes || {})[mode] || null;
+  if(mo){
+    const f = (lbl, val) => val ? '<div class="ch-lv"><span class="ch-lv-l">' + lbl + '</span><span class="ch-lv-v">' + fmtValHtml(val) + '</span></div>' : '';
+    const rows = mo.split
+      ? (f(_cleanTajLabel(mo.buy1_lbl, '1차 타점'), mo.buy1) + f('1차 목표가', mo.target1 || mo.sc1))
+      : (f(_cleanTajLabel(mo.entry_lbl, '1차 타점'), mo.entry) + f('목표가', mo.target));
+    if(rows) h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.14)"><div class="ch-sec-t">🎯 진입·목표 참고 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + _chModeName(mode) + ' 기준 · ' + tfLab + ')</span></div>' + rows + '</div>';
+  }
+  const others = CH_WAVES.filter(x => x[0] !== cur && wv[x[0]]);
+  if(others.length){
+    h += '<details style="margin-top:10px;padding-top:6px;border-top:1px solid rgba(128,128,128,.14)"' + (CH.waveOtherOpen ? ' open' : '') + ' ontoggle="chWaveOtherDetails(this)">'
+      + '<summary style="font-size:13.5px;font-weight:800;cursor:pointer;list-style:none">다른 봉 파동 보기 <span style="font-weight:600;color:var(--quiet);font-size:12px">(눌러서 접기/펼치기)</span></summary>'
+      + '<div class="row-list" style="margin-top:8px">' + others.map(x => renderWaveRow(x[1], wv[x[0]])).join('') + '</div></details>';
+  }
+  return h;
+}
 function chPanel(){
   const A = _chA();
   const cs = CH.rows;
@@ -7609,6 +7655,15 @@ function chPanel(){
         '<div class="ch-sec"><details class="ch-pat-fold"' + (CH.patOpen ? ' open' : '') + ' ontoggle="chPatDetails(this)"><summary class="ch-sec-t" style="cursor:pointer;list-style:none;margin-bottom:0">📐 차트 모양 (눌러서 펼치기) <span style="font-weight:600;color:var(--quiet);font-size:12px;white-space:nowrap">· ' + patSummary + '</span></summary><div style="margin-top:4px">' + patRows + '</div></details></div>' +
         '<div class="ch-sec"><div class="ch-sec-t">🎯 1·2·3차 타점 · 손절 · 목표가</div>' + lvHtml + '</div>';
     }
+  }
+  const wvEl = _chEl('ch-wave-body'), wvSum = _chEl('ch-wave-sum');
+  if(wvEl){
+    if(!A) wvEl.innerHTML = '<div class="ch-row-sub">🌊 파동 위치를 불러오는 중이에요...</div>';
+    else wvEl.innerHTML = _chWaveHtml(A);
+  }
+  if(wvSum){
+    const wc = A ? ((A.waves || {})[_chWaveKey()] || null) : null;
+    wvSum.textContent = wc ? ((CH_TFLABEL[CH.tf] || CH.tf || '') + ' · ' + (wc.phase || '') + (wc.wave_num ? ' ' + wc.wave_num : '')) : '';
   }
   chRenderSupply();
 }

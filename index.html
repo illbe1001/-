@@ -1069,14 +1069,11 @@ function setMode(m){
       wkl.innerHTML = h;
       wkl.style.display = h ? '' : 'none';
     }
-    const supBox = document.getElementById('analyze-supply-box');
-    if(supBox){
-      supBox.innerHTML = analyzeSupplyInnerHtml(lastData, currentMode);
-      supBox.dataset.supMode = _anSupModeKey(currentMode);
-    }
+    const sbb = document.getElementById('sum-blocks-box');
+    if(sbb){ sbb.innerHTML = _sumBlocksHtml(lastData.easy_signals || {}, lastData); }
     const fsb = document.getElementById('final-summary-box');
     if(fsb && fsb.dataset.hasSummary !== '1'){
-      fsb.style.display = (h || supBox) ? '' : 'none';
+      fsb.style.display = (h || sbb) ? '' : 'none';
     }
   }
 }
@@ -1180,8 +1177,10 @@ function saveSemiOrder(patch){
   try{ localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(next)); }catch(_){}
   if(lastData) renderPlanBox();
 }
-function _semiEntryOpt(semi){
-  return ['t1','t2','split','now'].includes(semi && semi.entry) ? semi.entry : 't1';
+function _semiEntryOpt(semi, mode){
+  if(semi && ['t1','t2','split','now'].includes(semi.entry)) return semi.entry;
+  // 2026-12-28: 기본 선택은 ⭐ 추천 배지가 붙은 타점 (예: rec.buy === 'buy2' → 2차 타점)
+  return _semiRecEntryOpt(mode);
 }
 function _semiModeLabel(mode){
   if(mode === 'swing') return '🌊 스윙';
@@ -1263,7 +1262,7 @@ function renderSemiOrderHtml(){
   const alloc = computeBuyAlloc();
   const cur = Number(lastData.price_display || 0);
   const currency = lastData.currency || 'KRW';
-  const opt = _semiEntryOpt(semi);
+  const opt = _semiEntryOpt(semi, mode);
   const tiersAll = _semiTierPrices(mode);
   const orderTiers = _semiOrderTiers(mode, opt);
   const allocs = _semiAllocs(alloc, orderTiers);
@@ -1738,7 +1737,7 @@ function placeSemiPaperOrder(forceConfirm){
   const setMsg = (txt, color) => { if(msgEl){ msgEl.style.color = color || 'var(--green)'; msgEl.innerHTML = txt; } };
   const mode = currentMode;
   const semi = loadSemiOrder();
-  const opt = _semiEntryOpt(semi);
+  const opt = _semiEntryOpt(semi, mode);
   const totalAlloc = computeBuyAlloc();
   if(!(totalAlloc > 0)){
     setMsg('매수 금액이 0원이에요. 2️⃣ 금액 정하기에서 금액 버튼(30·50·100·200만)이나 직접 금액(만 원)을 정해 주세요.', 'var(--red)');
@@ -2191,7 +2190,6 @@ function _sigPillHtml(sig){
 //    종목 분석 화면 `📌 최종 지표 종합 정리` 맨 아래에 1~2줄 요약 박스로 녹였다.
 //    · 한국주식: api/kr_flow 로 외국인·기관 순매수 동향을 함께 불러와 한 줄에 녹인다
 //    · 코인·미국주식: 맥박 · 돈 들어온 평균선(VWAP) · 핵심존(VAL~VAH) 위/아래 · 세력봉(큰 손) 수급
-const AN_SUP_MODE_LABEL = { day: '단타 · 15분봉', swing: '스윙 · 일봉', long: '장기 · 주봉' };
 const AN_KR_FLOW_CACHE = {};
 let _anKrPending = { q: '', ts: 0 };
 let _anKrSeq = 0;
@@ -2221,9 +2219,9 @@ function _anSupEnsureKr(q){
   });
 }
 function _anSupRerender(){
-  const box = document.getElementById('analyze-supply-box');
+  const box = document.getElementById('sum-blocks-box');
   if(!box || !lastData) return;
-  box.innerHTML = analyzeSupplyInnerHtml(lastData, currentMode);
+  box.innerHTML = _sumBlocksHtml(lastData.easy_signals || {}, lastData);
 }
 function _anSupStrengthFromAdx(adx){
   const v = adx ? adx.adx : null;
@@ -2308,12 +2306,11 @@ function _anSupConclText(tdir, fdir, weak){
   if(tdir === 'down') return '🟡 큰 추세는 하락이고 수급도 엇갈림(중립) → 반등은 짧게만, 손절선 꼭 지켜요.';
   return '🟡 큰 추세도 횡보, 수급도 엇갈림(중립) → 방향이 나올 때까지 관망이 좋아요.';
 }
-function analyzeSupplyInnerHtml(d, mode){
-  if(!d) return '';
-  const mkey = _anSupModeKey(mode);
-  const flow = (d.flow && (d.flow[mkey] || d.flow.day)) || null;
+function _anSupModeData(d, mkey){
+  if(!d) return null;
   const isKr = _anSupIsKr(d);
-  if(!flow && !isKr) return '';
+  const flow = (d.flow && (d.flow[mkey] || d.flow.day)) || null;
+  if(!flow && !isKr) return null;
   const tdir = _anSupTrendDir(flow);
   const str = _anSupStrengthFromAdx(flow && flow.adx);
   const tIcon = tdir === 'up' ? '📈' : (tdir === 'down' ? '📉' : '➡️');
@@ -2344,19 +2341,18 @@ function analyzeSupplyInnerHtml(d, mode){
       bits.push('💧 돈 들어온 평균선 ' + (vw.above ? '위' : '아래') + (vw.dist_pct != null && isFinite(Number(vw.dist_pct)) ? ' (' + (Number(vw.dist_pct) >= 0 ? '+' : '') + Number(vw.dist_pct).toFixed(1) + '%)' : ''));
     }
     const obv = flow.obv || {};
-    if(obv.trend === 'up') bits.push('📈 거래량 누적선 상승');
-    else if(obv.trend === 'down') bits.push('📉 거래량 누적선 하락');
-    else if(obv.trend === 'flat') bits.push('➖ 거래량 누적선 보합');
     const wp = flow.whale_pos;
-    if(wp === 'above_mid' || wp === 'above_high' || wp === 'above') bits.push('🐋 세력봉 위');
-    else if(wp === 'between') bits.push('🐋 세력봉 안');
-    else if(wp === 'below_low' || wp === 'below') bits.push('🐋 세력봉 아래');
+    const obvTxt = obv.trend === 'up' ? '큰손 매수 우세' : (obv.trend === 'down' ? '큰손 매도 우세' : (obv.trend === 'flat' ? '큰손 지켜보는 중' : ''));
+    const wpTxt = (wp === 'above_mid' || wp === 'above_high' || wp === 'above') ? '샀던 자리 위' : (wp === 'between' ? '샀던 자리 안' : ((wp === 'below_low' || wp === 'below') ? '샀던 자리 아래' : ''));
+    if(obvTxt) bits.push('🐋 ' + obvTxt + (wpTxt ? ' (' + wpTxt + ')' : ''));
+    else if(wpTxt) bits.push('🐋 ' + wpTxt);
     const va = flow.vp_area || null;
-    if(va && va.pos) bits.push('🟨 핵심존 ' + (va.pos === 'above' ? '위' : (va.pos === 'below' ? '아래' : '안')));
+    if(va && va.pos) bits.push('🟨 돈 몰린 구간 ' + (va.pos === 'above' ? '위' : (va.pos === 'below' ? '아래' : '안')));
     const mom = flow.momentum || null;
     if(mom && mom.score != null && isFinite(Number(mom.score))){
       const mv = Number(mom.score);
-      bits.push('💓 맥박 ' + (mv > 0 ? '+' : '') + Math.round(mv) + ' (' + (mom.text || (mv >= 12 ? '사는 힘이 더 셈' : (mv <= -12 ? '파는 힘이 더 셈' : '힘겨루기 중'))) + ')');
+      const mTxt = mom.text || (mv >= 12 ? '사는 힘이 더 셈' : (mv <= -12 ? '파는 힘이 더 셈' : '힘겨루기 중'));
+      bits.push('💓 ' + mTxt + ' (' + (mv > 0 ? '+' : '') + Math.round(mv) + ')');
     }
     detail = bits.join(' · ');
   }
@@ -2367,45 +2363,45 @@ function analyzeSupplyInnerHtml(d, mode){
   const weak = str.lvl === 'weak';
   const concl = fdir ? _anSupConclText(tdir, fdir, weak) : '';
   const conclCol = (fdir === 'buy' && tdir === 'up' && !weak) ? 'var(--green)' : ((fdir === 'sell' && tdir === 'down' && !weak) ? 'var(--red)' : 'var(--text)');
-  const modeNm = AN_SUP_MODE_LABEL[mkey] || '';
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
-      <span style="font-size:14px;font-weight:800;color:var(--text)">🎯 수급 요약</span>
-      <span style="font-size:11.5px;font-weight:700;color:var(--quiet);white-space:nowrap">${modeNm} 기준</span>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;font-size:13px;font-weight:800;line-height:1.5;color:var(--text)">
-      <span style="white-space:nowrap">큰 추세 <span style="color:${tCol}">${tIcon} ${tTxt}</span></span>
-      <span style="white-space:nowrap">수급 <span style="color:${fCol}">${fIcon} ${fTxt}${fExtra}</span></span>
-      <span style="white-space:nowrap">추세 강도 <span style="color:${sCol}">${str.txt}</span></span>
-    </div>
-    ${concl ? `<div id="analyze-supply-concl" style="font-size:13px;line-height:1.55;margin-top:4px;font-weight:700;color:${conclCol}">${concl}</div>` : ''}
-    ${detail ? `<div id="analyze-supply-detail" style="font-size:11.5px;line-height:1.55;margin-top:3px;color:var(--quiet);font-weight:600">${detail}</div>` : ''}`;
+  return { tdir: tdir, tIcon: tIcon, tTxt: tTxt, tCol: tCol, str: str, sCol: sCol, fdir: fdir, fIcon: fIcon, fTxt: fTxt, fCol: fCol, fExtra: fExtra, detail: detail, concl: concl, conclCol: conclCol };
 }
-function analyzeSupplyBoxHtml(d, mode){
-  const inner = analyzeSupplyInnerHtml(d, mode);
-  if(!inner) return '';
-  return `<div id="analyze-supply-box" data-sup-mode="${_anSupModeKey(mode)}" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--fill)">${inner}</div>`;
-}
-function _sumBlocksHtml(es){
+// 📌 한눈에 보는 결론 — 모드별 종합 카드 안에 상승확률 + 큰 추세 · 큰손 수급 · 추세 강도 + 합친 한눈 결론 1~2줄을 녹인다 (2026-12-28)
+function _sumBlocksHtml(es, d){
   es = es || {};
   const items = [
-    ['⚡ 단타 종합', '(15분봉 자리 · 1~5분봉 신호)', es.summary_short],
-    ['🌊 스윙 종합', '(4시간·일·3일봉)', es.summary_swing],
-    ['🏦 장기 종합', '(주봉·월봉)', es.summary_long],
+    ['⚡ 단타 종합', '(오늘·단기 매매 기준)', es.summary_short, 'day'],
+    ['🌊 스윙 종합', '(며칠~몇 주 기준)', es.summary_swing, 'swing'],
+    ['🏦 장기 종합', '(몇 달 이상 장기 기준)', es.summary_long, 'long'],
   ].filter(x => !!x[2]);
   if(!items.length) return '';
-  return items.map(([name, tf, s]) => {
+  return items.map(([name, tf, s, mk]) => {
     const tone = _flowTone(s.type);
-    const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
-    const body = s.desc || (s.title ? '' : (s.text || ''));
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     const sigHtml = _sigPillHtml(s.signal);
-    return `<div style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
+    const sup = _anSupModeData(d, mk);
+    const head = sigHtml
+      ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>`
+      : (s.title ? `<div style="margin-top:5px"><b style="color:${tone};font-weight:800;font-size:13px">${s.title}</b></div>` : '');
+    let entTxt = '';
+    if(mk === 'day' && d && d.modes && d.modes.day && d.modes.day.entry){ entTxt = String(d.modes.day.entry).split('\n')[0]; }
+    const det = sup ? ((sup.detail || '') + (entTxt ? ((sup.detail ? ' · ' : '') + '🎯 타점 ' + entTxt) : '')) : '';
+    const supHtml = sup ? `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;font-size:12.5px;font-weight:800;line-height:1.5;margin-top:5px;color:var(--text)">
+        <span style="white-space:nowrap">큰 추세 <span style="color:${sup.tCol}">${sup.tIcon} ${sup.tTxt}</span></span>
+        <span style="white-space:nowrap">큰손 <span style="color:${sup.fCol}">${sup.fIcon} ${sup.fTxt}${sup.fExtra}</span></span>
+        <span style="white-space:nowrap">추세 강도 <span style="color:${sup.sCol}">${sup.str.txt}</span></span>
+      </div>
+      ${sup.concl ? `<div style="font-size:13px;line-height:1.55;margin-top:4px;font-weight:800;color:${sup.conclCol}">${sup.concl}</div>` : ''}
+      ${det ? `<div style="font-size:11.5px;line-height:1.55;margin-top:3px;color:var(--quiet);font-weight:600">${det}</div>` : ''}` : '';
+    const fallback = (!sup) ? `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${s.desc || (s.title ? '' : (s.text || ''))}</div>` : '';
+    return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
         ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0;white-space:nowrap;font-size:12px;padding:4px 9px">${pctTxt}</span>` : ''}
       </div>
-      ${sigHtml ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>
-      <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${body}</div>` : `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${body}</div>`}
+      ${head}
+      ${supHtml}
+      ${fallback}
     </div>`;
   }).join('');
 }
@@ -2639,7 +2635,6 @@ function renderResult(d){
   const hasFinalSummary = !!(es.summary_short || es.summary_swing || es.summary_long);
   const hasWaveKeyAny = _hasWaveKeyData(d);
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
-  const supplyBoxHtml = analyzeSupplyBoxHtml(d, currentMode);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
@@ -2708,12 +2703,11 @@ function renderResult(d){
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
-      ${(hasFinalSummary || hasWaveKeyAny || supplyBoxHtml) ? `
-        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow && !supplyBoxHtml) ? 'display:none;' : ''}">
-          <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 최종 지표 종합 정리</div>
-          ${hasFinalSummary ? _sumBlocksHtml(es) : ''}
+      ${(hasFinalSummary || hasWaveKeyAny) ? `
+        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
+          <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 한눈에 보는 결론</div>
+          ${hasFinalSummary ? `<div id="sum-blocks-box">${_sumBlocksHtml(es, d)}</div>` : ''}
           ${renderWaveKeyLine(d, hasFinalSummary)}
-          ${supplyBoxHtml}
         </div>` : ''}
 
       <details id="det-short" ${(currentMode==='day'||currentMode==='scalp')?'open':''} style="margin:6px 0 10px">

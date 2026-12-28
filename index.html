@@ -628,6 +628,16 @@ body{
   </div>
 
   <div id="view-alerts" class="hidden">
+    <div class="card" id="tg-link-card">
+      <h3 class="sec-title">📲 텔레그램 알림 연결하기</h3>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.55;margin-bottom:10px">폰 상단 알림 대신 <strong style="color:var(--text)">텔레그램으로 24시간 푸시</strong>를 받을 수 있어요. 3단계면 돼요!</div>
+      <div class="row-list" style="margin-bottom:10px">
+        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="row-l">① 텔레그램에서 <strong>@BotFather</strong> 검색 → <code>/newbot</code> 으로 내 봇 만들기</span></div>
+        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="row-l">② 만든 내 봇 채팅창에 아무 말이나 한 번 보내기 <small>(예: 안녕)</small></span></div>
+        <div class="row-item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="row-l">③ 아래에 봇 토큰(또는 봇 연결) 입력 후 <strong>[📲 연결하기]</strong> 누르기</span></div>
+      </div>
+      <div id="tg-link-box"></div>
+    </div>
     <div class="card">
       <h3 class="sec-title">🔔 앱 내 알림 설정</h3>
       <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin-bottom:10px">알림은 <strong style="color:var(--text)">종목 화면에서 🔔 알림을 켠 종목</strong>과 <strong style="color:var(--text)">대기·보유 주문이 걸린 종목</strong>만, 종목마다 고른 모드(<strong style="color:var(--text)">⚡ 단타 · 🌊 스윙 · 🏦 장기</strong>)에 맞춰 울려요. <strong style="color:var(--text)">☆ 즐겨찾기</strong>는 모아보기 전용이라 알림이 울리지 않아요.</div>
@@ -8484,6 +8494,75 @@ async function chartLoadKrFlow(q, seq){
   }
 }
 
+// 📲 텔레그램 알림 연결 (2026-12-28) — BotFather 봇 토큰을 이 기기에 저장만 해 둔다.
+//    실제 푸시 발송은 오라클 24시간 서버 연결 후 emitTelegramPush(hyodo_telegram_outbox_v1) 를 서버가 받아 쏜다.
+const TELEGRAM_LINK_KEY = 'hyodo_telegram_link_v1';
+let _tgLinkOpen = false;
+function loadTelegramLink(){
+  try{
+    const j = JSON.parse(localStorage.getItem(TELEGRAM_LINK_KEY) || 'null');
+    return (j && typeof j === 'object' && j.linked) ? j : null;
+  }catch(_){ return null; }
+}
+function _tgMaskToken(t){
+  const s = String(t || '');
+  if(s.length <= 4) return '••••';
+  return '••••••••' + s.slice(-4);
+}
+function toggleTgLinkForm(){
+  _tgLinkOpen = !_tgLinkOpen;
+  renderTelegramLinkBox();
+  if(_tgLinkOpen){ try{ const el = document.getElementById('tg-token-input'); if(el && el.focus) el.focus(); }catch(_){} }
+}
+function submitTelegramLink(){
+  const inp = document.getElementById('tg-token-input');
+  const token = String((inp && inp.value) || '').trim();
+  if(!token){
+    _showToastBanner('📲 텔레그램 연결', 'BotFather 가 준 봇 토큰을 입력해 주세요.');
+    return;
+  }
+  const rec = { token: token, linked: true, ts: Date.now() };
+  try{ localStorage.setItem(TELEGRAM_LINK_KEY, JSON.stringify(rec)); }catch(_){}
+  _tgLinkOpen = false;
+  renderTelegramLinkBox();
+  const msg = '연결 정보 저장 완료 · 오라클 서버 가동 시 24시간 푸시가 바로 시작돼요';
+  _showToastBanner('📲 텔레그램 연결 정보 저장 완료', msg);
+  try{ notifyAlert('📲 텔레그램 연결 정보 저장 완료', msg); }catch(_){}
+}
+function disconnectTelegramLink(){
+  try{ localStorage.removeItem(TELEGRAM_LINK_KEY); }catch(_){}
+  _tgLinkOpen = false;
+  renderTelegramLinkBox();
+  _showToastBanner('📲 텔레그램 연결 해제', '저장해 둔 봇 토큰을 이 기기에서 지웠어요.');
+}
+function renderTelegramLinkBox(){
+  const el = document.getElementById('tg-link-box');
+  if(!el) return;
+  const link = loadTelegramLink();
+  if(link){
+    el.innerHTML = `<div style="padding:10px 12px;border-radius:12px;background:var(--green-bg,var(--fill));border:1px solid rgba(0,208,132,.5);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">✅ 연결 정보 저장 완료 · 오라클 서버 가동 시 24시간 푸시가 바로 시작돼요</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <span style="font-size:12.5px;color:var(--quiet);font-weight:700">🔑 봇 토큰 ${_escHtml(_tgMaskToken(link.token))}</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="chip" onclick="toggleTgLinkForm()" style="font-weight:800">🔁 다시 입력</button>
+          <button type="button" class="chip" onclick="disconnectTelegramLink()" style="font-weight:800">🔌 연결 해제</button>
+        </span>
+      </div>
+      ${_tgLinkOpen ? _tgLinkFormHtml() : ''}`;
+    return;
+  }
+  el.innerHTML = `<button type="button" id="tg-link-toggle" class="chip" onclick="toggleTgLinkForm()" aria-expanded="${_tgLinkOpen ? 'true' : 'false'}" style="display:block;width:100%;text-align:center;font-weight:800;padding:10px">${_tgLinkOpen ? '📲 텔레그램 연결 닫기' : '📲 텔레그램 연결하기'}</button>
+    ${_tgLinkOpen ? _tgLinkFormHtml() : ''}`;
+}
+function _tgLinkFormHtml(){
+  return `<div id="tg-link-form" style="margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--fill)">
+      <label for="tg-token-input" style="display:block;font-size:12.5px;font-weight:800;color:var(--quiet);margin-bottom:4px">봇 토큰 (BotFather 가 준 숫자:문자열)</label>
+      <input id="tg-token-input" type="password" autocomplete="off" inputmode="text" placeholder="예: 1234567890:AAF..." style="width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line, rgba(148,163,184,.35));background:var(--bg, #fff);color:var(--text);font-size:14px;font-weight:700" />
+      <button type="button" id="tg-link-submit" class="chip" onclick="submitTelegramLink()" style="display:block;width:100%;text-align:center;margin-top:8px;font-weight:900;padding:11px">📲 연결하기</button>
+      <div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">토큰은 이 기기에만 저장돼요 · 저장해 두면 오라클 서버 가동 시 24시간 텔레그램 푸시가 바로 시작돼요</div>
+    </div>`;
+}
+
 // 🔔 앱 내 알림 설정 — 타점 프로와 같은 딱 4종 (기본 모두 ON)
 //   1) zone 🎯 타점 도달 · 2) core 🟨 핵심존 + 💓 맥박선 · 3) rebound 🕯️ 반등 캔들 · 4) orders ⚡ 내 주문·보유
 function loadAlertPref(){
@@ -9116,6 +9195,7 @@ function toggleAlertWatchMode(q, name, mode){
 async function renderAlertsView(){
   try{ renderAlertLogBox(); }catch(_){}
   try{ renderAlertWatchBox(); }catch(_){}
+  try{ renderTelegramLinkBox(); }catch(_){}
   const pref = loadAlertPref();
   [['zone', 'al-zone'], ['core', 'al-core'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
     const el = document.getElementById(pair[1]);

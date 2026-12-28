@@ -6843,7 +6843,12 @@ def score_pick_signals(cs: List[Dict[str, Any]], tf_label: str, daily_cs: Option
 
 
 _PICKS_SUB_CACHE: Dict[str, Dict[str, Any]] = {}
-_PICKS_EXCLUDE_STABLE = {"USDT", "USDC", "USDS", "DAI", "TUSD", "FDUSD", "PYUSD", "USDE", "USDD", "WBTC", "WETH", "WBETH", "STETH"}
+# 추천 목록에서 뺄 스테이블코인(달러·유로·엔 고정) + 래핑 BTC·ETH 계열
+_PICKS_EXCLUDE_STABLE = {
+    "USDT", "USDC", "USDS", "USDE", "USDD", "USDP", "USD1", "USDG", "DAI", "TUSD", "FDUSD", "PYUSD",
+    "BUSD", "GUSD", "FRAX", "CRVUSD", "LUSD", "SUSD", "RLUSD", "EURC", "JPYC",
+    "WBTC", "WETH", "WBETH", "STETH",
+}
 
 
 def _normalize_venue_ticker(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -7083,7 +7088,7 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
         for c, meta in tickers.items():
             if meta.get("warning"):
                 continue  # 거래유의·상폐주의 코인은 추천에서 제외
-            if c in _PICKS_EXCLUDE_STABLE:
+            if str(c).upper() in _PICKS_EXCLUDE_STABLE:
                 continue
             exchange = _pick_primary_venue(meta)
             row = meta.get(exchange) or meta.get("upbit") or meta.get("bithumb")

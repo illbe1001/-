@@ -860,6 +860,25 @@ function bClass(t){
 function mdFormat(s){
   return (s||'').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
 }
+// 🎨 시장 흐름 문장 핵심 단어 색칠 — 좋음 초록 · 주의 빨강 · 관망 노랑 (2026-12-28)
+//   긴 구절을 먼저 맞춘다(예: '공포 없이' → '공포'보다 먼저, '안좋음' → '좋음'보다 먼저)
+const _MACRO_TONE_WORDS = [
+  ['안좋음', 'red'], ['급락 주의', 'red'], ['공포 없이', 'amber'], ['아주 좋은 흐름', 'green'], ['좋은 흐름', 'green'], ['돈이 잘 들어오는', 'green'],
+  ['자금 유입', 'green'], ['순환매', 'green'], ['상승', 'green'], ['강세', 'green'], ['안정적', 'green'], ['안정', 'green'], ['유리', 'green'], ['좋음', 'green'], ['좋은', 'green'], ['안전', 'green'],
+  ['급락', 'red'], ['주의', 'red'], ['위험', 'red'], ['하락', 'red'], ['약세', 'red'], ['공포', 'red'], ['부담', 'red'], ['불리', 'red'], ['불안', 'red'], ['강해지', 'red'],
+  ['관망', 'amber'], ['보통', 'amber'], ['쉬어가는', 'amber'], ['혼조', 'amber'], ['중립', 'amber'], ['지켜', 'amber'], ['독주', 'amber'], ['조심스러운', 'amber'], ['무난', 'amber'], ['천천히 대응', 'amber'],
+];
+const _MACRO_TONE_MAP = {};
+_MACRO_TONE_WORDS.forEach(function(x){ _MACRO_TONE_MAP[x[0]] = x[1]; });
+const _MACRO_TONE_RE = new RegExp(_MACRO_TONE_WORDS.map(function(x){ return x[0]; }).sort(function(a, b){ return b.length - a.length; }).join('|'), 'g');
+function _colorizeMacroText(s){
+  const html = mdFormat(s || '');
+  return html.replace(_MACRO_TONE_RE, function(w){
+    const t = _MACRO_TONE_MAP[w] || 'amber';
+    const c = t === 'green' ? 'var(--green)' : (t === 'red' ? 'var(--red)' : 'var(--amber)');
+    return '<span class="macro-hl macro-' + t + '" style="color:' + c + ';font-weight:800">' + w + '</span>';
+  });
+}
 
 function switchCat(cat){
   const prevCat = currentCat;
@@ -2657,6 +2676,8 @@ function _sumBlocksHtml(es, d){
     } else if(inZone && !hasSigCount){
       const holdTxt = nxtLbl ? (nxtLbl + '까지 지켜보세요.') : '손절선을 꼭 지키세요.';
       timePart = '지금은 ' + ts.label + ' 안이에요. 반등 신호가 맞물릴 때까지 기다리고, 신호 없이 밀리면 ' + holdTxt;
+    } else if(ts && ts.state === 'near-zone'){
+      timePart = '지금은 ' + ts.label + ' 바로 근처예요! 약 ' + ts.pct.toFixed(1) + '% 남았어요 — 타점 안에 들어와 상승 신호가 뜨면 알려드려요.';
     } else if(ts && ts.state === 'wait' && !hasSigCount){
       timePart = '지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.';
     }
@@ -2841,7 +2862,7 @@ function renderResult(d){
         <span class="row-l">코인 시장 자금 (테더 비중)</span>
         <span class="badge ${bClass(macro.usdt_d.tone)}">${macro.usdt_d.pct !== null ? macro.usdt_d.pct + '%' : '-'}</span>
       </div>
-      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(macro.usdt_d.msg)}</div>`;
+      <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px 6px;line-height:1.55;font-weight:600">${_colorizeMacroText(macro.usdt_d.msg)}</div>`;
   }
   if(isCoin && macro.btc_d){
     moodHtml += `
@@ -2849,7 +2870,7 @@ function renderResult(d){
         <span class="row-l">비트코인 비중 (BTC.D)</span>
         <span class="badge ${bClass(macro.btc_d.tone)}">${macro.btc_d.pct !== null ? macro.btc_d.pct + '%' : '-'}</span>
       </div>
-      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(macro.btc_d.msg)}</div>`;
+      <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px 6px;line-height:1.55;font-weight:600">${_colorizeMacroText(macro.btc_d.msg)}</div>`;
   }
   if(!isCoin && macro.nas100){
     const n = macro.nas100;
@@ -2858,7 +2879,7 @@ function renderResult(d){
         <span class="row-l">주식 시장 자금 (나스닥100 · NAS100)</span>
         <span class="badge ${bClass(n.tone)}">${n.val !== null ? n.val.toLocaleString('en-US') + ' (' + (n.chg>=0?'+':'') + n.chg + '%)' : '-'}</span>
       </div>
-      <div style="font-size:14px;color:var(--quiet);padding:0 4px 6px;line-height:1.5">${mdFormat(n.msg)}</div>`;
+      <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px 6px;line-height:1.55;font-weight:600">${_colorizeMacroText(n.msg)}</div>`;
   }
   if(!isCoin && macro.dxy){
     const x = macro.dxy;
@@ -2867,7 +2888,7 @@ function renderResult(d){
         <span class="row-l">달러 가치 (달러인덱스 · DXY)</span>
         <span class="badge ${bClass(x.tone)}">${x.val !== null ? x.val + ' (' + (x.chg>=0?'+':'') + x.chg + '%)' : '-'}</span>
       </div>
-      <div style="font-size:14px;color:var(--quiet);padding:0 4px;line-height:1.5">${mdFormat(x.msg)}</div>`;
+      <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px;line-height:1.55;font-weight:600">${_colorizeMacroText(x.msg)}</div>`;
   }
   if(macro.vix){
     const v = macro.vix;
@@ -2876,7 +2897,7 @@ function renderResult(d){
         <span class="row-l">시장 공포지수 (VIX)</span>
         <span class="badge ${bClass(v.tone)}">${v.val !== null ? v.val + ' (' + (v.chg>=0?'+':'') + v.chg + '%)' : '-'}</span>
       </div>
-      <div style="font-size:14px;color:var(--quiet);padding:0 4px;line-height:1.5">${mdFormat(v.msg)}</div>`;
+      <div class="macro-msg" style="font-size:15.5px;color:var(--quiet);padding:0 4px;line-height:1.55;font-weight:600">${_colorizeMacroText(v.msg)}</div>`;
   }
 
   const es = d.easy_signals;
@@ -8822,6 +8843,21 @@ function timingModeChipsHtml(q){
       return `<button type="button" class="timing-mode-chip${act ? ' on' : ''}" data-timing-mode="${m}" data-on="${act ? 'true' : 'false'}" aria-pressed="${act ? 'true' : 'false'}" onclick="toggleTimingWatchMode('${m}')">${lab}</button>`;
     }).join('') + '</div>';
 }
+function _timingZoneEdges(c){
+  if(c && c.zoneMin > 0 && c.zoneMax > 0){
+    const lo = Math.min(c.zoneMin, c.zoneMax), hi = Math.max(c.zoneMin, c.zoneMax);
+    return { lo: lo, hi: hi, isRange: lo < hi };
+  }
+  const p = Number((c && c.price) || 0);
+  return { lo: p, hi: p, isRange: false };
+}
+function _timingZoneDist(cur, c){
+  // 타점 구간 밖에서 가장 가까운 구간 경계까지의 거리(비율) — 위쪽은 상단(hi), 아래쪽은 하단(lo) 기준
+  const e = _timingZoneEdges(c);
+  if(cur > e.hi) return (cur - e.hi) / e.hi;
+  if(cur < e.lo) return (e.lo - cur) / e.lo;
+  return 0;
+}
 function _sumTimingState(d, mk){
   const cur = Number(d && d.price_display || 0);
   if(!(cur > 0)) return null;
@@ -8835,12 +8871,17 @@ function _sumTimingState(d, mk){
   let hit = null, near = null, nearDist = 1e9;
   for(const c of cands){
     if(_timingInZone(cur, c)){ hit = c; break; }
-    const dist = Math.abs(cur - c.price) / c.price;
+    const dist = _timingZoneDist(cur, c);
     if(dist < nearDist){ nearDist = dist; near = c; }
   }
   const cur2 = d.currency || 'KRW';
   if(hit) return { state: sig.ok ? 'entry' : 'in-zone', label: hit.label, price: hit.price, dTxt: fmtHoldPrice(hit.price, cur2), pct: 0, below: false, why: sig.why || '' };
-  return { state: 'wait', label: near.label, price: near.price, dTxt: fmtHoldPrice(near.price, cur2), pct: nearDist * 100, below: cur < near.price, why: '' };
+  const below = cur < _timingZoneEdges(near).lo;
+  // 구간 밖이지만 상단(hi)·타점가까지 1% 이내로 아주 가까우면 '타점 바로 근처' (타점 안은 아님 · 알림도 울리지 않음)
+  if(!below && nearDist > 0 && nearDist <= TIMING_ZONE_PCT){
+    return { state: 'near-zone', label: near.label, price: near.price, dTxt: fmtHoldPrice(near.price, cur2), pct: nearDist * 100, below: false, why: '' };
+  }
+  return { state: 'wait', label: near.label, price: near.price, dTxt: fmtHoldPrice(near.price, cur2), pct: nearDist * 100, below: below, why: '' };
 }
 function timingNowStatusHtml(d, mode){
   if(!d) return '';
@@ -8868,6 +8909,9 @@ function timingNowStatusHtml(d, mode){
       ? ('🟡 지금 ' + _escHtml(ts.label) + ' 안이에요. 반등 신호가 떴지만 조심할 부분이 있어요 — 밀리면 ' + _escHtml(hold))
       : ('🟡 지금 ' + _escHtml(ts.label) + ' 안이에요. 아직 상승 신호를 기다리는 중이에요 — 신호 없이 밀리면 ' + _escHtml(hold));
     return `<div id="timing-now-status" data-state="in-zone" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--amber)">${msg}</div>`;
+  }
+  if(ts.state === 'near-zone'){
+    return `<div id="timing-now-status" data-state="near-zone" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--amber)">⏳ 지금 ${_escHtml(ts.label)} 바로 근처예요! (약 ${ts.pct.toFixed(1)}% 남았어요 — 타점 안에 들어와 상승 신호가 뜨면 알려드려요.)</div>`;
   }
   if(ts.below){
     return `<div id="timing-now-status" data-state="wait" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--text)">⏳ 아직 진입 타이밍 전이에요. 지금은 ${_escHtml(ts.label)}(${ts.dTxt})보다 아래예요 — 다시 올라와 신호가 뜨면 알려드려요.</div>`;
@@ -8993,7 +9037,10 @@ function _timingInZone(cur, c){
   if(!(cur > 0) || !c || !(c.price > 0)) return false;
   if(c.zoneMin > 0 && c.zoneMax > 0){
     const lo = Math.min(c.zoneMin, c.zoneMax), hi = Math.max(c.zoneMin, c.zoneMax);
-    if(cur >= lo && cur <= hi) return true;
+    // 구간 타점(lo < hi)은 구간 안에 있을 때만 true — 구간 밖이면서 중간값 ±1%라고 타점 안으로 치지 않는다
+    if(lo < hi) return cur >= lo && cur <= hi;
+    // 단일 가격 타점(lo === hi)만 ±1% 허용
+    return Math.abs(cur - c.price) / c.price <= TIMING_ZONE_PCT;
   }
   return Math.abs(cur - c.price) / c.price <= TIMING_ZONE_PCT;
 }

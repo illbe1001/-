@@ -2109,7 +2109,7 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
-      ${warnHtml}${timeHtml}
+      ${warnHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
@@ -2118,7 +2118,8 @@ function renderPlanBox(){
       </div>
       ${_planRecNoteHtml(m)}
       ${hasBuy2 ? _twoStopNoteHtml() : ''}
-      ${_planFlowNoteHtml(m)}`;
+      ${_planFlowNoteHtml(m)}
+      ${timeHtml}`;
   } else {
     const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
     const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
@@ -2137,7 +2138,7 @@ function renderPlanBox(){
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
-      ${warnHtml}${timeHtml}
+      ${warnHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
@@ -2149,7 +2150,8 @@ function renderPlanBox(){
       ${_planRecNoteHtml(m)}
       ${m.stop1 ? _twoStopNoteHtml() : ''}
       ${_planFlowNoteHtml(m)}
-      ${scHtml}`;
+      ${scHtml}
+      ${timeHtml}`;
   }
 
   box.innerHTML += renderSemiOrderHtml();

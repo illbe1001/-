@@ -2435,7 +2435,11 @@ function _sumBlocksHtml(es, d){
         if(supSent) tail.push(supSent);
         if(ts && ts.state === 'in-zone' && !s.signal) tail.push('지금은 ' + ts.label + ' 안이에요. 반등 신호가 확실하게 뜨는지 지켜보세요.');
         else if(ts && ts.state === 'wait' && !s.signal) tail.push('지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.');
-        if(tail.length) para = para + ' ' + tail.join(' ');
+        if(tail.length){
+          const base = String(para || '').trim();
+          const dot = (base && !/[.!?…~]$/.test(base)) ? '.' : '';
+          para = base + dot + ' ' + tail.join(' ');
+        }
       }
     }
     return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">

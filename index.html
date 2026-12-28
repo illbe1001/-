@@ -1831,6 +1831,8 @@ function renderPlanBox(){
   const rec = m.rec || null;
   const noteEl = document.getElementById('rule-note-box');
   if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
+  const twb = document.getElementById('timing-watch-box');
+  if(twb) twb.innerHTML = timingWatchBoxHtml();
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
   const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
@@ -1866,7 +1868,7 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
-      ${timingWatchBtnHtml()}${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
@@ -1894,7 +1896,7 @@ function renderPlanBox(){
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
-      ${timingWatchBtnHtml()}${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
@@ -2300,22 +2302,35 @@ function _anSupFmtFlowUnit(v, unit){
   if((!unit || unit === '주') && av >= 10000) return sign + (n / 10000).toFixed(1) + '만주';
   return sign + n.toLocaleString('ko-KR') + (unit || '주');
 }
-function _anSupConclText(tdir, fdir, weak){
+function _anSupAddPhrase(txt, phrase){
+  if(!txt || !phrase) return txt || '';
+  const m = txt.match(/^([^.!?]*)([.!?])([\s\S]*)$/);
+  if(!m) return txt + ' (' + phrase + ')';
+  return m[1] + '(' + phrase + ')' + m[2] + m[3];
+}
+// 어른들 기준 풀어 쓴 한눈 결론 (화살표·전문용어 없이) — who: '큰손들' / '외국인·기관'
+function _anSupConclText(tdir, fdir, weak, who){
+  who = who || '큰손들';
+  const p3 = (who === '큰손들') ? '이' : '이';   // 큰손들이 · 외국인·기관이
   if(fdir === 'buy'){
-    if(tdir === 'up') return weak ? '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'
-                                   : '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.';
-    if(tdir === 'down') return '🟡 큰 추세는 하락인데 수급은 매수 우세 → 엇갈림 · 짧은 반등만, 추격 금지.';
-    return '🟡 큰 추세는 횡보인데 수급은 매수 우세 → 방향이 정해질 때까지 짧게만 대응하세요.';
+    if(tdir === 'up'){
+      return weak ? `🟡 큰 흐름은 좋지만 아직 힘이 약해요. ${who}${p3} 조금씩 사고 있으니 타점에서 짧게만 대응하세요.`
+                  : `🟢 큰 흐름도 좋고 ${who}도 함께 사고 있어요! 타점 안에서 반등 신호가 뜨면 진입하기 좋아요.`;
+    }
+    if(tdir === 'down') return `🟡 전체 흐름은 아직 내려가는 중이지만, ${who}${p3} 조금씩 사 모으고 있어요. 급하게 따라 사지 말고 타점까지 기다려 보세요.`;
+    return `🟡 큰 흐름은 옆으로 가고 있지만, ${who}${p3} 사고 있어요. 방향이 정해질 때까지 타점에서 조금만 대응하세요.`;
   }
   if(fdir === 'sell'){
-    if(tdir === 'down') return weak ? '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'
-                                    : '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.';
-    if(tdir === 'up') return '🟡 큰 추세는 상승인데 수급은 매도 우세 → 엇갈림 · 추격하지 말고 눌림을 기다려요.';
-    return '🟡 큰 추세는 횡보인데 수급은 매도 우세 → 지금은 사지 말고 방향을 기다려요.';
+    if(tdir === 'down'){
+      return weak ? `🟡 내려가는 흐름이지만 힘이 조금씩 약해지고 있어요. ${who}${p3} 아직 팔고 있으니 지켜보며 기다리세요.`
+                  : `🔴 ${who}도 팔고 있고 내려가는 힘도 강해요. 지금은 무리해서 사지 말고 바닥 다질 때까지 기다리세요.`;
+    }
+    if(tdir === 'up') return `🟡 큰 흐름은 올라가는데 ${who}은 팔고 있어요. 추격하지 말고 눌림이 올 때까지 기다리세요.`;
+    return `🟡 큰 흐름은 옆으로 가는데 ${who}은 팔고 있어요. 지금은 사지 말고 방향이 나올 때까지 기다리세요.`;
   }
-  if(tdir === 'up') return '🟡 큰 추세는 상승이지만 수급은 엇갈림(중립) → 확인될 때까지 조금만, 추격 금지.';
-  if(tdir === 'down') return '🟡 큰 추세는 하락이고 수급도 엇갈림(중립) → 반등은 짧게만, 손절선 꼭 지켜요.';
-  return '🟡 큰 추세도 횡보, 수급도 엇갈림(중립) → 방향이 나올 때까지 관망이 좋아요.';
+  if(tdir === 'up') return `🟡 큰 흐름은 좋은데 ${who}${p3} 아직 엇갈리고 있어요. 확인될 때까지 조금만 사고 추격하지 마세요.`;
+  if(tdir === 'down') return `🟡 전체 흐름은 내려가는 중이고 ${who}은 엇갈리고 있어요. 반등이 와도 짧게만 보고 손절선은 꼭 지키세요.`;
+  return `🟡 큰 흐름도 옆으로 가고 ${who}도 엇갈리고 있어요. 방향이 나올 때까지 지켜보는 게 좋아요.`;
 }
 function _anSupModeData(d, mkey){
   if(!d) return null;
@@ -2328,20 +2343,16 @@ function _anSupModeData(d, mkey){
   const tTxt = tdir === 'up' ? '상승 추세' : (tdir === 'down' ? '하락 추세' : '횡보');
   const tCol = tdir === 'up' ? 'var(--green)' : (tdir === 'down' ? 'var(--red)' : 'var(--amber)');
   const sCol = str.lvl === 'strong' ? 'var(--green)' : ((str.lvl === 'mid' || str.lvl === 'weak') ? 'var(--amber)' : 'var(--quiet)');
-  let fdir = null, fExtra = '', detail = '';
+  let fdir = null, fExtra = '', detail = '', krPhrase = '';
   if(isKr){
     const q = String(currentQuery || '').trim();
     const kr = _anSupKrFresh(q);
-    if(kr === undefined){ _anSupEnsureKr(q); detail = '🏢 외국인·기관 순매수 동향 불러오는 중...'; }
-    else if(!kr || !kr.rows || !kr.rows.length){ detail = '🏢 외국인·기관 수급 정보를 불러오지 못했어요.'; }
+    if(kr === undefined){ _anSupEnsureKr(q); }
+    else if(!kr || !kr.rows || !kr.rows.length){ detail = ''; }
     else {
       const ks = _anSupKrScore(kr);
-      const unit = kr.unit || '주';
       fdir = ks.sc >= 2 ? 'buy' : (ks.sc <= -2 ? 'sell' : 'mixed');
-      const phrase = _anSupKrPhrase(ks.f0, ks.o0);
-      fExtra = ' · ' + phrase;
-      detail = '🏢 ' + phrase + ' (오늘 외국인 ' + _anSupFmtFlowUnit(ks.f0, unit) + ' · 기관 ' + _anSupFmtFlowUnit(ks.o0, unit) +
-               ' / 최근 ' + ks.n + '일 외국인 ' + _anSupFmtFlowUnit(ks.f5, unit) + ' · 기관 ' + _anSupFmtFlowUnit(ks.o5, unit) + ')';
+      krPhrase = _anSupKrPhrase(ks.f0, ks.o0);
     }
   } else if(flow){
     const sc = _anSupFlowScore(flow);
@@ -2372,11 +2383,33 @@ function _anSupModeData(d, mkey){
   else if(fdir === 'sell'){ fIcon = '🔴'; fTxt = '매도 우세'; fCol = 'var(--red)'; }
   else if(fdir === 'mixed'){ fIcon = '🟡'; fTxt = '엇갈림(중립)'; fCol = 'var(--amber)'; }
   const weak = str.lvl === 'weak';
-  const concl = fdir ? _anSupConclText(tdir, fdir, weak) : '';
+  const who = isKr ? '외국인·기관' : '큰손들';
+  let concl = fdir ? _anSupConclText(tdir, fdir, weak, who) : '';
+  if(concl && isKr && krPhrase) concl = _anSupAddPhrase(concl, krPhrase);
   const conclCol = (fdir === 'buy' && tdir === 'up' && !weak) ? 'var(--green)' : ((fdir === 'sell' && tdir === 'down' && !weak) ? 'var(--red)' : 'var(--text)');
-  return { tdir: tdir, tIcon: tIcon, tTxt: tTxt, tCol: tCol, str: str, sCol: sCol, fdir: fdir, fIcon: fIcon, fTxt: fTxt, fCol: fCol, fExtra: fExtra, detail: detail, concl: concl, conclCol: conclCol };
+  return { tdir: tdir, tIcon: tIcon, tTxt: tTxt, tCol: tCol, str: str, sCol: sCol, fdir: fdir, fIcon: fIcon, fTxt: fTxt, fCol: fCol, fLabel: isKr ? '외국인·기관' : '큰손', fExtra: '', detail: detail, krPhrase: krPhrase, concl: concl, conclCol: conclCol };
 }
-// 📌 한눈에 보는 결론 — 모드별 종합 카드 안에 상승확률 + 큰 추세 · 큰손 수급 · 추세 강도 + 합친 한눈 결론 1~2줄을 녹인다 (2026-12-28)
+// 📌 한눈에 보는 결론 — 원래의 친절한 문단 설명(단타·스윙·장기 종합) 안에
+//    차트 수급(큰손/외국인·기관/사는 힘·파는 힘) + 지금 진입 타이밍(타점 안/밖, 신호 상태)을 자연스럽게 녹인다 (2026-12-28)
+function _sumSupplySentence(d, mk){
+  const sup = _anSupModeData(d, mk);
+  if(!sup) return '';
+  if(_anSupIsKr(d)){
+    if(!sup.fdir) return '';
+    const ph = sup.krPhrase || '';
+    const add = (ph && ph.indexOf('동반') < 0) ? (' (' + ph + ')') : '';
+    if(sup.fdir === 'buy') return '외국인·기관도 함께 사고 있어요' + add + '.';
+    if(sup.fdir === 'sell') return '외국인·기관도 함께 팔고 있어요' + add + '.';
+    return '외국인·기관은 엇갈리고 있어요' + (ph ? ' (' + ph + ')' : '') + '.';
+  }
+  const flow = (d && d.flow && (d.flow[mk] || d.flow.day)) || {};
+  const mom = flow.momentum || null;
+  if(!mom || mom.score == null || !isFinite(Number(mom.score))) return '';
+  const mv = Number(mom.score);
+  if(mv >= 12) return '지금은 사는 힘이 더 센 편이에요.';
+  if(mv <= -12) return '지금은 파는 힘이 더 센 편이에요.';
+  return '지금은 사는 힘과 파는 힘이 비슷한 편이에요.';
+}
 function _sumBlocksHtml(es, d){
   es = es || {};
   const items = [
@@ -2387,32 +2420,31 @@ function _sumBlocksHtml(es, d){
   if(!items.length) return '';
   return items.map(([name, tf, s, mk]) => {
     const tone = _flowTone(s.type);
+    const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     const sigHtml = _sigPillHtml(s.signal);
     const sup = _anSupModeData(d, mk);
-    const head = sigHtml
-      ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>`
-      : (s.title ? `<div style="margin-top:5px"><b style="color:${tone};font-weight:800;font-size:13px">${s.title}</b></div>` : '');
-    let entTxt = '';
-    if(mk === 'day' && d && d.modes && d.modes.day && d.modes.day.entry){ entTxt = String(d.modes.day.entry).split('\n')[0]; }
-    const det = sup ? ((sup.detail || '') + (entTxt ? ((sup.detail ? ' · ' : '') + '🎯 타점 ' + entTxt) : '')) : '';
-    const supHtml = sup ? `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;font-size:12.5px;font-weight:800;line-height:1.5;margin-top:5px;color:var(--text)">
-        <span style="white-space:nowrap">큰 추세 <span style="color:${sup.tCol}">${sup.tIcon} ${sup.tTxt}</span></span>
-        <span style="white-space:nowrap">큰손 <span style="color:${sup.fCol}">${sup.fIcon} ${sup.fTxt}${sup.fExtra}</span></span>
-        <span style="white-space:nowrap">추세 강도 <span style="color:${sup.sCol}">${sup.str.txt}</span></span>
-      </div>
-      ${sup.concl ? `<div style="font-size:13px;line-height:1.55;margin-top:4px;font-weight:800;color:${sup.conclCol}">${sup.concl}</div>` : ''}
-      ${det ? `<div style="font-size:11.5px;line-height:1.55;margin-top:3px;color:var(--quiet);font-weight:600">${det}</div>` : ''}` : '';
-    const fallback = (!sup) ? `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${s.desc || (s.title ? '' : (s.text || ''))}</div>` : '';
+    const ts = _sumTimingState(d, mk);
+    const supSent = _sumSupplySentence(d, mk);
+    let para = s.desc || (s.title ? '' : (s.text || ''));
+    if(sup){
+      if(ts && ts.state === 'entry'){
+        para = '🟢 지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
+      } else {
+        const tail = [];
+        if(supSent) tail.push(supSent);
+        if(ts && ts.state === 'in-zone' && !s.signal) tail.push('지금은 ' + ts.label + ' 안이에요. 반등 신호가 확실하게 뜨는지 지켜보세요.');
+        else if(ts && ts.state === 'wait' && !s.signal) tail.push('지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.');
+        if(tail.length) para = para + ' ' + tail.join(' ');
+      }
+    }
     return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
         ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0;white-space:nowrap;font-size:12px;padding:4px 9px">${pctTxt}</span>` : ''}
       </div>
-      ${head}
-      ${supHtml}
-      ${fallback}
+      ${sigHtml ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>
+      <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${para}</div>` : `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${para}</div>`}
     </div>`;
   }).join('');
 }
@@ -2708,6 +2740,7 @@ function renderResult(d){
         <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">🌊 스윙</button>
         <button class="mode-btn ${(currentMode==='long'||currentMode==='swing_long')?'active':''}" id="m-long" onclick="setMode('long')">🏦 장기</button>
       </div>
+      <div id="timing-watch-box"></div>
       <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
       <div id="plan-box"></div>
     </div>
@@ -8083,15 +8116,51 @@ function toggleTimingWatch(){
   }
   renderPlanBox();
 }
-function timingWatchBtnHtml(){
+function _sumTimingState(d, mk){
+  const cur = Number(d && d.price_display || 0);
+  if(!(cur > 0)) return null;
+  mk = _timingNormMode(mk);
+  const qk = String(currentQuery || '').trim().toUpperCase();
+  const st = loadPaperState();
+  const pd = ((st && st.pending) || []).find(x => x && String(x.query || '').trim().toUpperCase() === qk && _timingNormMode(x.mode) === mk) || null;
+  const cands = _timingCandidates(d, mk, pd);
+  if(!cands.length) return null;
+  const sig = _timingSignalInfo(d, mk);
+  let hit = null, near = null, nearDist = 1e9;
+  for(const c of cands){
+    if(_timingInZone(cur, c)){ hit = c; break; }
+    const dist = Math.abs(cur - c.price) / c.price;
+    if(dist < nearDist){ nearDist = dist; near = c; }
+  }
+  const cur2 = d.currency || 'KRW';
+  if(hit) return { state: sig.ok ? 'entry' : 'in-zone', label: hit.label, price: hit.price, dTxt: fmtHoldPrice(hit.price, cur2), pct: 0, below: false, why: sig.why || '' };
+  return { state: 'wait', label: near.label, price: near.price, dTxt: fmtHoldPrice(near.price, cur2), pct: nearDist * 100, below: cur < near.price, why: '' };
+}
+function timingNowStatusHtml(d, mode){
+  if(!d) return '';
+  const ts = _sumTimingState(d, mode);
+  if(!ts) return '';
+  if(ts.state === 'entry'){
+    return `<div id="timing-now-status" data-state="entry" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">🟢 지금 ${_escHtml(ts.label)} 안이에요! ${_escHtml(ts.why || '상승 신호가 떴어요')} → 지금이 진입 타이밍이에요.</div>`;
+  }
+  if(ts.state === 'in-zone'){
+    return `<div id="timing-now-status" data-state="in-zone" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--amber)">🟡 지금 ${_escHtml(ts.label)} 안이에요. 아직 상승 신호를 기다리는 중이에요 — 신호가 뜨면 바로 알려드려요.</div>`;
+  }
+  if(ts.below){
+    return `<div id="timing-now-status" data-state="wait" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--text)">⏳ 아직 진입 타이밍 전이에요. 지금은 ${_escHtml(ts.label)}(${ts.dTxt})보다 아래예요 — 다시 올라와 신호가 뜨면 알려드려요.</div>`;
+  }
+  return `<div id="timing-now-status" data-state="wait" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--text)">⏳ 아직 진입 타이밍 전이에요. ${_escHtml(ts.label)} ${ts.dTxt}까지 ${ts.pct.toFixed(1)}% 남았어요 — 타점 안에서 상승 신호가 뜨면 알려드려요.</div>`;
+}
+function timingWatchBoxHtml(){
   if(!lastData || !currentQuery) return '';
   const on = isTimingWatch(currentQuery, currentMode);
   const mnm = _timingModeName(currentMode);
-  const bg = on ? 'var(--green-bg)' : 'var(--fill)';
-  const bd = on ? 'var(--green)' : 'rgba(128,128,128,.32)';
-  const col = on ? 'var(--green)' : 'var(--text)';
-  const label = on ? ('🔔 타점+진입 타이밍 알림 받는 중 · ' + mnm + ' (눌러서 끄기)') : '🔔 이 종목 타점+진입 타이밍 알림 받기';
-  return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 10px;margin-bottom:4px;border-radius:12px;cursor:pointer;font:800 14.5px Pretendard,sans-serif;line-height:1.3;border:1.5px solid ${bd};background:${bg};color:${col}">${label}</button>
+  const bg = on ? 'var(--green)' : 'var(--amber-bg)';
+  const bd = on ? 'var(--green)' : 'var(--amber)';
+  const col = on ? 'var(--on-key)' : 'var(--text)';
+  const label = on ? ('🔔 알림 켜짐 · ' + mnm + ' 타점+진입 타이밍 (눌러서 끄기)') : '🔔 이 종목 타점+진입 타이밍 알림 받기';
+  return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:13px 10px;margin:0 0 8px;border-radius:14px;cursor:pointer;font:900 16px Pretendard,sans-serif;line-height:1.3;border:2px solid ${bd};background:${bg};color:${col};box-shadow:${on ? '0 2px 10px rgba(0,0,0,.18)' : 'none'}">${label}</button>
+    <div style="margin:0 0 8px;padding:9px 11px;border-radius:10px;background:var(--fill)">${timingNowStatusHtml(lastData, currentMode)}</div>
     <div style="font-size:11.5px;color:var(--quiet);margin:0 0 10px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 안에서 상승 신호가 맞물릴 때만 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>`;
 }
 function loadAlertLog(){

@@ -1854,7 +1854,6 @@ function renderPlanBox(){
   const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1~5분봉 반등 신호</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
-  const basisHtml = buildPlanBasisHtml(m);
 
   if(!m.split){
     const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
@@ -1868,7 +1867,7 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
-      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
@@ -1896,7 +1895,7 @@ function renderPlanBox(){
       ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
       ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
-      ${sigTopHtml}${warnHtml}${timeHtml}${basisHtml}
+      ${sigTopHtml}${warnHtml}${timeHtml}
       <div class="row-list">
         <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
@@ -2529,9 +2528,6 @@ function _tlDownObj(d, mode){
   if(!down || !down.valid || down.price == null) return null;
   if(down.status === 'broken') return null;
   return down;
-}
-function buildPlanBasisHtml(m){
-  return `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:8px;line-height:1.55">기준: ${(m && m.basis) || ''}</div>`;
 }
 function renderGapsCard(d){
   const g = d.gaps;

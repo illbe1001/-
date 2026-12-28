@@ -358,15 +358,20 @@ body{
 .ch-sup-cell.t-up,.ch-sup-cell.f-buy{border-color:rgba(5,150,105,.45);background:var(--green-bg)}
 .ch-sup-cell.t-down,.ch-sup-cell.f-sell{border-color:rgba(225,29,72,.45);background:var(--red-bg)}
 .ch-sup-cell.t-range,.ch-sup-cell.f-mixed{border-color:rgba(217,119,6,.4);background:var(--amber-bg)}
-.ch-sup-cell.s-strong{border-color:rgba(5,150,105,.45)}
-.ch-sup-cell.s-mid{border-color:rgba(217,119,6,.4)}
+.ch-sup-cell.s-strong{border-color:rgba(5,150,105,.45);background:var(--green-bg)}
+.ch-sup-cell.s-strong-short{border-color:rgba(225,29,72,.45);background:var(--red-bg)}
+.ch-sup-cell.s-mid{border-color:rgba(217,119,6,.4);background:var(--amber-bg)}
+.ch-sup-cell.s-weak{border-color:rgba(128,128,128,.28);background:var(--fill)}
 .ch-sup-v.ch-up{color:var(--green)}
 .ch-sup-v.ch-dn{color:var(--red)}
 .ch-sup-v.ch-am{color:var(--amber)}
 .ch-sup-v.ch-neu{color:var(--quiet)}
 .ch-sup-concl{border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px;font-weight:900;line-height:1.45;background:var(--fill);color:var(--text);border:1.5px solid transparent;word-break:keep-all}
 .ch-sup-concl.same{background:var(--green-bg);border-color:rgba(5,150,105,.45)}
+.ch-sup-concl.short{background:var(--red-bg);border-color:rgba(225,29,72,.45)}
 .ch-sup-concl.clash{background:var(--amber-bg);border-color:rgba(217,119,6,.4)}
+.ch-sup-concl.wait{background:var(--fill);border-color:rgba(128,128,128,.25)}
+.ch-sup-act{display:inline-block;margin-top:7px;padding:5px 9px;border-radius:9px;background:rgba(128,128,128,.14);border:1px solid rgba(128,128,128,.28);font-size:12.5px;font-weight:800;line-height:1.45;color:var(--text)}
 .ch-sup-more{margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)}
 .ch-sup-more>summary{font-size:13.5px;font-weight:800;cursor:pointer;list-style:none}
 .ch-tl-fold>summary{list-style:none;cursor:pointer}
@@ -7408,9 +7413,10 @@ function chSupplyFinalStrength(tdir, fdir, chartStr){
   const chartScore = (chartStr && chartStr.score) ? Number(chartStr.score) : 5;
   const tUp = (tdir === 'up'), tDown = (tdir === 'down'), tRange = !tUp && !tDown;
   const fBuy = (fdir === 'buy'), fSell = (fdir === 'sell'), fMix = !fBuy && !fSell;
-  let kind, score;
+  let kind, score, dir = '';
   if((tUp && fBuy) || (tDown && fSell)){
     kind = 'match';
+    dir = tDown ? 'down' : 'up';
     score = chartScore >= 9 ? 10 : (chartScore >= 7 ? 9 : (chartScore >= 5 ? 8 : 7));
   } else if(((tUp || tDown) && fMix) || (tRange && (fBuy || fSell))){
     kind = 'partial';
@@ -7423,9 +7429,40 @@ function chSupplyFinalStrength(tdir, fdir, chartStr){
   if(kind === 'match'){ lvl = 'strong'; txt = '💪 강함 ' + score + '/10'; }
   else if(kind === 'partial'){ lvl = 'mid'; txt = '😐 보통 ' + score + '/10'; }
   else { lvl = 'weak'; txt = '😴 약함 ' + score + '/10'; }
-  return {score: score, lvl: lvl, txt: txt, kind: kind, chartScore: (chartStr && chartStr.score) ? chartStr.score : null, adxVal: chartStr ? chartStr.adxVal : null};
+  return {score: score, lvl: lvl, txt: txt, kind: kind, dir: dir, short: (kind === 'match' && dir === 'down'), chartScore: (chartStr && chartStr.score) ? chartStr.score : null, adxVal: chartStr ? chartStr.adxVal : null};
+}
+// 🎯 수급 핵심 요약 결론 — 지금 차트에서 가장 가까운 저항선(천장 · 매물대 VAH)과 지지선(바닥 · 매물대 VAL) 가격을 찾아
+//    '돌파 확인(위 저항선(XX원) 뚫을 때 진입)' · '이탈 확인(아래 지지선(YY원) 깨질 때 주의)' · '지지 확인'을 구체적인 가격으로 보여 준다
+function chSupplyLvlPrice(v){
+  if(v === null || v === undefined || !isFinite(+v)) return '';
+  return (CH.cur === 'USD') ? ('$' + chFmtP(+v)) : (chFmtP(+v) + '원');
+}
+function chSupplyLevelInfo(ind, cs){
+  const kz = (ind && ind.keyZones) || [];
+  const rows = (cs && cs.length) ? cs : ((ind && ind.C) || []);
+  let lp = rows.length ? +(rows[rows.length - 1][4]) : null;
+  if((lp === null || !isFinite(lp)) && CH.rows && CH.rows.length) lp = +CH.rows[CH.rows.length - 1][4];
+  if(lp === null || !isFinite(lp)) lp = null;
+  let rP = null, sP = null;
+  kz.forEach(z => {
+    if(!z || z.p == null || !isFinite(+z.p)) return;
+    const p = +z.p;
+    if(z.side === 'R'){ if(lp === null || p > lp){ if(rP === null || p < rP) rP = p; } }
+    else { if(lp === null || p < lp){ if(sP === null || p > sP) sP = p; } }
+  });
+  const vp = ind && ind.vpArea;
+  if(rP === null && vp && vp.vah != null && isFinite(+vp.vah) && (lp === null || +vp.vah > lp)) rP = +vp.vah;
+  if(sP === null && vp && vp.val != null && isFinite(+vp.val) && (lp === null || +vp.val < lp)) sP = +vp.val;
+  const rTxt = chSupplyLvlPrice(rP), sTxt = chSupplyLvlPrice(sP);
+  const upTxt = rTxt ? ('위 저항선(' + rTxt + ') 뚫을 때 진입') : '직전 고점 뚫을 때 진입';
+  const dnTxt = sTxt ? ('아래 지지선(' + sTxt + ') 깨질 때 주의') : '직전 저점 깨질 때 주의';
+  const supTxt = sTxt ? ('아래 지지선(' + sTxt + ') 지지 확인 후 진입') : '지지 확인 후 진입';
+  return {rP: rP, sP: sP, rTxt: rTxt, sTxt: sTxt, upTxt: upTxt, dnTxt: dnTxt, supTxt: supTxt};
 }
 // 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 최종 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
+//  · 색깔 통일(2026-12-28): 최종 강도 — 매수 방향 강함=초록 · 하락·매도 방향 강함=빨강 · 보통=노랑 · 약함=차분한 톤
+//    아래 결론 박스 — 🟢 매수 유리만 초록 · 🔴 하락·매도 우세=빨강 · 🟡 대기·관망·엇갈림=호박색
+//    결론 아래 행동 줄에 위 저항선(천장) · 아래 지지선(바닥) 가격을 구체적으로 표시
 function chSupplySummaryHtml(sc, isKr){
   const cs = CH.rows || [], ind = CH.ind;
   const tdir = chSupplyTrendDir(ind, cs);
@@ -7440,45 +7477,50 @@ function chSupplySummaryHtml(sc, isKr){
   const fCls = fdir === 'buy' ? 'f-buy' : (fdir === 'sell' ? 'f-sell' : 'f-mixed');
   const tfNm = CH_TFLABEL[CH.tf] || CH.tf || '';
   const weak = str.lvl === 'weak';
-  let cCls = 'wait', cMain = '';
+  const lvl = chSupplyLevelInfo(ind, cs);
+  let cMain = '', cAct = '';
   if(fdir === 'buy'){
     if(tdir === 'up'){
-      cCls = 'same';
-      cMain = weak ? '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'
-                   : '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.';
+      if(weak){ cMain = '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'; cAct = lvl.supTxt + ' · ' + lvl.upTxt; }
+      else { cMain = '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.'; cAct = lvl.upTxt + ' · ' + lvl.dnTxt; }
     } else if(tdir === 'down'){
-      cCls = 'clash';
       cMain = '🟡 큰 추세는 하락인데 수급은 매수 우세 → 엇갈림 · 짧은 반등만, 추격 금지.';
+      cAct = lvl.supTxt + ' · ' + lvl.upTxt;
     } else {
-      cCls = 'clash';
       cMain = '🟡 큰 추세는 횡보인데 수급은 매수 우세 → 방향이 정해질 때까지 짧게만 대응하세요.';
+      cAct = lvl.upTxt + ' · ' + lvl.dnTxt;
     }
   } else if(fdir === 'sell'){
     if(tdir === 'down'){
-      cCls = 'same';
-      cMain = weak ? '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'
-                   : '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.';
+      if(weak){ cMain = '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'; cAct = lvl.dnTxt + ' · ' + lvl.upTxt; }
+      else { cMain = '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.'; cAct = lvl.dnTxt + ' · ' + lvl.upTxt; }
     } else if(tdir === 'up'){
-      cCls = 'clash';
       cMain = '🟡 큰 추세는 상승인데 수급은 매도 우세 → 엇갈림 · 추격하지 말고 눌림을 기다려요.';
+      cAct = lvl.dnTxt + ' · ' + lvl.upTxt;
     } else {
-      cCls = 'clash';
       cMain = '🟡 큰 추세는 횡보인데 수급은 매도 우세 → 지금은 사지 말고 방향을 기다려요.';
+      cAct = lvl.dnTxt + ' · ' + lvl.upTxt;
     }
   } else {
     if(tdir === 'up') cMain = '🟡 큰 추세는 상승이지만 수급은 엇갈림(중립) → 확인될 때까지 조금만, 추격 금지.';
     else if(tdir === 'down') cMain = '🟡 큰 추세는 하락이고 수급도 엇갈림(중립) → 반등은 짧게만, 손절선 꼭 지켜요.';
     else cMain = '🟡 큰 추세도 횡보, 수급도 엇갈림(중립) → 방향이 나올 때까지 관망이 좋아요.';
+    cAct = lvl.upTxt + ' · ' + lvl.dnTxt;
   }
+  // 결론 박스 색은 앞 아이콘·방향과 똑같이: 🟢 매수 유리=초록(same) · 🔴 하락·매도 우세=빨강(short) · 🟡 대기·관망·엇갈림=호박색(clash) · 그 외=중립(wait)
+  const cCls = (cMain.indexOf('🟢') === 0) ? 'same' : ((cMain.indexOf('🔴') === 0) ? 'short' : ((cMain.indexOf('🟡') === 0) ? 'clash' : 'wait'));
+  // 최종 강도 칸 — 매수 방향 강함=초록(s-strong) · 하락·매도 방향 강함=빨강(s-strong-short) · 보통=노랑(s-mid) · 약함=차분한 톤(s-weak)
+  const sShort = (str.lvl === 'strong' && str.short);
+  const sCellCls = (str.lvl === 'strong') ? (sShort ? 's-strong-short' : 's-strong') : ('s-' + str.lvl);
+  const sValCls = (str.lvl === 'strong') ? (sShort ? 'ch-dn' : 'ch-up') : (str.lvl === 'mid' ? 'ch-am' : 'ch-neu');
   const tValCls = tdir === 'up' ? 'ch-up' : (tdir === 'down' ? 'ch-dn' : 'ch-am');
   const fValCls = fdir === 'buy' ? 'ch-up' : (fdir === 'sell' ? 'ch-dn' : 'ch-am');
-  const sValCls = str.lvl === 'strong' ? 'ch-up' : ((str.lvl === 'mid' || str.lvl === 'weak') ? 'ch-am' : 'ch-neu');
   return '<div class="ch-sup-grid" id="ch-sup-summary">' +
       '<div class="ch-sup-cell ' + tCls + '" id="ch-sup-trend"><div class="ch-sup-k">큰 추세</div><div class="ch-sup-s">차트 기준 · ' + tfNm + '</div><div class="ch-sup-v ' + tValCls + '">' + tIcon + ' ' + tTxt + '</div></div>' +
       '<div class="ch-sup-cell ' + fCls + '" id="ch-sup-flow"><div class="ch-sup-k">수급 추세</div><div class="ch-sup-s">' + (isKr ? '외국인·기관 순매수' : 'VWAP·OBV·세력봉·맥박') + '</div><div class="ch-sup-v ' + fValCls + '">' + fIcon + ' ' + fTxt + '</div></div>' +
-      '<div class="ch-sup-cell s-' + str.lvl + '" id="ch-sup-strength"><div class="ch-sup-k">최종 강도</div><div class="ch-sup-s">추세·수급 종합 · ' + tfNm + '</div><div class="ch-sup-v ' + sValCls + '">' + str.txt + '</div></div>' +
+      '<div class="ch-sup-cell ' + sCellCls + '" id="ch-sup-strength"><div class="ch-sup-k">최종 강도</div><div class="ch-sup-s">추세·수급 종합 · ' + tfNm + '</div><div class="ch-sup-v ' + sValCls + '">' + str.txt + '</div></div>' +
     '</div>' +
-    '<div class="ch-sup-concl ' + cCls + '" id="ch-sup-concl">' + cMain + '</div>';
+    '<div class="ch-sup-concl ' + cCls + '" id="ch-sup-concl"><div class="ch-sup-main" id="ch-sup-main">' + cMain + '</div><div class="ch-sup-act" id="ch-sup-act">' + cAct + '</div></div>';
 }
 function chRenderSupply(){
   const body = _chEl('ch-supply-body'), meta = _chEl('ch-supply-meta');

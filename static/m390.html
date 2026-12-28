@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>m390</title>
+<style>html,body{margin:0;padding:0;background:#fff}iframe{display:block;width:390px;height:844px;border:0}</style>
+</head><body>
+<iframe id="f" src="/?q=BTC"></iframe>
+<script>
+(function(){
+  var u = new URLSearchParams(location.search).get('u');
+  if(u) document.getElementById('f').src = u;
+})();
+</script>
+</body></html>

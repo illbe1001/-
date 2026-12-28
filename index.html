@@ -508,37 +508,20 @@ body{
   </div>
 
   <div id="view-auto" class="hidden">
-    <div class="card" style="padding:14px 16px">
-      <details id="auto-settings-details" open style="margin:0">
-        <summary style="font-size:16px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <span>⚙️ 자동매매 · 전략 설정</span>
-          <span id="auto-settings-summary" style="font-size:12px;font-weight:700;color:var(--quiet)">불러오는 중...</span>
-        </summary>
-        <div id="auto-settings-body" style="margin-top:10px;font-size:13.5px"></div>
-      </details>
-    </div>
-    <div class="card">
-      <h3 class="sec-title" style="margin:0 0 8px">🤖 자동 · ⚡ 반자동 이렇게 나뉘어요</h3>
-      <div class="row-list">
-        <div class="row-item" style="display:block">
-          <div style="font-size:13.5px;font-weight:800">🤖 자동매매</div>
-          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">위에서 켠 모드와 진입 기준대로 <strong>paper_trade.py</strong>가 자동으로 매수·청산하고, 결과는 <strong>📒 매매일지</strong>에 [🤖 자동]으로 쌓여요.</div>
-        </div>
-        <div class="row-item" style="display:block">
-          <div style="font-size:13.5px;font-weight:800">⚡ 반자동</div>
-          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">종목은 직접 고르고 손절·익절 기준만 맡겨요. <strong>💼 내 보유</strong>에서 <strong>매도 완료 · 일지에 남기기</strong>를 누르면 [⚡ 반자동]으로 기록돼요.</div>
-        </div>
-        <div class="row-item" style="display:block">
-          <div style="font-size:13.5px;font-weight:800">✍️ 수동</div>
-          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.45">직접 산·판 매매는 <strong>📒 매매일지</strong> 탭의 <strong>✍️ 수동 기록 추가</strong>로 남겨요.</div>
-        </div>
+    <div class="card" style="text-align:center;padding:24px 18px">
+      <div style="font-size:40px;line-height:1;margin-bottom:10px">⏳</div>
+      <h3 class="sec-title" style="margin:0 0 8px">반자동 주문 서버 준비 중</h3>
+      <div style="font-size:14.5px;font-weight:800;line-height:1.5">오라클 무료 서버를 확보해 연결되면<br>업비트 · 빗썸 <strong>실전 반자동 주문</strong>이 여기서 바로 열려요.</div>
+      <div style="font-size:13px;color:var(--quiet);margin-top:10px;line-height:1.55">지금은 종목 분석 화면 아래에서 타점 · 금액 · 익절 · 손절을 고르고<br><strong>🎮 모의 연습</strong>으로 똑같이 연습해 둘 수 있어요.</div>
+      <div style="margin-top:14px;padding:12px 13px;border-radius:14px;background:var(--fill);text-align:left">
+        <div style="font-size:13.5px;font-weight:900;margin-bottom:6px">⚡ 반자동 주문은 이렇게 돌아가요</div>
+        <div style="font-size:13px;line-height:1.65">1️⃣ 종목 아래에서 <strong>타점 고르기</strong><br>2️⃣ <strong>얼마 넣을지</strong> 정하기 (시드 비중 % · 직접 금액)<br>3️⃣ <strong>익절 · 손절 방식</strong> 체크<br>4️⃣ 서버가 <strong>주문 · 익절 · 손절</strong>을 대신 챙겨줘요</div>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-        <button class="chip" style="font-weight:800" onclick="switchCat('paper')">🎮 모의매매 연습장</button>
-        <button class="chip" style="font-weight:800" onclick="switchCat('journal')">📒 매매일지</button>
-        <button class="chip" style="font-weight:800" onclick="switchCat('holds')">💼 내 보유</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px">
+        <button class="chip" style="font-weight:800;min-height:44px;padding:10px 14px;font-size:13.5px" onclick="switchCat('paper')">🎮 모의매매 연습장</button>
+        <button class="chip" style="font-weight:800;min-height:44px;padding:10px 14px;font-size:13.5px" onclick="switchCat('holds')">💼 내 보유</button>
+        <button class="chip" style="font-weight:800;min-height:44px;padding:10px 14px;font-size:13.5px" onclick="switchCat('journal')">📒 매매일지</button>
       </div>
-      <div id="auto-conn-status" style="font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.45"></div>
     </div>
   </div>
 
@@ -1150,77 +1133,289 @@ function _buyTiers(mode){
     { tier: 3, price: cur * 0.91, weight: 0.3, label: '3차' },
   ];
 }
-function _buyBtnLabel(kind){
-  const c = loadBuyCfg();
-  const alloc = computeBuyAlloc();
-  const pctPart = c.pct > 0 ? `${c.pct}%` : '직접';
-  const split = isSplitOn(c, currentMode);
-  if(split){
-    const tiers = _buyTiers(currentMode);
-    const firstAlloc = Math.round(alloc * tiers[0].weight);
-    if(kind === 'reserve'){
-      return tiers.length === 2
-        ? `🎯 타점 오면 자동 모의매수 · 진입구간 2분할 (총 ${fmtManShort(alloc)})`
-        : `🎯 타점 오면 자동 모의매수 · 1·2·3차 분할 (총 ${fmtManShort(alloc)})`;
-    }
-    return `🎮 지금 바로 모의매수 · 분할 1차 (${fmtManShort(firstAlloc)})`;
-  }
-  const amt = `${pctPart} (${fmtManShort(alloc)})`;
-  return kind === 'reserve' ? `🎯 타점 오면 자동 모의매수 · ${amt}` : `🎮 지금 바로 모의매수 · ${amt}`;
+// ── ⚡ 반자동 주문 — 타점 고르기 → 금액 정하기 → 익절·손절 체크 → 주문 실행 ──
+const SEMI_ORDER_KEY = 'hyodo_semi_order_v1';
+const SEMI_TP_LABELS = { split: '✂️ 분할', tp1_all: '🎯 1차 전량', hold_trail: '🚀 추세 홀딩' };
+const SEMI_SL_LABELS = { wave: '🌊 파동 따라 올리기', near_tp: '🎯 목표 코앞 보호', pct: '📈 고점 대비 %', breakeven: '🔒 본절만', fixed: '📌 처음 그대로' };
+const SEMI_TP_DESC = {
+  split: '1차 목표가에서 절반 챙기고, 나머지는 2차 목표가까지 나눠 익절해요.',
+  tp1_all: '1차 목표가에 닿으면 100% 전량 익절해요.',
+  hold_trail: '중간 목표가에서 팔지 않고 보호선(손절선)만 올리며 추세 끝까지 들고 가요.'
+};
+function loadSemiOrder(){
+  const def = { entry: '', tp: '', sl: '' };
+  try{
+    const p = JSON.parse(localStorage.getItem(SEMI_ORDER_KEY) || 'null');
+    if(p) return {
+      entry: ['t1','t2','split','now'].includes(p.entry) ? p.entry : '',
+      tp: TP_MODES.some(m => m.id === p.tp) ? p.tp : '',
+      sl: STOP_MODES.some(m => m.id === p.sl) ? p.sl : ''
+    };
+  }catch(_){}
+  return def;
 }
-let _buySetupOpen = false;
-function renderBuySetupHtml(){
-  const c = loadBuyCfg();
+function saveSemiOrder(patch){
+  const next = { ...loadSemiOrder(), ...patch };
+  try{ localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(next)); }catch(_){}
+  if(lastData) renderPlanBox();
+}
+function _semiEntryOpt(semi){
+  return ['t1','t2','split','now'].includes(semi && semi.entry) ? semi.entry : 't1';
+}
+function _semiModeLabel(mode){
+  if(mode === 'swing') return '🌊 스윙';
+  if(mode === 'long' || mode === 'swing_long') return '🏦 장기';
+  return '🔥 단타';
+}
+function _semiTierPrices(mode){
+  const m = (lastData && lastData.modes && lastData.modes[mode]) || {};
+  const z = m.zones || {};
+  const cur = Number(lastData && lastData.price_display || 0);
+  if(buyModeClass(mode) === 'short'){
+    const t1 = Number(z.entry_max || z.entry || 0) || cur;
+    const t2 = Number(z.buy2 || z.entry_min || 0) || (t1 > 0 ? t1 * 0.994 : cur * 0.994);
+    return [
+      { tier: 1, price: t1, weight: 0.5, label: '1차 타점' },
+      { tier: 2, price: t2, weight: 0.5, label: '2차 타점' }
+    ];
+  }
+  const tiers = _buyTiers(mode);
+  return tiers.map(t => ({ tier: t.tier, price: Number(t.price) || 0, weight: t.weight, label: t.tier === 1 ? '1차 타점' : (t.tier === 2 ? '2차 타점' : '3차 타점') }));
+}
+function _semiOrderTiers(mode, opt){
+  const cur = Number(lastData && lastData.price_display || 0);
+  const all = _semiTierPrices(mode);
+  if(opt === 'now') return [{ tier: 0, price: cur, weight: 1, label: '현재가' }];
+  if(opt === 't2') return [{ tier: 0, price: all[1] ? all[1].price : 0, weight: 1, label: '2차 타점' }];
+  if(opt === 'split') return all.map(t => ({ tier: t.tier, price: t.price, weight: t.weight, label: t.label }));
+  return [{ tier: 0, price: all[0] ? all[0].price : 0, weight: 1, label: '1차 타점' }];
+}
+function _semiOrderTargets(mode, opt){
+  const m = (lastData && lastData.modes && lastData.modes[mode]) || {};
+  const z = m.zones || {};
+  const cur = Number(lastData && lastData.price_display || 0);
+  let stop = 0, tp = 0, tp2 = 0;
+  if(buyModeClass(mode) === 'short'){
+    stop = (opt === 't2' || opt === 'split') ? Number(z.stop2 || z.stop || 0) : Number(z.stop1 || z.stop || 0);
+    tp = Number(z.tp || z.tp1 || 0) || Math.round(cur * 1.02);
+    tp2 = 0;
+  } else {
+    stop = (opt === 't1') ? Number(z.stop1 || z.stop || 0) : Number(z.stop || 0);
+    tp = Number(z.sc1 || z.tp1 || 0) || Math.round(cur * 1.10);
+    tp2 = Number(z.sc2 || z.tp2 || 0) || 0;
+  }
+  return { stop, tp, tp2, label: _semiModeLabel(mode) };
+}
+function _semiAllocs(total, tiers){
+  const allocs = tiers.map(t => Math.round(total * t.weight));
+  if(allocs.length > 1) allocs[allocs.length - 1] = Math.max(0, total - allocs.slice(0, -1).reduce((s, v) => s + v, 0));
+  return allocs;
+}
+function renderSemiOrderHtml(){
+  if(!lastData || !currentQuery) return '';
   const mode = currentMode;
-  const isShort = buyModeClass(mode) === 'short';
+  const semi = loadSemiOrder();
+  const cfg = loadBuyCfg();
   const seedMan = getUserSeedMan();
   const alloc = computeBuyAlloc();
+  const cur = Number(lastData.price_display || 0);
+  const currency = lastData.currency || 'KRW';
+  const opt = _semiEntryOpt(semi);
+  const tiersAll = _semiTierPrices(mode);
+  const orderTiers = _semiOrderTiers(mode, opt);
+  const allocs = _semiAllocs(alloc, orderTiers);
+  const isShort = buyModeClass(mode) === 'short';
+  const defTp = getDefaultTpModeFor(mode);
+  const defSl = getDefaultStopModeFor(mode);
+  const tpMode = (semi.tp && TP_MODES.some(x => x.id === semi.tp)) ? semi.tp : defTp;
+  const slMode = (semi.sl && STOP_MODES.some(x => x.id === semi.sl)) ? semi.sl : defSl;
   const st = loadPaperState();
   const reserved = (st.pending || []).reduce((s, x) => s + Number(x.alloc || 0), 0);
   const availCash = Math.max(0, Number(st.cash || 0) - reserved);
-  const isCustom = !(c.pct > 0);
-  const split = isSplitOn(c, mode);
   const insufficient = alloc > 0 && alloc > availCash;
-  const allocShort = isCustom ? `직접 ${fmtManShort(alloc)}` : `${c.pct}% (${fmtManShort(alloc)})`;
-  const splitTxt = split ? (isShort ? '2분할' : '3분할') : '한 번에';
-  const sumTxt = `⚙️ 매수 설정: 내 시드 ${seedMan.toLocaleString()}만의 ${allocShort} · ${splitTxt} · 눌러서 바꾸기`;
-  const splitLine = split
-    ? (isShort
-        ? `상단 ${fmtManShort(alloc * 0.5)} · 하단 ${fmtManShort(alloc * 0.5)}`
-        : `1차 ${fmtManShort(alloc * 0.4)} · 2차 ${fmtManShort(alloc * 0.3)} · 3차 ${fmtManShort(alloc * 0.3)}`)
+  const isCustom = !(cfg.pct > 0);
+  const dropPct = trailDropPct(mode);
+  const SL_DESC = {
+    wave: '1차 목표가·+3%에 닿으면 본전~차트 지지선까지 손절선을 끌어올려요.',
+    near_tp: '목표가의 75%까지 오르면 본전~약익절 자리로 손절선을 올려 잠가요.',
+    pct: `보유 중 최고가보다 ${dropPct}% 내려오면 손절선을 그 자리로 올려요.`,
+    breakeven: '1차 목표가·+3%에 닿으면 본전 자리로만 손절선을 옮겨요.',
+    fixed: '처음 정한 손절가는 그대로 두고 올리지 않아요.'
+  };
+
+  const optDefs = [
+    { id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' },
+    { id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' },
+    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' },
+    { id: 'now', label: '⚡ 현재가', sub: fmtHoldPrice(cur, currency) }
+  ];
+  const optBtns = optDefs.map(o => {
+    const on = opt === o.id;
+    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 6px;min-height:56px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
+      <span style="font-size:13px;font-weight:800;line-height:1.25">${o.label}</span>
+      <span style="font-size:11.5px;font-weight:700;line-height:1.2;opacity:.78">${o.sub}</span>
+    </button>`;
+  }).join('');
+
+  const pctBtns = [10, 20, 30, 50].map(p => {
+    const amt = Math.round(seedMan * 10000 * p / 100);
+    return `<button type="button" class="chip${cfg.pct === p ? ' active' : ''}" data-semi-pct="${p}" aria-pressed="${cfg.pct === p}" style="font-size:13px;padding:8px 11px;min-height:42px;font-weight:800" onclick="saveBuyCfg({pct:${p}})">${p}% <span style="font-size:11.5px;font-weight:700;opacity:.75">${fmtManShort(amt)}</span></button>`;
+  }).join('');
+  const customBox = `<span style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:${isCustom ? 'var(--key)' : 'var(--fill)'};color:${isCustom ? 'var(--on-key)' : 'var(--text)'};font-size:13px;font-weight:800;min-height:42px">직접
+      <input type="number" inputmode="numeric" min="1" step="10" value="${cfg.custom || ''}" placeholder="만 원" onchange="saveBuyCfg({pct:0, custom: parseFloat(this.value)||0})" aria-label="직접 금액 (만 원)" style="width:74px;padding:6px 7px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right;font:800 13.5px Pretendard,sans-serif;min-height:32px" />
+      <span style="font-size:12px;opacity:.8">만 원</span></span>`;
+  const allocBreak = orderTiers.length > 1 ? orderTiers.map((t, i) => `${t.label.replace(' 타점', '')} ${fmtMan(allocs[i])}`).join(' · ') : '';
+
+  const tpChips = TP_MODES.map(x => {
+    const on = x.id === tpMode, isDef = x.id === defTp;
+    return `<button type="button" class="chip${on ? ' active' : ''}" data-semi-tp="${x.id}" aria-pressed="${on}" style="font-size:13px;padding:8px 12px;min-height:42px;font-weight:800" onclick="saveSemiOrder({tp:'${x.id}'})">${SEMI_TP_LABELS[x.id] || (x.icon + ' ' + x.short)}${isDef ? ' <span style="font-size:10.5px;font-weight:800;opacity:.72">기본</span>' : ''}</button>`;
+  }).join('');
+  const slChips = STOP_MODES.map(x => {
+    const on = x.id === slMode, isDef = x.id === defSl;
+    return `<button type="button" class="chip${on ? ' active' : ''}" data-semi-sl="${x.id}" aria-pressed="${on}" style="font-size:12.5px;padding:8px 11px;min-height:42px;font-weight:800;white-space:normal;line-height:1.25" onclick="saveSemiOrder({sl:'${x.id}'})">${SEMI_SL_LABELS[x.id] || (x.icon + ' ' + x.short)}${isDef ? ' <span style="font-size:10.5px;font-weight:800;opacity:.72">기본</span>' : ''}</button>`;
+  }).join('');
+  const hasExplicit = !!(semi.tp || semi.sl);
+
+  const optLabel = opt === 't1' ? '🎯 1차 타점' : (opt === 't2' ? '🎯 2차 타점' : (opt === 'split' ? (isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할') : '⚡ 현재가'));
+  const priceTxt = orderTiers.map(t => fmtHoldPrice(t.price, currency)).join(' / ');
+  const amtTxt = `${isCustom ? '직접' : cfg.pct + '%'} ${fmtMan(alloc)}`;
+
+  const lm = getLockedMeta(currentQuery);
+  const isLockedHere = !!(lm && lm.locked && lm.mode === mode);
+  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
+  const otherLockedNote = (lm && lm.locked && lm.mode !== mode)
+    ? `<div style="font-size:12px;color:var(--warn);margin-top:3px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
     : '';
-  const pctBtns = [10, 20, 30, 50].map(p => `<button type="button" class="chip ${c.pct===p?'active':''}" style="font-size:13px;padding:8px 13px;min-height:40px;font-weight:800" onclick="saveBuyCfg({pct:${p}})">${p}%</button>`).join('');
-  const splitBtns = isShort
-    ? `<button type="button" class="chip ${!split?'active':''}" style="font-size:13px;padding:8px 13px;min-height:40px;font-weight:800" onclick="saveBuyCfg({splitShort:false})">한 번에</button>
-       <button type="button" class="chip ${split?'active':''}" style="font-size:13px;padding:8px 13px;min-height:40px;font-weight:800" onclick="saveBuyCfg({splitShort:true})">2분할 (50% · 50%)</button>`
-    : `<button type="button" class="chip ${!split?'active':''}" style="font-size:13px;padding:8px 13px;min-height:40px;font-weight:800" onclick="saveBuyCfg({splitLong:false})">한 번에</button>
-       <button type="button" class="chip ${split?'active':''}" style="font-size:13px;padding:8px 13px;min-height:40px;font-weight:800" onclick="saveBuyCfg({splitLong:true})">3분할 (40% · 30% · 30%)</button>`;
-  const splitHelp = split
-    ? (isShort
-        ? '상단·하단에 나눠 예약되고, 체결될 때마다 평단이 자동 계산돼요.'
-        : '1·2·3차 매수존에 나눠 예약되고, 체결될 때마다 평단이 자동 계산돼요.')
-    : (isShort ? '진입 구간이 좁아 보통 한 번에 매수해요.' : '고른 금액 전부를 한 번에 매수해요.');
+  const stepBox = 'margin-top:9px;padding:10px 11px;border-radius:14px;background:var(--card);border:1px solid rgba(128,128,128,.22)';
+
   return `
-    <details ${_buySetupOpen ? 'open' : ''} ontoggle="_buySetupOpen=this.open" style="margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
-      <summary style="font-size:13px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.4">
-        <span>${sumTxt}${insufficient ? ` <span style="color:var(--red)">· ⚠️ 예수금 부족</span>` : ''}</span>
-        <span style="font-size:11.5px;color:var(--quiet);font-weight:600;flex-shrink:0">▾</span>
-      </summary>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;font-size:12.5px;color:var(--quiet);line-height:1.5">
-        <span>💰 내 시드</span>
-        <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="내 투자 시드 (만 원)" style="width:86px;padding:5px 7px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);text-align:right;font:800 13.5px Pretendard,sans-serif;min-height:34px" />만 원
-        <span style="margin-left:auto">남은 모의 예수금 ${fmtMan(availCash)}${insufficient ? ` · <span style="color:var(--red);font-weight:800">⚠️ 남은 예수금보다 커요</span>` : ''}</span>
+    <div id="semi-order-panel" style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(128,128,128,.28)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="font-size:15.5px;font-weight:900">⚡ 반자동 주문</div>
+        <span class="badge b-warn" style="font-size:11px;padding:4px 8px">서버 연결 전 · 모의 연습 가능</span>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
-        ${pctBtns}
-        <span class="chip ${isCustom?'active':''}" style="font-size:13px;padding:5px 9px;min-height:40px;font-weight:800;display:inline-flex;align-items:center;gap:4px;cursor:default">직접
-          <input type="number" inputmode="numeric" min="1" step="10" value="${c.custom || ''}" placeholder="만 원" onchange="saveBuyCfg({pct:0, custom: parseFloat(this.value)||0})" aria-label="직접 금액 (만 원)" style="width:74px;padding:6px 7px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right;font:800 13.5px Pretendard,sans-serif;min-height:32px" />
-          <span style="font-size:12px;color:var(--quiet)">만 원</span>
-        </span>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.45;margin-top:3px">내가 타점을 고르고 → 얼마 넣을지 정하고 → 익절·손절을 체크하면, 서버가 주문·익절·손절을 챙겨줘요.</div>
+
+      <div id="semi-step1" style="${stepBox}">
+        <div style="font-size:13.5px;font-weight:900;margin-bottom:7px">1️⃣ 타점 고르기 <span style="font-size:11.5px;font-weight:700;color:var(--quiet)">· ${_semiModeLabel(mode)} 기준</span></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${optBtns}</div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${splitBtns}</div>
-      <div style="font-size:12px;color:var(--quiet);margin-top:6px;line-height:1.4">${split ? `${splitLine} · ` : ''}${splitHelp}</div>
-    </details>`;
+
+      <div id="semi-step2" style="${stepBox}">
+        <div style="font-size:13.5px;font-weight:900;margin-bottom:7px">2️⃣ 금액 정하기</div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--quiet);line-height:1.5">
+          <span>💰 내 시드</span>
+          <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="내 투자 시드 (만 원)" style="width:86px;padding:5px 7px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);text-align:right;font:800 13.5px Pretendard,sans-serif;min-height:36px" />만 원
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px">${pctBtns}${customBox}</div>
+        <div style="font-size:12px;color:var(--quiet);margin-top:7px;line-height:1.45">총 <strong style="color:var(--text)">${fmtMan(alloc)}</strong>${allocBreak ? ` (${allocBreak})` : ''} · 남은 모의 예수금 ${fmtMan(availCash)}${insufficient ? ` · <span style="color:var(--red);font-weight:800">⚠️ 남은 예수금보다 커요</span>` : ''}</div>
+      </div>
+
+      <div id="semi-step3" style="${stepBox}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:7px">
+          <div style="font-size:13.5px;font-weight:900">3️⃣ 익절 · 손절 체크</div>
+          ${hasExplicit ? `<button type="button" class="chip" style="font-size:11.5px;padding:5px 9px;min-height:34px;font-weight:800" onclick="saveSemiOrder({tp:'',sl:''})">↺ 모드 기본값</button>` : ''}
+        </div>
+        <div style="font-size:12px;font-weight:800;color:var(--quiet);margin-bottom:5px">✂️ 익절 방식</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${tpChips}</div>
+        <div style="font-size:11.5px;color:var(--quiet);margin-top:5px;line-height:1.4">${SEMI_TP_DESC[tpMode] || ''}</div>
+        <div style="font-size:12px;font-weight:800;color:var(--quiet);margin:9px 0 5px">🛡️ 손절 방식</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${slChips}</div>
+        <div style="font-size:11.5px;color:var(--quiet);margin-top:5px;line-height:1.4">${SL_DESC[slMode] || ''}</div>
+      </div>
+
+      <div id="semi-step4" style="${stepBox}">
+        <div style="font-size:13.5px;font-weight:900;margin-bottom:7px">4️⃣ 주문 실행</div>
+        <div style="font-size:12px;color:var(--text);background:var(--fill);border-radius:10px;padding:8px 10px;line-height:1.5;margin-bottom:8px">
+          주문 요약: <strong>${optLabel}</strong> ${priceTxt}<br>${amtTxt}${allocBreak ? ` (${allocBreak})` : ''} · 익절 <strong>${SEMI_TP_LABELS[tpMode]}</strong> · 손절 <strong>${SEMI_SL_LABELS[slMode]}</strong>
+        </div>
+        <button type="button" id="semi-paper-btn" onclick="placeSemiPaperOrder()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:12px 10px;min-height:48px;font:900 14.5px Pretendard,sans-serif;border-radius:14px;background:var(--key);color:var(--on-key);cursor:pointer">🎮 모의 연습으로 반자동 주문 걸기</button>
+        <button type="button" id="semi-live-btn" disabled aria-disabled="true" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:11px 10px;min-height:44px;margin-top:7px;font:800 13px Pretendard,sans-serif;border-radius:14px;background:var(--fill);color:var(--text);opacity:.55;cursor:not-allowed">⚡ 실전 반자동 주문 (서버 연결 준비 중)</button>
+        <div style="font-size:11.5px;color:var(--quiet);margin-top:5px;line-height:1.4">오라클 무료 서버가 연결되면 이 버튼이 <strong>업비트 · 빗썸 실전 반자동 주문</strong>으로 바로 연결돼요. 지금은 위 모의 연습 버튼으로 똑같이 연습할 수 있어요.</div>
+      </div>
+
+      <div id="paper-action-msg" style="font-size:12.5px;color:var(--green);margin-top:8px;font-weight:700;line-height:1.45"></div>
+      <label style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
+        <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${mode}', this.checked)" style="width:20px;height:20px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
+        <div style="flex:1;min-width:0">
+          <div style="font-size:14px;font-weight:800">${isLockedHere ? `☑️ ${modeNames[mode]} 진입 완료 · 내 보유에 고정 저장됨 (${lm.lockedAt || ''})` : `☐ ${modeNames[mode]} 포지션 진입 완료 (내 보유로 넘기기)`}</div>
+          <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.4">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : '체크하면 지금 시점의 진입가·손절가·익절 목표가가 그대로 고정 저장돼요.'}</div>
+          ${otherLockedNote}
+        </div>
+      </label>
+      <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('paper')">🎮 모의매매 연습장 보러가기</button>
+    </div>`;
+}
+function placeSemiPaperOrder(){
+  if(!lastData || !currentQuery) return;
+  const msgEl = document.getElementById('paper-action-msg');
+  const setMsg = (txt, color) => { if(msgEl){ msgEl.style.color = color || 'var(--green)'; msgEl.innerHTML = txt; } };
+  const mode = currentMode;
+  const semi = loadSemiOrder();
+  const opt = _semiEntryOpt(semi);
+  const totalAlloc = computeBuyAlloc();
+  if(!(totalAlloc > 0)){
+    setMsg('매수 금액이 0원이에요. 2️⃣ 금액 정하기에서 비중(%)이나 직접 금액(만 원)을 정해 주세요.', 'var(--red)');
+    return;
+  }
+  const tiers = _semiOrderTiers(mode, opt);
+  if(tiers.some(t => !(t.price > 0))){
+    setMsg('타점 가격을 불러오지 못했어요. 잠시 후 새로고침해서 다시 걸어 주세요.', 'var(--red)');
+    return;
+  }
+  const t = _semiOrderTargets(mode, opt);
+  const cur = Number(lastData.price_display || 0);
+  const st = loadPaperState();
+  const reserved = (st.pending || []).reduce((s, x) => s + Number(x.alloc || 0), 0);
+  const availCash = Math.max(0, Number(st.cash || 0) - reserved);
+  if(availCash < totalAlloc){
+    setMsg(`예수금(예약 포함)이 부족해요! 필요 ${fmtMan(totalAlloc)} · 남은 모의 예수금 ${fmtMan(availCash)}`, 'var(--red)');
+    return;
+  }
+  if(st.pending.some(x => x.query === currentQuery)){
+    setMsg('이미 이 종목 예약 주문이 걸려 있어요! (🎮 모의매매 연습장에서 예약취소 후 다시 걸어 주세요)', 'var(--warn)');
+    return;
+  }
+  if(cur > 0 && t.tp > 0 && cur >= t.tp * 0.997){
+    setMsg(`⏭️ 이미 목표 익절가(${fmtHoldPrice(t.tp, lastData.currency)})까지 올라서 이번 타점은 지나갔어요. 눌림 자리 다시 나오면 걸어 보세요!`, 'var(--warn)');
+    return;
+  }
+  const tpMode = (semi.tp && TP_MODES.some(x => x.id === semi.tp)) ? semi.tp : getDefaultTpModeFor(mode);
+  const slMode = (semi.sl && STOP_MODES.some(x => x.id === semi.sl)) ? semi.sl : getDefaultStopModeFor(mode);
+  const allocs = _semiAllocs(totalAlloc, tiers);
+  const now = Date.now();
+  let filledCnt = 0, filledAmt = 0, pendCnt = 0, pendAmt = 0;
+  tiers.forEach((tr, i) => {
+    const alloc = allocs[i];
+    if(!(alloc > 0)) return;
+    if(cur > 0 && (opt === 'now' || cur <= tr.price)){
+      const safeStop = (t.stop > 0 && t.stop < cur) ? t.stop : cur * 0.985;
+      const safeTp = (t.tp > cur) ? t.tp : cur * 1.015;
+      _paperMergeOpen(st, currentQuery, alloc, cur, { ...t, stop: safeStop, tp: safeTp }, tpMode, 'semi', slMode, tr.label);
+      st.cash -= alloc;
+      filledCnt++; filledAmt += alloc;
+    } else {
+      st.pending.push({
+        id: now + i, query: currentQuery, name: lastData.name, kind: lastData.kind,
+        currency: lastData.currency || 'KRW', mode, modeLabel: t.label,
+        alloc, targetEntry: tr.price, stop: t.stop, tp: t.tp, tp2: t.tp2 || 0,
+        tier: (opt === 'split') ? (tr.tier || (i + 1)) : 0,
+        tpMode, stopMode: slMode, entryLabel: tr.label,
+        entryKind: 'semi', totalAlloc, createdAt: _paperTime(), createdTs: now
+      });
+      pendCnt++; pendAmt += alloc;
+    }
+  });
+  savePaperState(st);
+  const labelTxt = tiers.map(tr => `${tr.label} ${fmtHoldPrice(tr.price, lastData.currency)}`).join(' · ');
+  const modeTxt = `익절 ${SEMI_TP_LABELS[tpMode]} · 손절 ${SEMI_SL_LABELS[slMode]}`;
+  if(filledCnt && pendCnt){
+    setMsg(`🎯 <strong>${lastData.name}</strong> 반자동 모의 주문 완료! 현재가라 <strong>${filledCnt}건 ${fmtMan(filledAmt)} 바로 체결</strong>, 나머지 <strong>${pendCnt}건 ${fmtMan(pendAmt)}</strong>은 타점에 예약했어요.<br>${labelTxt} · ${modeTxt}`, 'var(--green)');
+  } else if(filledCnt){
+    setMsg(`🎮 <strong>${lastData.name}</strong> 반자동 모의 주문 체결! ${labelTxt} · <strong>${fmtMan(filledAmt)}</strong><br>${modeTxt} 기준으로 모의매매 연습장이 익절·손절을 챙겨줘요.`, 'var(--green)');
+  } else {
+    setMsg(`🎯 <strong>${lastData.name}</strong> 반자동 모의 주문 예약 완료! ${labelTxt}에 닿으면 <strong>${fmtMan(pendAmt)}</strong> 체결돼요.<br>${modeTxt} 기준으로 익절·손절을 챙겨줘요.`, 'var(--green)');
+  }
 }
 
 function renderPlanBox(){
@@ -1311,28 +1506,7 @@ function renderPlanBox(){
       ${scHtml}`;
   }
 
-  const lm = getLockedMeta(currentQuery);
-  const isLockedHere = !!(lm && lm.locked && lm.mode === currentMode);
-  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
-  const otherLockedNote = (lm && lm.locked && lm.mode !== currentMode)
-    ? `<div style="font-size:12px;color:var(--warn);margin-top:3px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
-    : '';
-  box.innerHTML += `
-    <label style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
-      <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${currentMode}', this.checked)" style="width:20px;height:20px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
-      <div style="flex:1;min-width:0">
-        <div style="font-size:14px;font-weight:800">${isLockedHere ? `☑️ ${modeNames[currentMode]} 진입 완료 · 내 보유에 고정 저장됨 (${lm.lockedAt || ''})` : `☐ ${modeNames[currentMode]} 포지션 진입 완료 (내 보유로 넘기기)`}</div>
-        <div style="font-size:12.5px;color:var(--quiet);margin-top:2px;line-height:1.4">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : '체크하면 지금 시점의 진입가·손절가·익절 목표가가 그대로 고정 저장돼요.'}</div>
-        ${otherLockedNote}
-      </div>
-    </label>
-    ${renderBuySetupHtml()}
-    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-      <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="reservePaperPractice()">${_buyBtnLabel('reserve')}</button>
-      <button class="chip" style="flex:1;min-width:140px;padding:10px;font-weight:800;border-radius:12px" onclick="buyPaperPracticeNow()">${_buyBtnLabel('now')}</button>
-    </div>
-    <button class="chip" style="display:block;width:100%;text-align:center;margin-top:8px;padding:10px;font-weight:800;border-radius:12px" onclick="switchCat('paper')">🎮 모의매매 연습장 보러가기</button>
-    <div id="paper-action-msg" style="font-size:12.5px;color:var(--green);margin-top:6px;font-weight:700"></div>`;
+  box.innerHTML += renderSemiOrderHtml();
 }
 
 function getLockedMeta(q){
@@ -1391,8 +1565,8 @@ function toggleModePosition(mode, isChecked){
     lockedStop: z.stop || null,
     lockedTp1: tp1,
     lockedTp2: tp2,
-    stopMode: getDefaultStopModeFor(mode),
-    tpMode: getDefaultTpModeFor(mode),
+    stopMode: loadSemiOrder().sl || getDefaultStopModeFor(mode),
+    tpMode: loadSemiOrder().tp || getDefaultTpModeFor(mode),
     peakPrice: Number(entryVal) || 0,
     raisedStop: 0,
     raisedReason: '',
@@ -3414,12 +3588,11 @@ function renderHoldSettingsBox(){
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div style="font-size:14px;font-weight:800">🛡️ 새로 담는 종목 기본 손절·익절</div>
-        <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;font-weight:800" onclick="switchCat('auto');setTimeout(focusAutoSettings, 80);">⚙️ 자동매매 · 전략 설정에서 바꾸기</button>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);margin-top:6px;line-height:1.5">
         🔥단타: <strong>${stopModeInfo(getDefaultStopModeFor('day')).icon} ${stopModeInfo(getDefaultStopModeFor('day')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('day')).icon} ${tpModeInfo(getDefaultTpModeFor('day')).short}</strong><br>
         🌊스윙·🏔️장기: <strong>${stopModeInfo(getDefaultStopModeFor('swing')).icon} ${stopModeInfo(getDefaultStopModeFor('swing')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('swing')).icon} ${tpModeInfo(getDefaultTpModeFor('swing')).short}</strong><br>
-        새로 담는 종목에 위 방식이 자동으로 들어가요. 종목마다 카드 안에서 따로 바꿀 수 있어요.
+        새로 담는 종목에 위 방식이 기본으로 들어가요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 종목마다 익절·손절 방식을 바꿀 수 있어요.
       </div>
     </div>`;
 }
@@ -3522,7 +3695,7 @@ function _getPaperTargets(mode){
   const tp = Number(z.tp || z.tp1 || entry * 1.02);
   return { entry, stop, tp, tp2: 0, label: mode === 'scalp' ? '⚡ 초단타' : '🔥 단타' };
 }
-function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind){
+function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind, stopMode, entryLabel){
   const px = Number(price);
   const ex = st.open.find(x => x.query === query);
   if(ex){
@@ -3533,6 +3706,8 @@ function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind){
     ex.lastPrice = px;
     ex.tiers = (ex.tiers || 1) + 1;
     if(!ex.stop && t && Number(t.stop) > 0) ex.stop = Number(t.stop);
+    if(!ex.stopMode && stopMode) ex.stopMode = stopMode;
+    if(!ex.tpMode && tpMode) ex.tpMode = tpMode;
     return ex;
   }
   const sn = _paperSnap(lastData);
@@ -3541,6 +3716,7 @@ function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind){
     query, name: lastData.name, kind: lastData.kind,
     currency: lastData.currency || 'KRW', mode: currentMode, modeLabel: (t && t.label) || '',
     alloc, entry: px, stop: Number(t.stop), tp: Number(t.tp), tp2: Number(t.tp2 || 0) || 0, tpMode: tpMode || '',
+    stopMode: stopMode || '', entryLabel: entryLabel || '',
     entryKind: entryKind || 'auto',
     lastPrice: px, entryTime: _paperTime(), tiers: 1,
     signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
@@ -3751,6 +3927,55 @@ function resetPaperPractice(){
   renderPaperPractice(false);
   renderPaperJournal();
 }
+// 고른 손절 방식(🌊 파동·🎯 목표 코앞·📈 고점 대비 %·🔒 본절만·📌 처음 그대로)대로 모의 보유의 손절선을 올린다
+function _paperRaiseStop(pos, cur, d){
+  const mode = pos.mode;
+  const stm = STOP_MODES.some(m => m.id === pos.stopMode) ? pos.stopMode : getDefaultStopModeFor(mode);
+  const tpm = pos.tpMode || (pos.tp2 ? 'split' : 'tp1_all');
+  const avg = Number(pos.entry) || 0;
+  const curKind = pos.currency || 'KRW';
+  const baseStop = Number(pos.stop || 0);
+  const prevPeak = Number(pos.peakPrice || 0) || 0;
+  let stop = baseStop, why = '', peak = prevPeak;
+  if(!(cur > 0) || !(avg > 0) || stm === 'fixed') return { stop, why, stopMode: stm, peak, changed: false };
+  const tp1 = Number(pos.tp) || 0;
+  const raise = (cand, reason) => {
+    const c = roundStopVal(cand, curKind);
+    if(isFinite(c) && c > stop){ stop = c; why = reason; }
+  };
+  if(stm === 'near_tp'){
+    if(tp1 > avg && cur >= avg + (tp1 - avg) * 0.75){
+      raise(Math.max(avg * 1.002, avg + (tp1 - avg) * 0.10), '목표 코앞 보호');
+    }
+  } else if(stm === 'pct'){
+    peak = Math.max(peak, cur);
+    if(cur >= avg && peak > 0){
+      const drop = trailDropPct(mode);
+      raise(peak * (1 - drop / 100), `고점 대비 -${drop}%`);
+    }
+  } else {
+    const triggered = (tp1 > 0 && cur >= tp1) || cur >= avg * 1.03;
+    if(triggered){
+      const be = roundStopVal(avg * 1.002, curKind);
+      if(stm === 'breakeven'){
+        raise(be, '본절 잠금');
+      } else {
+        raise(be, '본절 잠금');
+        const tsl = getTsl(d, trailKeyForMode(mode));
+        if(tsl && tsl.price > stop && tsl.price < cur * 0.998) raise(tsl.price, `${tsl.label || '지지선'} 따라 상향`);
+      }
+    }
+  }
+  if(tpm === 'hold_trail'){
+    const trig = (tp1 > 0 && cur >= tp1) || cur >= avg * 1.03;
+    if(trig){
+      raise(roundStopVal(avg * 1.002, curKind), '본절 잠금');
+      const tsl = getTsl(d, trailKeyForMode(mode));
+      if(tsl && tsl.price > stop && tsl.price < cur * 0.998) raise(tsl.price, `${tsl.label || '지지선'} 따라 상향`);
+    }
+  }
+  return { stop, why, stopMode: stm, peak, changed: stop !== baseStop || peak !== prevPeak };
+}
 async function syncPaperPracticePrices(qMap){
   const st = loadPaperState();
   const queries = [...new Set([...st.pending.map(x=>x.query), ...st.open.map(x=>x.query)])];
@@ -3812,6 +4037,7 @@ async function syncPaperPracticePrices(qMap){
           query: pd.query, name: pd.name, kind: pd.kind, currency: pd.currency,
           mode: pd.mode, modeLabel: pd.modeLabel, alloc: pd.alloc,
           entry: cur, stop: pd.stop, tp: pd.tp, tp2: pd.tp2 || 0, tpMode: pd.tpMode || '',
+          stopMode: pd.stopMode || '', entryLabel: pd.entryLabel || '',
           entryKind: pd.entryKind || 'auto',
           lastPrice: cur, entryTime: _paperTime(), tiers: 1,
           signalTone: sn.signalTone, trendTone: sn.trendTone, isSmallCap: sn.isSmallCap, entryHour: sn.entryHour
@@ -3836,18 +4062,15 @@ async function syncPaperPracticePrices(qMap){
       notifyAlert(`⏰ 오래 들고 있어요 · ${pos.name}`, `${ov} (본전·목표 근처면 정리해 보세요)`);
     }
     const tpm = pos.tpMode || (pos.tp2 ? 'split' : 'tp1_all');
+    const sr = _paperRaiseStop(pos, cur, d);
+    if(sr.changed){
+      if(sr.stop !== Number(pos.stop || 0)){ pos.stop = sr.stop; changed = true; }
+      if(sr.peak !== (Number(pos.peakPrice || 0) || 0)){ pos.peakPrice = sr.peak; changed = true; }
+      if(sr.why) pos.raisedReason = sr.why;
+    }
     let reason = null, exitFrac = 1;
     if(tpm === 'hold_trail'){
-      const trig = (pos.tp > 0 && cur >= pos.tp) || cur >= pos.entry * 1.03;
-      let newStop = Number(pos.stop || 0);
-      if(trig){
-        const be = roundStopVal(pos.entry * 1.002, pos.currency);
-        if(be > newStop) newStop = be;
-        const tsl = getTsl(d, trailKeyForMode(pos.mode));
-        if(tsl && tsl.price > newStop && tsl.price < cur * 0.998) newStop = tsl.price;
-      }
-      if(newStop > Number(pos.stop || 0)){ pos.stop = newStop; changed = true; }
-      if(cur <= pos.stop) reason = '자동 손절(보호선)';
+      if(cur <= pos.stop) reason = pos.raisedReason ? '자동 손절(보호선)' : '자동 손절';
     } else if(tpm === 'split' && pos.tp2 > 0 && !pos.tp1Done){
       if(cur >= pos.tp){ reason = '자동 익절(1차 절반)'; exitFrac = 0.5; }
       else if(cur <= pos.stop) reason = '자동 손절';
@@ -4021,6 +4244,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
           <div style="min-width:0;flex:1" onclick="openFromHold('${p.query}','${p.kind}')">
             <div style="font-size:14px;font-weight:800">${p.name} <span class="badge b-warn">${p.modeLabel}</span>${p.tier ? ` <span class="badge b-neu">${p.tier}차 ${Math.round(p.alloc / Math.max(1, p.totalAlloc || p.alloc) * 100)}%</span>` : ''}</div>
             <div style="font-size:12.5px;color:var(--quiet)">목표 매수가 ${fmtHoldPrice(p.targetEntry, p.currency)} 이하 닿으면 ${fmtMan(p.alloc)} 자동매수</div>
+            <div style="font-size:12px;color:var(--quiet)">익절 ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).short} · 손절 ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).icon} ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).short}</div>
           </div>
           <button class="chip" onclick="cancelPaperPending(${p.id})">예약취소</button>
         </div>`).join('') + `</div>`;
@@ -4042,7 +4266,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
         return `
         <div class="pick-btn" style="cursor:default">
           <div style="min-width:0;flex:1" onclick="openFromHold('${p.query}','${p.kind}')">
-            <div style="font-size:14px;font-weight:800">${p.name} <span class="badge b-neu">${p.modeLabel}</span> <span class="badge b-neu">${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).short}</span></div>
+            <div style="font-size:14px;font-weight:800">${p.name} <span class="badge b-neu">${p.modeLabel}</span> <span class="badge b-neu">${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).short}</span>${p.stopMode ? ` <span class="badge b-neu">${stopModeInfo(p.stopMode).icon} ${stopModeInfo(p.stopMode).short}</span>` : ''}</div>
             <div style="font-size:12.5px;color:var(--quiet)">진입 ${fmtHoldPrice(p.entry, p.currency)} → 현재 ${fmtHoldPrice(cur, p.currency)}${p.tiers > 1 ? ` · ${p.tiers}차 분할 평단` : ''}</div>
             <div style="font-size:12px;color:var(--quiet)">익절 ${fmtHoldPrice(p.tp, p.currency)}${p.tp1Done ? ' (2차)' : ''}${posTp2Txt(p)} · 손절 ${fmtHoldPrice(p.stop, p.currency)}</div>
             ${ovHtml}
@@ -4104,7 +4328,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
   }
 
   if(!st.pending.length && !st.open.length && !st.closed.length){
-    html += `<div style="font-size:13px;color:var(--quiet);padding:8px 0">아직 연습 매수한 종목이 없어요. 아무 종목 화면에서 <strong>🎯 타점 오면 자동 모의매수</strong> 또는 <strong>🎮 지금 바로 모의매수</strong>를 눌러 보세요!</div>`;
+    html += `<div style="font-size:13px;color:var(--quiet);padding:8px 0">아직 연습 매수한 종목이 없어요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 타점·금액을 고르고 <strong>🎮 모의 연습으로 반자동 주문 걸기</strong>를 눌러 보세요!</div>`;
   }
   box.innerHTML = html;
 }

@@ -7805,7 +7805,7 @@ function chPanel(){
   chRenderSupply();
 }
 // ── 📊 차트 탭 주문 버튼 (2026-12-28): 타점 프로 차트처럼 1줄 2개 ─────────────────────────
-//    🎯 매수 타점 걸기 ⭐ 추천 (1·2차 타점 중 추천 자리) · ⚡ 지금 가격으로 걸기 (현재가)
+//    🎯 매수 타점 걸기 ⭐ 추천 (1·2차 타점 중 추천 자리) · ⚡ 지금 가격으로 사기 (현재가)
 //    누르면 확인 창(금액 고르기) → 종목 화면 ⚡ 반자동 주문과 같은 모의매매 연습장 주문(hyodo_paper_v1)으로 걸린다
 let _chOrdKind = '';
 let _chOrdCtxKey = '';
@@ -7866,7 +7866,7 @@ function _chRenderOrderBar(){
   bar.innerHTML =
     '<div class="ch-obtns">' +
       '<button type="button" class="ch-obtn" id="chBtnZone" onclick="chartOrderTap(\'zone\')"' + (canZone ? '' : ' disabled') + '>🎯 매수 타점 걸기' + (hasRec ? ' <span class="ch-recb">⭐ 추천</span>' : '') + '</button>' +
-      '<button type="button" class="ch-obtn ghost" id="chBtnNow" onclick="chartOrderTap(\'now\')"' + (canNow ? '' : ' disabled') + '>⚡ 지금 가격으로 걸기</button>' +
+      '<button type="button" class="ch-obtn ghost" id="chBtnNow" onclick="chartOrderTap(\'now\')"' + (canNow ? '' : ' disabled') + '>⚡ 지금 가격으로 사기</button>' +
     '</div>' +
     '<div class="ch-obnote" id="chOrderNote">' + note + '</div>';
   if(A && canZone && _chOrdPrefetchKey !== key){
@@ -7889,7 +7889,7 @@ function _chOrdConfirmHtml(kind){
     const on = Math.abs(Number(alloc) - m * 10000) < 1;
     return '<button type="button" class="chip' + (on ? ' active' : '') + '" style="font-size:13px;padding:7px 10px;min-height:38px;font-weight:800" onclick="chartOrderAmt(' + m + ')">' + m + '만</button>';
   }).join('');
-  const title = (kind === 'now') ? '⚡ 지금 가격으로 걸기 확인' : '🎯 매수 타점 걸기 확인';
+  const title = (kind === 'now') ? '⚡ 지금 가격으로 사기 확인' : '🎯 매수 타점 걸기 확인';
   return '<div class="ch-oconfirm" id="chOrderConfirm">' +
     '<div class="ch-oconfirm-h">' + title + ' · ' + _escHtml(CH.name || CH.q) + ' <span style="font-weight:700;color:var(--quiet);font-size:12px">' + _chOrdTfLabel(mode) + ' 기준</span></div>' +
     '<div class="ch-oconfirm-row"><span class="k">' + ((kind === 'now') ? '현재가' : '선택 타점') + '</span><span class="v">' + ((kind === 'now') ? '현재가' : ((pick.isRec ? '⭐ 추천 · ' : '') + pick.label)) + '</span><b>' + fmtHoldPrice(pick.price, CH.cur) + '</b></div>' +

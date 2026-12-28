@@ -2409,6 +2409,28 @@ function _sumSupplySentence(d, mk){
   if(mv <= -12) return '지금은 파는 힘이 더 센 편이에요.';
   return '지금은 사는 힘과 파는 힘이 비슷한 편이에요.';
 }
+// 현재 타점 다음 단계 타점 라벨 — '신호 없이 밀리면 ○○까지 기다리세요' 안내용 (2026-12-28)
+//  · 단타: 1차 타점 다음은 2차 타점(zones.buy2 또는 매수존 하단 entry_min)
+//  · 스윙·장기: 1차 → 2차(buy2) → 3차(buy3, 있을 때)
+function _sumNextTierLabel(d, mk, label){
+  const k = _timingNormMode(mk);
+  const m = (d && d.modes && (d.modes[k] || d.modes.swing_long || d.modes.long || d.modes.day)) || {};
+  const z = m.zones || {};
+  const lab = String(label || '');
+  if(k === 'day'){
+    if(lab === '1차 타점'){
+      const eMax = Number(z.entry_max || z.entry || 0);
+      const eMin = Number(z.entry_min || z.entry || 0);
+      const b2 = Number(z.buy2 || 0);
+      if(b2 > 0 || (eMin > 0 && (!(eMax > 0) || eMin < eMax))) return '2차 타점';
+    }
+    if(lab === '2차 타점' && Number(z.buy3 || 0) > 0) return '3차 타점';
+    return '';
+  }
+  if(lab === '1차 타점' && Number(z.buy2 || 0) > 0) return '2차 타점';
+  if(lab === '2차 타점' && Number(z.buy3 || 0) > 0) return '3차 타점';
+  return '';
+}
 function _sumBlocksHtml(es, d){
   es = es || {};
   const items = [
@@ -2422,23 +2444,40 @@ function _sumBlocksHtml(es, d){
     const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     const sigHtml = _sigPillHtml(s.signal);
-    const sup = _anSupModeData(d, mk);
     const ts = _sumTimingState(d, mk);
     const supSent = _sumSupplySentence(d, mk);
     let para = s.desc || (s.title ? '' : (s.text || ''));
-    if(sup){
-      if(ts && ts.state === 'entry'){
-        para = '🟢 지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
-      } else {
-        const tail = [];
-        if(supSent) tail.push(supSent);
-        if(ts && ts.state === 'in-zone' && !s.signal) tail.push('지금은 ' + ts.label + ' 안이에요. 반등 신호가 확실하게 뜨는지 지켜보세요.');
-        else if(ts && ts.state === 'wait' && !s.signal) tail.push('지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.');
-        if(tail.length){
-          const base = String(para || '').trim();
-          const dot = (base && !/[.!?…~]$/.test(base)) ? '.' : '';
-          para = base + dot + ' ' + tail.join(' ');
-        }
+    // 2026-12-28 모순 수정: 🟢 진입 타이밍 문구는 '실제 매수 신호일 때만' 붙인다.
+    //  · 단타처럼 s.signal 카운트(예: 1/3개)가 있는 카드: s.signal.type === 'bull' 일 때만 🟢 진입 타이밍
+    //  · 🟡 곧 신호 임박 / ⏳ 아직 대기 / 주의(warn)인데 타점 안이면 🟢 대신 🟡 안내 + '신호 없이 밀리면 다음 타점까지' 대안
+    //  · 스윙·장기(신호 카운트 없음): 타점 안 + 이 묶음이 매수 우세(s.type === 'bull')일 때만 🟢, 아니면 대기 + 다음 타점(2차) 안내
+    const hasSigCount = !!(s.signal && s.signal.text);
+    const sigBull = !!(s.signal && s.signal.type === 'bull');
+    const inZone = !!(ts && (ts.state === 'entry' || ts.state === 'in-zone'));
+    const trueEntry = !!(inZone && (hasSigCount ? sigBull : s.type === 'bull'));
+    const nxtLbl = _sumNextTierLabel(d, mk, ts && ts.label);
+    if(trueEntry){
+      para = '🟢 지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
+    } else if(inZone && hasSigCount){
+      const warnFired = /^\s*🟢/.test(String((s.signal && s.signal.text) || ''));
+      const waitTxt = nxtLbl ? (nxtLbl + '까지 기다리세요.') : '손절선을 꼭 지키세요.';
+      const lead = warnFired
+        ? ('🟡 지금 ' + ts.label + ' 안이에요! 반등 신호가 떴어도 조심할 부분이 있으니 무리하지 말고, 밀리면 ' + waitTxt)
+        : ('🟡 지금 ' + ts.label + ' 안이에요! 아직 반등 신호를 기다리는 중이고, 신호 없이 밀리면 ' + waitTxt);
+      para = lead + (supSent ? ' ' + supSent : '') + ' ' + para;
+    } else {
+      const tail = [];
+      if(supSent) tail.push(supSent);
+      if(inZone && !hasSigCount){
+        const holdTxt = nxtLbl ? (nxtLbl + '까지 지켜보세요.') : '손절선을 꼭 지키세요.';
+        tail.push('지금은 ' + ts.label + ' 안이에요. 반등 신호가 맞물릴 때까지 기다리고, 신호 없이 밀리면 ' + holdTxt);
+      } else if(ts && ts.state === 'wait' && !hasSigCount){
+        tail.push('지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.');
+      }
+      if(tail.length){
+        const base = String(para || '').trim();
+        const dot = (base && !/[.!?…~]$/.test(base)) ? '.' : '';
+        para = base + dot + ' ' + tail.join(' ');
       }
     }
     return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
@@ -8140,11 +8179,24 @@ function timingNowStatusHtml(d, mode){
   if(!d) return '';
   const ts = _sumTimingState(d, mode);
   if(!ts) return '';
-  if(ts.state === 'entry'){
+  // 2026-12-28 모순 수정: 🟢 진입 타이밍은 '실제 매수 신호'일 때만 — 단타 신호 카운트(s.signal)가 🟡/⏳/주의(warn)면 타점 안이어도 🟡 대기 안내
+  const mk = _timingNormMode(mode);
+  const es = (d && d.easy_signals) || {};
+  const sm = mk === 'day' ? (es.summary_short || {}) : (mk === 'swing' ? (es.summary_swing || {}) : (es.summary_long || {}));
+  const sig = sm.signal || null;
+  const hasSigCount = !!(sig && sig.text);
+  const trueEntry = !!(ts.state === 'entry' && (hasSigCount ? sig.type === 'bull' : sm.type === 'bull'));
+  if(trueEntry){
     return `<div id="timing-now-status" data-state="entry" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">🟢 지금 ${_escHtml(ts.label)} 안이에요! ${_escHtml(ts.why || '상승 신호가 떴어요')} → 지금이 진입 타이밍이에요.</div>`;
   }
-  if(ts.state === 'in-zone'){
-    return `<div id="timing-now-status" data-state="in-zone" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--amber)">🟡 지금 ${_escHtml(ts.label)} 안이에요. 아직 상승 신호를 기다리는 중이에요 — 신호가 뜨면 바로 알려드려요.</div>`;
+  if(ts.state === 'entry' || ts.state === 'in-zone'){
+    const nxt = _sumNextTierLabel(d, mk, ts.label);
+    const hold = nxt ? (nxt + '까지 기다리세요.') : '손절선을 꼭 지키세요.';
+    const warnFired = !!(hasSigCount && /^\s*🟢/.test(String(sig.text || '')));
+    const msg = warnFired
+      ? ('🟡 지금 ' + _escHtml(ts.label) + ' 안이에요. 반등 신호가 떴지만 조심할 부분이 있어요 — 밀리면 ' + _escHtml(hold))
+      : ('🟡 지금 ' + _escHtml(ts.label) + ' 안이에요. 아직 상승 신호를 기다리는 중이에요 — 신호 없이 밀리면 ' + _escHtml(hold));
+    return `<div id="timing-now-status" data-state="in-zone" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--amber)">${msg}</div>`;
   }
   if(ts.below){
     return `<div id="timing-now-status" data-state="wait" style="font-size:13.5px;font-weight:800;line-height:1.5;color:var(--text)">⏳ 아직 진입 타이밍 전이에요. 지금은 ${_escHtml(ts.label)}(${ts.dTxt})보다 아래예요 — 다시 올라와 신호가 뜨면 알려드려요.</div>`;

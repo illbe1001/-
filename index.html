@@ -838,6 +838,7 @@ function mdFormat(s){
 }
 
 function switchCat(cat){
+  const prevCat = currentCat;
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
@@ -865,7 +866,10 @@ function switchCat(cat){
     if(!picksCache || !picksCache[currentPickSub]) loadPicks(false);
     else renderPicks();
   } else if(isChart){
-    chartEnsure();
+    // 📊 차트 탭: 종목 분석 화면에서 보던 종목이 있으면 그 종목의 차트를 바로 띄운다 (없을 때만 BTC·마지막 차트 종목)
+    const fromMain = ['coins','kr_stocks','us_stocks','favs'].indexOf(prevCat) >= 0;
+    const viewQ = (fromMain && lastData && currentQuery) ? String(currentQuery).trim() : '';
+    chartEnsure(viewQ);
   } else if(isHold){
     renderHoldingsView();
   } else if(isAuto){
@@ -5551,7 +5555,7 @@ function openFromPick(q, kind){
 // ---------------------------------------------------------------------------
 // 📊 차트 탭 (올인원 수급 차트 + 타점 프로·효도타점 차트 기능)
 // ---------------------------------------------------------------------------
-const CH_TFS = [['5m','5분'],['15m','15분(단타)'],['1h','1시간'],['4h','4시간'],['1d','일봉(스윙)'],['1w','주봉(장기)'],['1M','월봉']];
+const CH_TFS = [['5m','5분(빠른단타)'],['15m','15분(단타)'],['1h','1시간'],['4h','4시간'],['1d','일봉(스윙)'],['1w','주봉(장기)'],['1M','월봉']];
 const CH_TFMODE = {'5m':'day','15m':'day','1h':'day','4h':'swing','1d':'swing','1w':'long','1M':'long'};
 const CH_TFAN = {'15m':'day','1d':'swing','1w':'long'};
 const CH_TFLABEL = {'5m':'5분봉','15m':'15분봉','1h':'1시간봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉'};
@@ -7990,16 +7994,26 @@ function chartBindSearch(){
   });
 }
 
-function chartEnsure(){
+function chartEnsure(qOverride){
   chartBindSearch();
+  const wantQ = (qOverride && String(qOverride).trim()) ? String(qOverride).trim() : '';
   if(!CH.inited){
     CH.inited = true;
-    CH.q = currentQuery || 'BTC';
+    CH.q = wantQ || currentQuery || 'BTC';
     if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : (currentMode === 'day_fast' ? '5m' : '15m');
     CH._keepTf = false;
     CH.offsetRight = 0; CH.crossIdx = -1;
     _lvSaveView();
     chartLoad(false);
+    return;
+  }
+  if(wantQ && String(CH.q || '').trim().toUpperCase() !== wantQ.toUpperCase()){
+    // 보던 종목이 지금 차트 종목과 다르면 그 종목으로 바로 전환
+    CH.q = wantQ; CH.analysis = null; CH.anq = ''; CH.kr = null; CH.offsetRight = 0; CH.crossIdx = -1;
+    if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : (currentMode === 'day_fast' ? '5m' : '15m');
+    CH._keepTf = false;
+    _lvSaveView();
+    chartLoad(true);
     return;
   }
   chRenderControls();

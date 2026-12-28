@@ -1172,14 +1172,25 @@ function loadSemiOrder(){
   }catch(_){}
   return def;
 }
+const SEMI_ENTRY_SCOPE_KEY = 'hyodo_semi_entry_scope_v1';
+function _semiEntryFor(mode){ return String(currentQuery || '').trim().toUpperCase() + '|' + (mode || currentMode || 'day'); }
+function _semiScopeLoad(){
+  try{ const p = JSON.parse(localStorage.getItem(SEMI_ENTRY_SCOPE_KEY) || 'null'); return (p && typeof p === 'object') ? p : null; }catch(_){ return null; }
+}
 function saveSemiOrder(patch){
   const next = { ...loadSemiOrder(), ...patch };
   try{ localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(next)); }catch(_){}
+  // 타점 선택은 '이 종목 · 이 모드'에서 누른 경우에만 기억한다 (다른 종목·모드에서는 ⭐ 추천 타점이 기본 선택)
+  if(patch && Object.prototype.hasOwnProperty.call(patch, 'entry')){
+    try{ localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: patch.entry ? _semiEntryFor(currentMode) : '' })); }catch(_){}
+  }
   if(lastData) renderPlanBox();
 }
 function _semiEntryOpt(semi, mode){
-  if(semi && ['t1','t2','split','now'].includes(semi.entry)) return semi.entry;
-  // 2026-12-28: 기본 선택은 ⭐ 추천 배지가 붙은 타점 (예: rec.buy === 'buy2' → 2차 타점)
+  // 2026-12-28: 기본 선택은 ⭐ 추천 배지가 붙은 타점 (예: rec.buy === 'buy2' → 2차 타점).
+  //             이 종목·이 모드에서 방금 직접 고른 타점이 있으면 그 선택을 따른다.
+  const sc = _semiScopeLoad();
+  if(semi && ['t1','t2','split','now'].includes(semi.entry) && sc && sc.for === _semiEntryFor(mode)) return semi.entry;
   return _semiRecEntryOpt(mode);
 }
 function _semiModeLabel(mode){

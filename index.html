@@ -640,7 +640,7 @@ body{
     </div>
     <div class="card">
       <h3 class="sec-title">🔔 앱 내 알림 설정</h3>
-      <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin-bottom:10px">알림은 <strong style="color:var(--text)">종목 화면에서 🔔 알림을 켠 종목</strong>과 <strong style="color:var(--text)">대기·보유 주문이 걸린 종목</strong>만, 종목마다 고른 모드(<strong style="color:var(--text)">⚡ 단타 · 🌊 스윙 · 🏦 장기</strong>)에 맞춰 울려요. <strong style="color:var(--text)">☆ 즐겨찾기</strong>는 모아보기 전용이라 알림이 울리지 않아요.</div>
+      <div style="font-size:12.5px;color:var(--quiet);line-height:1.5;margin-bottom:10px">알림은 <strong style="color:var(--text)">종목 화면에서 🔔 알림을 켠 종목</strong>과 <strong style="color:var(--text)">대기·보유 주문이 걸린 종목</strong>만, 종목마다 고른 모드(<strong style="color:var(--text)">⚡ 단타 · 🌊 스윙 · 🏦 장기</strong>)에 맞춰 울려요. <strong style="color:var(--text)">☆ 즐겨찾기</strong>는 모아보기 전용이라 알림이 울리지 않아요. 보유·모의매매 중에는 파동·맥박이 하락으로 꺾이면 <strong style="color:var(--text)">정리 검토</strong>, 기준 시간이 지나도록 횡보하면 <strong style="color:var(--text)">본절 손절로 옮겨 지켜보기</strong>를 알려드려요.</div>
       <div class="row-list">
         <label class="row-item" style="cursor:pointer">
           <span class="row-l">🎯 타점 도달<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">1·2·3차 타점 구간에 들어왔을 때</small></span>
@@ -655,7 +655,7 @@ body{
           <input type="checkbox" id="al-rebound" data-alert-kind="rebound" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">⚡ 내 주문·보유<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">체결 · 익절/손절 · 대기 자동 취소</small></span>
+          <span class="row-l">⚡ 내 주문·보유<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">체결 · 익절/손절 · 대기 자동 취소 · 파동·맥박 하락 전환 정리 · 횡보 길어짐(본절)</small></span>
           <input type="checkbox" id="al-orders" data-alert-kind="orders" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
       </div>
@@ -5034,6 +5034,10 @@ async function syncPaperPracticePrices(qMap){
     }
   }
   st.open = stillOpen;
+  // ⚠️💓 보유 중 파동·맥박 하락 전환 → 정리 검토 · ⏳ 횡보 길어짐 → 본절 손절로 지켜보기 (⚡ 내 주문·보유 알림 ON일 때만)
+  if(stillOpen.length && _alertOn('orders')){
+    for(const pos of stillOpen){ try{ _paperHoldAlertOne(pos, fetched[pos.query]); }catch(_){} }
+  }
   if(changed){ savePaperState(st); renderPaperJournal(); }
   try{ checkTimingEntryAlerts(fetched).catch(() => {}); }catch(_){}
   return st;
@@ -9381,6 +9385,106 @@ function toggleTheme(){
     }
   }, 60000);
 })();
+
+// ── ⚠️💓 보유 중 파동·맥박 하락 전환 → 정리 검토 · ⏳ 횡보 길어짐 → 본절 손절로 지켜보기 (2026-12-28) ──
+//    모의매매 보유(hyodo_paper_v1.open)를 60초 백그라운드 감시(syncPaperPracticePrices)에서 확인한다.
+//    ⚡ 내 주문·보유 알림(_alertOn('orders'))이 켜져 있을 때만 앱 알림 + 텔레그램 outbox(hyodo_telegram_outbox_v1) 적재.
+//    · 하락 전환 = 그 포지션 모드 기준 봉의 파동(waves.m15·daily·monthly)이 bear 이거나
+//                  💓 맥박선 방향(modes[mk].corezone.pulse · +1 초록 / -1 빨강 / 0 회색)이 -1(빨강)
+//      → '⚠️ [종목] 파동·맥박 하락 전환 → 정리 검토' · 포지션별 60분 쿨다운
+//    · 단순 횡보(파동 warn/neu + 맥박선 회색 0)만으로는 하락 전환이 아니므로 알림 없음
+//    · 횡보 길어짐 = 매수 체결 후 모드별 기준 시간(단타 1h · 스윙 12h · 장기 48h, _paperCheckHours)이 지났는데
+//      아직 가격이 매수가 ±밴드(단타 1% · 스윙 3% · 장기 5%) 안에서 횡보 + 파동·맥박은 상승 방향 유지
+//      → '⏳ [종목] 횡보 길어짐 · 본절 손절로 옮겨서 지켜보기' · 포지션당 1회
+const PAPER_HOLD_FIRED_KEY = 'hyodo_hold_alert_fired_v1';
+const PAPER_REVERSAL_COOLDOWN_MS = 60 * 60000;
+function _paperDirTfLabel(wkey){
+  return wkey === 'daily' ? '일봉' : (wkey === 'monthly' ? '월봉' : (wkey === 'weekly' ? '주봉' : '15분봉'));
+}
+function _paperHoldDir(d, mode){
+  const mk = _paperModeKey(mode);
+  const isFast = (mk === 'day_fast');
+  const wkey = (mk === 'day' || isFast) ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
+  const wave = (((d && d.waves) || {})[wkey]) || {};
+  const wb = String(wave.bias || 'neu');
+  const ms = (d && d.modes) || {};
+  const mm = ms[mk] || (mk === 'day' ? ms.scalp : null) || {};
+  const cz = (mm && mm.corezone) || null;
+  const pv = cz ? Number(cz.pulse) : NaN;
+  const pulse = (pv === 1 || pv === -1 || pv === 0) ? pv : null;
+  const waveDown = (wb === 'bear'), waveUp = (wb === 'bull');
+  const pulseDown = (pulse === -1), pulseUp = (pulse === 1);
+  const down = waveDown || pulseDown;
+  const up = !down && (waveUp || pulseUp);
+  return { mk: mk, wkey: wkey, tfLbl: _paperDirTfLabel(wkey), waveBias: wb, pulse: pulse,
+    waveDown: waveDown, waveUp: waveUp, pulseDown: pulseDown, pulseUp: pulseUp, down: down, up: up };
+}
+function _paperSidewaysBand(mode){
+  const mk = _paperModeKey(mode);
+  return mk === 'swing' ? 0.03 : (mk === 'long' ? 0.05 : 0.01);
+}
+function loadPaperHoldFired(){
+  try{ const j = JSON.parse(localStorage.getItem(PAPER_HOLD_FIRED_KEY) || '{}'); return (j && typeof j === 'object' && !Array.isArray(j)) ? j : {}; }catch(_){ return {}; }
+}
+function _paperHoldAlertOne(pos, d, nowMs){
+  if(!pos || !d) return null;
+  if(!_alertOn('orders')) return null;
+  const entry = Number(pos.entry || 0);
+  const cur = Number(d.price_display || pos.lastPrice || 0);
+  if(!(entry > 0) || !(cur > 0)) return null;
+  const now = Number(nowMs || Date.now());
+  const dir = _paperHoldDir(d, pos.mode);
+  const fired = loadPaperHoldFired();
+  const pid = String(pos.id != null ? pos.id : (pos.query + '_' + entry));
+  const ccy = pos.currency || d.currency || 'KRW';
+  const name = pos.name || d.name || pos.query;
+  const retPct = (cur - entry) / entry * 100;
+  const retTxt = (retPct >= 0 ? '+' : '') + retPct.toFixed(2) + '%';
+  const atTxt = new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+  let evt = null;
+  if(dir.down){
+    const rkey = pid + '|rev';
+    const last = Number(fired[rkey] || 0);
+    if(!last || (now - last) >= PAPER_REVERSAL_COOLDOWN_MS){
+      const why = [];
+      if(dir.waveDown) why.push(dir.tfLbl + ' 파동 하락');
+      if(dir.pulseDown) why.push('💓 맥박선 빨강(하락)');
+      const whyTxt = why.join(' · ') + ' 전환';
+      const title = '⚠️ [' + name + '] 파동·맥박 하락 전환 → 정리 검토';
+      const body = whyTxt + ' · 현재 ' + fmtHoldPrice(cur, ccy) + ' (' + retTxt + ') · 손절선 ' + fmtHoldPrice(Number(pos.stop || 0), ccy) + ' 확인하고 익절/손절 정리를 검토하세요.';
+      evt = { id: 'hd_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'reversal', ts: now, at: atTxt,
+        title: title, body: body, query: pos.query, name: name, mode: pos.mode,
+        label: '파동·맥박 하락 전환', price: cur, currency: ccy, why: whyTxt, holding: true };
+      fired[rkey] = now;
+    }
+  } else if(dir.up){
+    const ts = Number(pos.entryTs || pos.id || 0);
+    const needH = _paperCheckHours(pos.mode);
+    const elapsedH = ts > 0 ? (now - ts) / 3600000 : 0;
+    const band = _paperSidewaysBand(pos.mode);
+    if(ts > 0 && elapsedH >= needH && Math.abs((cur - entry) / entry) <= band){
+      const skey = pid + '|side';
+      if(!fired[skey]){
+        const title = '⏳ [' + name + '] 횡보 길어짐 · 본절 손절로 옮겨서 지켜보기';
+        const body = _timingModeName(pos.mode) + ' 기준 ' + needH + '시간 지남 · 아직 파동·맥박 상승 방향 유지 · 현재 ' + retTxt + '로 횡보 — 손절선을 본전(매수가 ' + fmtHoldPrice(entry, ccy) + ') 부근으로 옮겨 두고 지켜보세요.';
+        evt = { id: 'hd_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'sideways', ts: now, at: atTxt,
+          title: title, body: body, query: pos.query, name: name, mode: pos.mode,
+          label: '횡보 길어짐', price: cur, currency: ccy, why: '기준 시간 경과 · 횡보 · 파동·맥박 상승 유지', holding: true };
+        fired[skey] = now;
+      }
+    }
+  }
+  if(evt){
+    try{
+      const ks = Object.keys(fired);
+      if(ks.length > 200){ ks.sort(function(a, b){ return Number(fired[a] || 0) - Number(fired[b] || 0); }); ks.slice(0, ks.length - 200).forEach(function(k){ delete fired[k]; }); }
+    }catch(_){}
+    try{ localStorage.setItem(PAPER_HOLD_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
+    try{ pushAlertLog(evt); }catch(_){}
+    try{ notifyAlert(evt.title, evt.body); }catch(_){}
+  }
+  return evt;
+}
 
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();

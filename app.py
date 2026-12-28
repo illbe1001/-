@@ -3240,11 +3240,12 @@ def _summarize_tf_group_core(
             return {"text": "⏳ 아직 대기" + suffix, "type": "wait"}
 
         def _status_txt(nb: int) -> str:
+            # 2026-12-28: 색깔 동그라미는 위쪽 상태 배지(🟢/🟡/⏳)에만 — 본문 '지금 상태:' 문장에는 넣지 않는다
             if nb >= sig_ok:
-                return f"지금 상태: 🟢 방금 상승 신호 뜸 ({nb}개 겹침)"
+                return f"지금 상태: 방금 상승 신호 뜸 ({nb}개 겹침)"
             if nb >= 1:
-                return f"지금 상태: 🟡 곧 신호 임박 ({nb}개 / {sig_ok}개 필요)"
-            return "지금 상태: ⏳ 아직 대기 (상승 신호 0개)"
+                return f"지금 상태: 곧 신호 임박 ({nb}개 / {sig_ok}개 필요)"
+            return "지금 상태: 아직 대기 (상승 신호 0개)"
 
         def _mk(title: str, desc: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
             r = _mk_summary(title, desc, pct, typ, adj)

@@ -140,7 +140,7 @@ body{
 .risk-box.low{background:var(--amber-bg);color:var(--amber);border-color:rgba(245,158,11,.5)}
 .risk-box.ultra{background:var(--red-bg);color:var(--red);border-color:rgba(225,29,72,.5)}
 
-.sec-title{font-size:17px;font-weight:800;margin:0 0 12px}
+.sec-title{font-size:17px;font-weight:800;line-height:1.35;margin:0 0 12px}
 .mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
 .mode-btn{
   appearance:none;border:0;background:var(--fill);color:var(--text);
@@ -340,7 +340,9 @@ body{
 .ch-table th{color:var(--quiet);font-weight:800;font-size:11px}
 .ch-sec{padding:8px 0;border-bottom:1px solid rgba(128,128,128,.12)}
 .ch-sec:last-child{border-bottom:0}
-.ch-sec-t{font-size:14px;font-weight:800;margin-bottom:4px}
+.ch-sec-t{font-size:17px;font-weight:800;line-height:1.35;margin-bottom:4px}
+/* 카드 큰 제목 통일(2026-12-28): 차트 탭 details.card 헤더(🌊 파동 위치·📖 차트 보는 법·🔧 세부 지표 설명)도 .sec-title 과 같은 17px/800/1.35 */
+#view-chart details.card>summary{font-size:17px !important;font-weight:800 !important;line-height:1.35}
 .ch-row{font-size:13px;line-height:1.45;padding:2px 0}
 .ch-row-sub{font-size:12.5px;color:var(--quiet);line-height:1.5}
 .ch-tag{display:inline-block;background:var(--fill);border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700;color:var(--quiet)}
@@ -351,7 +353,7 @@ body{
 .ch-sup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .ch-sup-cell{background:var(--fill);border:1.5px solid transparent;border-radius:12px;padding:7px 4px 8px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px}
 .ch-sup-k{font-size:11px;font-weight:800;color:var(--quiet);white-space:nowrap}
-.ch-sup-s{font-size:9.5px;font-weight:700;color:var(--faint);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ch-sup-s{font-size:10px;font-weight:700;color:var(--faint);line-height:1.25;max-width:100%;text-align:center;word-break:keep-all}
 .ch-sup-v{font-size:12px;font-weight:900;line-height:1.28;margin-top:3px;word-break:keep-all}
 .ch-sup-cell.t-up,.ch-sup-cell.f-buy{border-color:rgba(5,150,105,.45);background:var(--green-bg)}
 .ch-sup-cell.t-down,.ch-sup-cell.f-sell{border-color:rgba(225,29,72,.45);background:var(--red-bg)}
@@ -655,7 +657,7 @@ body{
     </div>
     <div class="card">
       <details id="det-events" style="margin:0">
-        <summary style="font-size:17px;font-weight:800;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <summary style="font-size:17px;font-weight:800;line-height:1.35;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <span>📅 다가오는 증시·코인 큰 일정 <small style="font-size:12.5px;color:var(--quiet);font-weight:600">(CPI·FOMC·고용)</small></span>
           <span id="events-summary" style="font-size:12px;font-weight:700;color:var(--quiet)">불러오는 중...</span>
         </summary>
@@ -1437,7 +1439,7 @@ function renderSemiOrderHtml(){
   return `
     <div id="semi-order-panel" style="margin-top:14px;padding-top:12px;border-top:1px dashed rgba(128,128,128,.28)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div style="font-size:19px;font-weight:900">⚡ 반자동 주문</div>
+        <div class="sec-title" style="margin:0">⚡ 반자동 주문</div>
         <span class="badge b-warn" style="font-size:14px;padding:4px 9px">서버 연결 전 · 모의 연습 가능</span>
       </div>
       <div style="font-size:15px;color:var(--quiet);line-height:1.5;margin-top:4px">타점 고르고 → 금액 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
@@ -2508,7 +2510,6 @@ function _sumBlocksHtml(es, d){
   if(!items.length) return '';
   const cards = items.map(([name, tf, s, mk]) => {
     const tone = _flowTone(s.type);
-    const titleHtml = s.title ? `<b style="color:${tone};font-weight:800">${s.title}</b> ` : '';
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     const sigHtml = _sigPillHtml(s.signal);
     const ts = _sumTimingState(d, mk);
@@ -2523,14 +2524,15 @@ function _sumBlocksHtml(es, d){
     const inZone = !!(ts && (ts.state === 'entry' || ts.state === 'in-zone'));
     const trueEntry = !!(inZone && (hasSigCount ? sigBull : s.type === 'bull'));
     const nxtLbl = _sumNextTierLabel(d, mk, ts && ts.label);
+    // 2026-12-28: 색깔 동그라미(🟡/🟢/🔴)는 위쪽 상태 배지(sigHtml·s.title)에만 — 본문 첫 문장 앞 중복 동그라미는 뺀다
     if(trueEntry){
-      para = '🟢 지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
+      para = '지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
     } else if(inZone && hasSigCount){
       const warnFired = /^\s*🟢/.test(String((s.signal && s.signal.text) || ''));
       const waitTxt = nxtLbl ? (nxtLbl + '까지 기다리세요.') : '손절선을 꼭 지키세요.';
       const lead = warnFired
-        ? ('🟡 지금 ' + ts.label + ' 안이에요! 반등 신호가 떴어도 조심할 부분이 있으니 무리하지 말고, 밀리면 ' + waitTxt)
-        : ('🟡 지금 ' + ts.label + ' 안이에요! 아직 반등 신호를 기다리는 중이고, 신호 없이 밀리면 ' + waitTxt);
+        ? ('지금 ' + ts.label + ' 안이에요! 반등 신호가 떴어도 조심할 부분이 있으니 무리하지 말고, 밀리면 ' + waitTxt)
+        : ('지금 ' + ts.label + ' 안이에요! 아직 반등 신호를 기다리는 중이고, 신호 없이 밀리면 ' + waitTxt);
       para = lead + (supSent ? ' ' + supSent : '') + ' ' + para;
     } else {
       const tail = [];
@@ -2552,8 +2554,8 @@ function _sumBlocksHtml(es, d){
         <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
         ${pctTxt ? `<span class="badge ${bClass(s.type)}" style="flex-shrink:0;white-space:nowrap;font-size:12px;padding:4px 9px">${pctTxt}</span>` : ''}
       </div>
-      ${sigHtml ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}<b style="color:${tone};font-weight:800;font-size:13px">${s.title || ''}</b></div>
-      <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${para}</div>` : `<div style="font-size:13px;line-height:1.6;margin-top:5px;color:var(--text)">${titleHtml}${para}</div>`}
+      ${(sigHtml || s.title) ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">${sigHtml}${s.title ? `<b style="color:${tone};font-weight:800;font-size:13px">${s.title}</b>` : ''}</div>` : ''}
+      <div style="font-size:13px;line-height:1.6;margin-top:4px;color:var(--text)">${para}</div>
     </div>`;
   }).join('');
   // 🕯️ 현재 모드 타점 안에서 거래량 실린 반등 캔들이 마감됐으면 결론 아래 1줄 상태 표시
@@ -2859,33 +2861,33 @@ function renderResult(d){
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
       ${(hasFinalSummary || hasWaveKeyAny) ? `
         <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
-          <div style="font-size:14px;font-weight:800;margin-bottom:8px">📌 한눈에 보는 결론</div>
+          <div class="sec-title" style="margin-bottom:8px">📌 한눈에 보는 결론</div>
           ${hasFinalSummary ? `<div id="sum-blocks-box">${_sumBlocksHtml(es, d)}</div>` : ''}
           ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 
       <details id="det-short" ${(currentMode==='day'||currentMode==='scalp'||currentMode==='day_fast')?'open':''} style="margin:6px 0 10px">
-        <summary style="font-size:14px;font-weight:800;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between">
+        <summary style="font-size:17px;font-weight:800;line-height:1.35;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap">
           <span id="det-short-title">${currentMode==='day_fast' ? '⚡ 빠른 단타 지표 (1·5·15분)' : '⚡ 단타 지표 (1·5·15·60분)'} ${es.overlap_scalp ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_scalp.count}개 겹침</span>` : ''}</span>
-          <span style="font-size:12px;color:var(--quiet);font-weight:600">눌러서 접기/펼치기</span>
+          <span style="font-size:11.5px;color:var(--quiet);font-weight:600;white-space:nowrap;margin-left:auto">눌러서 접기/펼치기</span>
         </summary>
         ${es.overlap_scalp && es.overlap_scalp.tags ? `<div style="font-size:13px;color:var(--quiet);margin:4px 0 8px;line-height:1.4">겹친 신호: ${es.overlap_scalp.tags.join(' · ')}</div>` : ''}
         ${renderTfGroup(es.short_tfs, 'tf-short', currentMode==='day_fast' ? 0 : 2)}
       </details>
 
       <details id="det-swing" ${currentMode==='swing'?'open':''} style="margin:10px 0;padding-top:8px;border-top:1px solid rgba(128,128,128,.12)">
-        <summary style="font-size:14px;font-weight:800;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between">
+        <summary style="font-size:17px;font-weight:800;line-height:1.35;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap">
           <span>🌊 스윙 지표 (4시간·일·3일봉) ${es.overlap_swing ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_swing.count}개 겹침</span>` : ''}</span>
-          <span style="font-size:12px;color:var(--quiet);font-weight:600">눌러서 접기/펼치기</span>
+          <span style="font-size:11.5px;color:var(--quiet);font-weight:600;white-space:nowrap;margin-left:auto">눌러서 접기/펼치기</span>
         </summary>
         ${es.overlap_swing && es.overlap_swing.tags ? `<div style="font-size:13px;color:var(--quiet);margin:4px 0 8px;line-height:1.4">겹친 신호: ${es.overlap_swing.tags.join(' · ')}</div>` : ''}
         ${renderTfGroup(es.swing_tfs || es.long_tfs, 'tf-swing', 1)}
       </details>
 
       <details id="det-long" ${(currentMode==='long'||currentMode==='swing_long')?'open':''} style="margin:10px 0 2px;padding-top:8px;border-top:1px solid rgba(128,128,128,.12)">
-        <summary style="font-size:14px;font-weight:800;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between">
+        <summary style="font-size:17px;font-weight:800;line-height:1.35;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap">
           <span>🏦 장기 지표 (주·월봉) ${es.overlap_long ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_long.count}개 겹침</span>` : ''}</span>
-          <span style="font-size:12px;color:var(--quiet);font-weight:600">눌러서 접기/펼치기</span>
+          <span style="font-size:11.5px;color:var(--quiet);font-weight:600;white-space:nowrap;margin-left:auto">눌러서 접기/펼치기</span>
         </summary>
         ${es.overlap_long && es.overlap_long.tags ? `<div style="font-size:13px;color:var(--quiet);margin:4px 0 8px;line-height:1.4">겹친 신호: ${es.overlap_long.tags.join(' · ')}</div>` : ''}
         ${renderTfGroup(es.long_tfs, 'tf-long', 0)}
@@ -7379,15 +7381,41 @@ function chSupplyStrength(ind, cs){
   }
   return {adxVal: adxVal, score: score, lvl: lvl, txt: txt};
 }
-// 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 추세 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
+// 최종 강도 1~10점 (2026-12-28) — 큰 추세 + 수급 추세 + 차트 힘(ADX 점수)을 합쳐 타점 프로와 같은 기준으로 계산
+//  · 같은 방향 일치(상승+매수 우세 / 하락+매도 우세) → 강함 7~10점
+//  · 한쪽만 방향 있고 다른 쪽 중립·횡보 → 보통 4~6점
+//  · 서로 반대(엇갈림) 또는 둘 다 횡보·중립 → 약함 1~4점
+function chSupplyFinalStrength(tdir, fdir, chartStr){
+  const chartScore = (chartStr && chartStr.score) ? Number(chartStr.score) : 5;
+  const tUp = (tdir === 'up'), tDown = (tdir === 'down'), tRange = !tUp && !tDown;
+  const fBuy = (fdir === 'buy'), fSell = (fdir === 'sell'), fMix = !fBuy && !fSell;
+  let kind, score;
+  if((tUp && fBuy) || (tDown && fSell)){
+    kind = 'match';
+    score = chartScore >= 9 ? 10 : (chartScore >= 7 ? 9 : (chartScore >= 5 ? 8 : 7));
+  } else if(((tUp || tDown) && fMix) || (tRange && (fBuy || fSell))){
+    kind = 'partial';
+    score = chartScore >= 8 ? 6 : (chartScore >= 5 ? 5 : 4);
+  } else {
+    kind = 'weak';
+    score = chartScore >= 9 ? 4 : (chartScore >= 6 ? 3 : (chartScore >= 3 ? 2 : 1));
+  }
+  let lvl, txt;
+  if(kind === 'match'){ lvl = 'strong'; txt = '💪 강함 ' + score + '/10'; }
+  else if(kind === 'partial'){ lvl = 'mid'; txt = '😐 보통 ' + score + '/10'; }
+  else { lvl = 'weak'; txt = '😴 약함 ' + score + '/10'; }
+  return {score: score, lvl: lvl, txt: txt, kind: kind, chartScore: (chartStr && chartStr.score) ? chartStr.score : null, adxVal: chartStr ? chartStr.adxVal : null};
+}
+// 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 최종 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
 function chSupplySummaryHtml(sc, isKr){
   const cs = CH.rows || [], ind = CH.ind;
   const tdir = chSupplyTrendDir(ind, cs);
   const tIcon = tdir === 'up' ? '📈' : (tdir === 'down' ? '📉' : '➡️');
   const tTxt = tdir === 'up' ? '상승 추세' : (tdir === 'down' ? '하락 추세' : '횡보');
   const tCls = tdir === 'up' ? 't-up' : (tdir === 'down' ? 't-down' : 't-range');
-  const str = chSupplyStrength(ind, cs);
+  const str0 = chSupplyStrength(ind, cs);
   const fdir = sc >= 2 ? 'buy' : (sc <= -2 ? 'sell' : 'mixed');
+  const str = chSupplyFinalStrength(tdir, fdir, str0);
   const fIcon = fdir === 'buy' ? '🟢' : (fdir === 'sell' ? '🔴' : '🟡');
   const fTxt = fdir === 'buy' ? '매수 우세' : (fdir === 'sell' ? '매도 우세' : '엇갈림(중립)');
   const fCls = fdir === 'buy' ? 'f-buy' : (fdir === 'sell' ? 'f-sell' : 'f-mixed');
@@ -7429,7 +7457,7 @@ function chSupplySummaryHtml(sc, isKr){
   return '<div class="ch-sup-grid" id="ch-sup-summary">' +
       '<div class="ch-sup-cell ' + tCls + '" id="ch-sup-trend"><div class="ch-sup-k">큰 추세</div><div class="ch-sup-s">차트 기준 · ' + tfNm + '</div><div class="ch-sup-v ' + tValCls + '">' + tIcon + ' ' + tTxt + '</div></div>' +
       '<div class="ch-sup-cell ' + fCls + '" id="ch-sup-flow"><div class="ch-sup-k">수급 추세</div><div class="ch-sup-s">' + (isKr ? '외국인·기관 순매수' : 'VWAP·OBV·세력봉·맥박') + '</div><div class="ch-sup-v ' + fValCls + '">' + fIcon + ' ' + fTxt + '</div></div>' +
-      '<div class="ch-sup-cell s-' + str.lvl + '" id="ch-sup-strength"><div class="ch-sup-k">추세 강도</div><div class="ch-sup-s">추세 힘 · ' + tfNm + '</div><div class="ch-sup-v ' + sValCls + '">' + str.txt + '</div></div>' +
+      '<div class="ch-sup-cell s-' + str.lvl + '" id="ch-sup-strength"><div class="ch-sup-k">최종 강도</div><div class="ch-sup-s">추세·수급 종합 · ' + tfNm + '</div><div class="ch-sup-v ' + sValCls + '">' + str.txt + '</div></div>' +
     '</div>' +
     '<div class="ch-sup-concl ' + cCls + '" id="ch-sup-concl">' + cMain + '</div>';
 }
@@ -7564,15 +7592,6 @@ function _chWaveHtml(A){
   let h = '<div class="ch-sec-t" style="margin-bottom:6px">지금 보는 봉 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + (mapped ? tfLab + ' 차트 → ' + curTfLab + ' 파동 참고' : tfLab + ' 차트 기준') + ')</span></div>';
   h += '<div class="row-list">' + renderWaveRow(_chWaveLabel(cur), w) + '</div>';
   if(mapped) h += '<div class="ch-row-sub" style="margin-top:5px">※ ' + tfLab + ' 차트를 보고 있어서 ' + curTfLab + ' 파동 위치로 같이 참고해요.</div>';
-  const mode = _chMode();
-  const mo = (A.modes || {})[mode] || null;
-  if(mo){
-    const f = (lbl, val) => val ? '<div class="ch-lv"><span class="ch-lv-l">' + lbl + '</span><span class="ch-lv-v">' + fmtValHtml(val) + '</span></div>' : '';
-    const rows = mo.split
-      ? (f(_cleanTajLabel(mo.buy1_lbl, '1차 타점'), mo.buy1) + f('1차 목표가', mo.target1 || mo.sc1))
-      : (f(_cleanTajLabel(mo.entry_lbl, '1차 타점'), mo.entry) + f('목표가', mo.target));
-    if(rows) h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.14)"><div class="ch-sec-t">🎯 진입·목표 참고 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + _chModeName(mode) + ' 기준 · ' + tfLab + ')</span></div>' + rows + '</div>';
-  }
   const others = CH_WAVES.filter(x => x[0] !== cur && wv[x[0]]);
   if(others.length){
     h += '<details style="margin-top:10px;padding-top:6px;border-top:1px solid rgba(128,128,128,.14)"' + (CH.waveOtherOpen ? ' open' : '') + ' ontoggle="chWaveOtherDetails(this)">'

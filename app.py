@@ -3159,9 +3159,13 @@ def summarize_tf_group(
     note = str(fadj.get("note") or "").strip()
     if note and note not in desc:
         base_d = desc.rstrip()
+        act = str(out.get("action") or "").strip()
+        # 2026-12-28: ③ 기다릴 행동(action)은 항상 문단 맨 끝에 오도록 — 선물 주의 문장은 그 앞에 끼운다
+        if act and base_d.endswith(act):
+            base_d = base_d[:-len(act)].rstrip()
         if base_d and base_d[-1] not in ".!?":
             base_d += "."
-        desc = (base_d + " " + note).strip()
+        desc = (base_d + " " + note + ((" " + act) if act else "")).strip()
     out["type"] = typ
     out["title"] = title
     out["desc"] = desc

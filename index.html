@@ -2561,7 +2561,7 @@ function _sumBlocksHtml(es, d){
     const supSent = _sumSupplySentence(d, mk, s.type);
     const actionTxt = String(s.action || '').trim();
     let flowPara = String(s.desc || (s.title ? '' : (s.text || ''))).replace(/\s+/g, ' ').trim();
-    if(actionTxt && flowPara.endsWith(actionTxt)) flowPara = flowPara.slice(0, flowPara.length - actionTxt.length).trim();
+    if(actionTxt && flowPara.indexOf(actionTxt) >= 0) flowPara = flowPara.replace(actionTxt, ' ').replace(/\s+/g, ' ').trim();
     if(flowPara && !/[.!?…~]$/.test(flowPara)) flowPara += '.';
     // 2026-12-28 모순 수정: 🟢 진입 타이밍 문구는 '실제 매수 신호일 때만' 붙인다.
     //  · 단타처럼 s.signal 카운트(예: 1/3개)가 있는 카드: s.signal.type === 'bull' 일 때만 🟢 진입 타이밍

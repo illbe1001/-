@@ -107,6 +107,13 @@ body{
   min-height:40px;cursor:pointer;
 }
 .chip.active{background:var(--key);color:var(--on-key)}
+/* 🔔 헤더 알림 버튼 (2026-12-28) — 📈 효도타점 오른쪽 · ☀️/🌙 테마 버튼 바로 왼쪽 */
+.hdr-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.hdr-alert-btn{position:relative;display:inline-flex;align-items:center;gap:2px;font-weight:800;min-height:34px;padding:6px 10px;font-size:12.5px;line-height:1;flex-shrink:0}
+.hdr-alert-btn.active{background:var(--key);color:var(--on-key)}
+.hdr-alert-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:3px;border-radius:999px;background:var(--red);color:#fff;font-size:10px;font-weight:900;line-height:1}
+.hdr-alert-badge.hidden{display:none}
+.hdr-theme-btn{margin:0;min-height:34px;padding:6px 10px;font-size:12.5px;line-height:1;flex-shrink:0}
 
 .hero{
   background:#14181F url(_platform/backdrops/a2.jpg) center/cover;
@@ -414,9 +421,12 @@ body{
 </head>
 <body>
 <div class="wrap">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 2px">
-    <span style="font-size:17px;font-weight:900;letter-spacing:-.3px">📈 효도타점</span>
-    <button id="theme-btn" class="chip" onclick="toggleTheme()" style="margin:0;padding:6px 12px;font-size:12.5px">🌙 어둡게</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding:0 2px">
+    <span style="font-size:17px;font-weight:900;letter-spacing:-.3px;white-space:nowrap">📈 효도타점</span>
+    <div class="hdr-right">
+      <button id="hdr-alert-btn" class="chip hdr-alert-btn" onclick="switchCat('alerts')" aria-label="알림 설정 열기" aria-pressed="false">🔔 알림<span id="hdr-alert-badge" class="hdr-alert-badge hidden"></span></button>
+      <button id="theme-btn" class="chip hdr-theme-btn" onclick="toggleTheme()">🌙 어둡게</button>
+    </div>
   </div>
   <div class="cat-bar">
     <div class="cat-row-4">
@@ -428,8 +438,8 @@ body{
     <div class="cat-row-4">
       <button class="cat-btn" id="c-scalp" onclick="switchCat('scalp')">⚡ 단타 추천</button>
       <button class="cat-btn" id="c-swing" onclick="switchCat('swing')">🌊 스윙 추천</button>
+      <button class="cat-btn" id="c-long-picks" data-cat="cat-long-picks" onclick="switchCat('long_picks')">🏦 장기 추천</button>
       <button class="cat-btn" id="c-chart" onclick="switchCat('chart')">📊 차트</button>
-      <button class="cat-btn" id="c-alerts" onclick="switchCat('alerts')">🔔 알림</button>
     </div>
     <div class="cat-row-4">
       <button class="cat-btn" id="c-holds" onclick="switchCat('holds')">💼 내 보유</button>
@@ -902,14 +912,17 @@ function _btcDownWhyTxt(state){
 }
 
 function switchCat(cat){
+  if(cat === 'picks_long' || cat === 'cat-long-picks' || cat === 'long-picks') cat = 'long_picks';
   const prevCat = currentCat;
   currentCat = cat;
   editMode = false;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', holds:'c-holds', auto:'c-auto', paper:'c-paper', journal:'c-journal', alerts:'c-alerts', chart:'c-chart'};
-  document.getElementById(idMap[cat]).classList.add('active');
+  const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us', favs:'c-favs', scalp:'c-scalp', swing:'c-swing', long_picks:'c-long-picks', holds:'c-holds', auto:'c-auto', paper:'c-paper', journal:'c-journal', chart:'c-chart'};
+  const _actBtn = idMap[cat] ? document.getElementById(idMap[cat]) : null;
+  if(_actBtn) _actBtn.classList.add('active');
+  try{ if(typeof updateHeaderAlertUI === 'function') updateHeaderAlertUI(); }catch(_){}
 
-  const isPick = (cat === 'scalp' || cat === 'swing');
+  const isPick = (cat === 'scalp' || cat === 'swing' || cat === 'long_picks');
   const isHold = (cat === 'holds');
   const isAuto = (cat === 'auto');
   const isPaper = (cat === 'paper');
@@ -926,8 +939,11 @@ function switchCat(cat){
   document.getElementById('view-chart').classList.toggle('hidden', !isChart);
 
   if(isPick){
-    document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : '오늘의 스윙 추천 (거래량 최상위)';
-    if(!picksCache || !picksCache[currentPickSub]) loadPicks(false);
+    document.getElementById('picks-title').textContent = cat === 'scalp' ? '오늘의 단타 추천 (거래량 상위 · 활발)' : (cat === 'long_picks' ? '오늘의 장기 추천 (우량주·메이저 코인 · 주·월봉 바닥)' : '오늘의 스윙 추천 (거래량 최상위)');
+    const _psub = currentPickSub || 'coins';
+    const _pc = picksCache && picksCache[_psub];
+    const _hasPickData = (cat === 'long_picks') ? !!(_pc && _pc.longLoaded) : !!(_pc && (_pc.scalp || _pc.swing));
+    if(!_hasPickData) loadPicks(false);
     else renderPicks();
   } else if(isChart){
     // 📊 차트 탭: 종목 분석 화면에서 보던 종목이 있으면 그 종목의 차트를 바로 띄운다 (없을 때만 BTC·마지막 차트 종목)
@@ -955,6 +971,7 @@ function switchCat(cat){
       runAnalyze(list[0].query);
     }
   }
+  try{ if(typeof updateHeaderAlertUI === 'function') updateHeaderAlertUI(); }catch(_){}
   _lvSaveView();
 }
 
@@ -1628,7 +1645,7 @@ function renderSemiOrderHtml(){
       <label style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
         <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${mode}', this.checked)" style="width:24px;height:24px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
         <div style="flex:1;min-width:0">
-          <div style="font-size:16px;font-weight:800;line-height:1.35">${isLockedHere ? `${modeNames[mode]} · 지금 가격으로 샀어요 (내 보유에 저장됨 · ${lm.lockedAt || ''})` : `${modeNames[mode]} · 지금 가격으로 샀어요 (내 보유에 담기)`}</div>
+          <div style="font-size:16px;font-weight:800;line-height:1.35">${isLockedHere ? `${modeNames[mode]} · 💼 직접 샀어요 (내 보유에 저장됨 · ${lm.lockedAt || ''})` : `${modeNames[mode]} · 💼 직접 샀어요 (내 보유에 수동 기록)`}</div>
           <div style="font-size:14.5px;color:var(--quiet);margin-top:3px;line-height:1.45">${isLockedHere ? '봉이 새로고침돼도 진입 시점 손절·익절가가 고정 유지돼요. (해제 시 삭제)' : `체크하면 지금 시점의 진입가·손절가·익절 목표가${alloc > 0 ? `와 투자 금액 ${fmtMan(alloc)}이` : '가'} 함께 고정 저장돼요.`}</div>
           ${otherLockedNote}
         </div>
@@ -5794,22 +5811,32 @@ function drawScenarioChart(cs, zones, modeData){
 
 async function loadPicks(force){
   const sub = currentPickSub || 'coins';
+  const reqCat = currentCat;
+  const wantLong = (reqCat === 'long_picks');
   const loadEl = document.getElementById('picks-loading');
   const bodyEl = document.getElementById('picks-body');
   if(!picksCache || typeof picksCache !== 'object') picksCache = {};
-  if(!force && picksCache[sub]){
-    renderPicks();
-    return;
+  const prev = picksCache[sub] || {};
+  if(!force){
+    if(wantLong && prev.longLoaded){ renderPicks(); return; }
+    if(!wantLong && (prev.scalp || prev.swing)){ renderPicks(); return; }
   }
   loadEl.classList.remove('hidden');
   if(force) bodyEl.innerHTML = '';
   try{
-    const res = await fetch(`api/picks?sub=${encodeURIComponent(sub)}${force ? '&fresh=1' : ''}`);
+    const kindQ = wantLong ? '&kind=long' : '';
+    const res = await fetch(`api/picks?sub=${encodeURIComponent(sub)}${kindQ}${force ? '&fresh=1' : ''}`);
     const js = await res.json();
     loadEl.classList.add('hidden');
     if(js.ok){
-      picksCache[sub] = { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [], btcDown: js.btc_down || null };
-      renderPicks();
+      const curPc = picksCache[sub] || {};
+      const patch = wantLong
+        ? { long: (js.long && js.long[sub]) || [], longLoaded: true }
+        : { scalp: (js.scalp && js.scalp[sub]) || [], swing: (js.swing && js.swing[sub]) || [] };
+      picksCache[sub] = Object.assign({}, curPc, patch, { btcDown: js.btc_down || null });
+      // 불러오는 사이에 다른 추천 탭으로 바뀌었으면 그 탭 데이터를 이어서 불러온다
+      if(currentCat !== reqCat && (currentCat === 'scalp' || currentCat === 'swing' || currentCat === 'long_picks')) loadPicks(false);
+      else renderPicks();
     } else bodyEl.innerHTML = `<div class="err-box">${js.error}</div>`;
   }catch(e){
     loadEl.classList.add('hidden');
@@ -5824,21 +5851,30 @@ function switchPickSub(sub){
   document.getElementById('pk-coins').classList.toggle('active', sub==='coins');
   document.getElementById('pk-kr').classList.toggle('active', sub==='kr_stocks');
   document.getElementById('pk-us').classList.toggle('active', sub==='us_stocks');
-  if(!picksCache || !picksCache[sub]) loadPicks(false);
+  const pc = picksCache && picksCache[sub];
+  const wantLong = (currentCat === 'long_picks');
+  if(!pc || (wantLong ? !pc.longLoaded : !(pc.scalp || pc.swing))) loadPicks(false);
   else renderPicks();
 }
 
 function renderPicks(){
   if(!picksCache || !picksCache[currentPickSub]) return;
   const subData = picksCache[currentPickSub];
-  const items = currentCat === 'scalp' ? subData.scalp : subData.swing;
+  const isLong = (currentCat === 'long_picks');
+  const items = currentCat === 'scalp' ? subData.scalp : (isLong ? (subData.long || []) : subData.swing);
   const body = document.getElementById('picks-body');
-  const meta = {
+  const meta = isLong ? ({
+    coins: ['메이저 코인 장기 추천 (주·월봉 큰 바닥 자리)', 'coin'],
+    kr_stocks: ['한국 대형 우량주 장기 추천 (주·월봉 큰 바닥 자리)', 'stock'],
+    us_stocks: ['미국 대형 우량주 장기 추천 (주·월봉 큰 바닥 자리)', 'stock'],
+  }[currentPickSub] || ['장기 추천', 'coin']) : ({
     coins: ['코인 추천 (업비트+빗썸 거래대금 상위)', 'coin'],
     kr_stocks: ['한국주식 추천', 'stock'],
     us_stocks: ['미국주식 추천', 'stock'],
-  }[currentPickSub] || ['코인 추천', 'coin'];
+  }[currentPickSub] || ['코인 추천', 'coin']);
   const [title, kind] = meta;
+  const longNote = isLong ? `<div style="font-size:12.5px;color:var(--quiet);line-height:1.45;margin:-2px 0 8px">우량주·메이저 코인 중 주봉·월봉 큰 파동이 바닥·상승 전환이거나 장기 지지선·1·2차 매수존 근처인 종목만 추려요. 이격 과열·추격 자리는 뺐어요.</div>` : '';
+  const emptyMsg = isLong ? '지금은 장기 바닥·매수존 근처 조건에 맞는 우량주·메이저 코인이 없어요. 이격 과열(추격) 종목은 빼고 있어요. 잠시 후 새로고침해 보세요.' : '지금 조건에 맞는 종목을 찾는 중이에요. 잠시 후 새로고침해 보세요.';
   const btcDownState = (currentPickSub === 'coins') ? (subData.btcDown || null) : null;
   const btcDownHtml = (btcDownState && btcDownState.down) ? `<div id="picks-btc-down-badge" style="margin:0 0 10px;padding:13px 14px;border-radius:14px;background:var(--red-bg);color:var(--red);border:1.5px solid rgba(225,29,72,.55);font-size:16.5px;font-weight:900;line-height:1.4">⚠️ 비트 하락 중 — 알트 매수 주의<div style="margin-top:4px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.45">${_btcDownWhyTxt(btcDownState)}</div></div>` : '';
   const hasKimchiPick = (items||[]).some(it => it.is_kimchi);
@@ -5847,6 +5883,7 @@ function renderPicks(){
   body.innerHTML = `
     <div style="margin-top:4px">
       <div style="margin-bottom:8px"><div style="font-size:15px;font-weight:800">${title}</div></div>
+      ${longNote}
       ${btcDownHtml}
       ${pickRiskLegend}
       <div class="row-list">
@@ -5876,7 +5913,7 @@ function renderPicks(){
               <span class="badge ${up?'b-bull':'b-bear'}" style="margin-top:4px">${up?'+':''}${it.chg_pct}%</span>
             </div>
           </button><button class="chip pick-chart-btn" onclick="openChartFromPick('${it.query}','${kind}','${currentCat}')">📊 차트 바로 보기</button></div>`;
-        }).join('') : '<div style="font-size:14px;color:var(--quiet);padding:12px 0">지금 조건에 맞는 종목을 찾는 중이에요. 잠시 후 새로고침해 보세요.</div>'}
+        }).join('') : `<div style="font-size:14px;color:var(--quiet);padding:12px 0">${emptyMsg}</div>`}
       </div>
     </div>`;
 }
@@ -5885,7 +5922,7 @@ function openFromPick(q, kind){
   const fromPick = currentCat;
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
   currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
-  currentMode = fromPick === 'swing' ? 'swing' : _resolveMode('day');
+  currentMode = fromPick === 'swing' ? 'swing' : (fromPick === 'long_picks' ? 'long' : _resolveMode('day'));
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
   document.getElementById(idMap[currentCat]).classList.add('active');
@@ -5897,6 +5934,7 @@ function openFromPick(q, kind){
   document.getElementById('view-paper').classList.add('hidden');
   document.getElementById('view-journal').classList.add('hidden');
   document.getElementById('view-alerts').classList.add('hidden');
+  try{ if(typeof updateHeaderAlertUI === 'function') updateHeaderAlertUI(); }catch(_){}
   runAnalyze(q);
 }
 
@@ -8683,7 +8721,7 @@ function openChartForMode(q, mode, kind, catOverride){
   chartLoad(true);
 }
 function openChartFromPick(q, kind, fromCat){
-  openChartForMode(q, (fromCat === 'swing') ? 'swing' : 'day', kind, null);
+  openChartForMode(q, (fromCat === 'long_picks') ? 'long' : ((fromCat === 'swing') ? 'swing' : 'day'), kind, null);
 }
 function openChartFromAnalyze(){
   const q = (currentQuery || '').trim();
@@ -8708,6 +8746,7 @@ function chartGoAnalyze(){
   const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
   ['view-chart','view-picks','view-holds','view-auto','view-paper','view-journal','view-alerts'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.add('hidden'); });
   const vm = document.getElementById('view-main'); if(vm) vm.classList.remove('hidden');
+  try{ if(typeof updateHeaderAlertUI === 'function') updateHeaderAlertUI(); }catch(_){}
   _lvSaveView();
   if(window.scrollTo) window.scrollTo(0, 0);
   runAnalyze(q);
@@ -9067,6 +9106,7 @@ function toggleTimingWatch(){
   }
   renderPlanBox();
   try{ renderAlertWatchBox(); }catch(_){}
+  try{ updateHeaderAlertUI(); }catch(_){}
 }
 function _toggleWatchModeFor(q, mode, name, kind){
   q = String(q || '').trim(); if(!q) return null;
@@ -9099,6 +9139,7 @@ function toggleTimingWatchMode(mode){
   else _showToastBanner('🔕 알림 모드 끔 · ' + (lastData && lastData.name || currentQuery), cn + ' 모드 알림을 껐어요.' + (r.anyOn ? '' : ' (남은 모드가 없어 이 종목 알림도 함께 꺼졌어요)'));
   renderPlanBox();
   try{ renderAlertWatchBox(); }catch(_){}
+  try{ updateHeaderAlertUI(); }catch(_){}
   try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
 }
 function timingModeChipsHtml(q){
@@ -9223,6 +9264,32 @@ function timingWatchBoxHtml(){
 }
 function loadAlertLog(){
   try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
+}
+// 🔔 헤더 알림 버튼 상태 — 알림 화면이면 켜짐(active) · 알림 켜 둔 종목 수를 배지로 표시
+function _hdrAlertsOnCount(){
+  try{
+    const w = loadTimingWatch();
+    const byQ = {};
+    Object.keys(w || {}).forEach(k => { const e = w[k]; if(e && e.on && e.q) byQ[String(e.q).trim().toUpperCase()] = 1; });
+    return Object.keys(byQ).length;
+  }catch(_){ return 0; }
+}
+function updateHeaderAlertUI(){
+  try{
+    const btn = document.getElementById('hdr-alert-btn');
+    const badge = document.getElementById('hdr-alert-badge');
+    const on = (currentCat === 'alerts');
+    if(btn){
+      btn.classList.toggle('active', on);
+      if(typeof btn.setAttribute === 'function') btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if(badge){
+      const n = _hdrAlertsOnCount();
+      badge.textContent = n > 0 ? String(n) : '';
+      badge.classList.toggle('hidden', !(n > 0));
+      if(typeof badge.setAttribute === 'function') badge.setAttribute('title', n > 0 ? ('알림 켜 둔 종목 ' + n + '개') : '알림 켜 둔 종목 없음');
+    }
+  }catch(_){}
 }
 // 텔레그램 봇 연결 전 미리 준비해 둔 훅: 지금은 로컬 outbox에 쌓고, 봇 토큰·채팅 ID가 생기면
 // 서버가 이 outbox(또는 window.hyodoTelegramSender)를 받아 바로 푸시로 쏘면 된다.
@@ -9526,12 +9593,14 @@ function renderAlertWatchBox(){
 function toggleAlertWatchMode(q, name, mode){
   _toggleWatchModeFor(q, mode, name, '');
   try{ renderAlertWatchBox(); }catch(_){}
+  try{ updateHeaderAlertUI(); }catch(_){}
   if(lastData && currentQuery && String(currentQuery).toUpperCase() === String(q).toUpperCase()){ try{ renderPlanBox(); }catch(_){} }
 }
 async function renderAlertsView(){
   try{ renderAlertLogBox(); }catch(_){}
   try{ renderAlertWatchBox(); }catch(_){}
   try{ renderTelegramLinkBox(); }catch(_){}
+  try{ updateHeaderAlertUI(); }catch(_){}
   const pref = loadAlertPref();
   [['zone', 'al-zone'], ['core', 'al-core'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
     const el = document.getElementById(pair[1]);
@@ -9623,11 +9692,12 @@ function toggleTheme(){
     acTimer = setTimeout(() => fetchSuggest(val), 180);
   });
   renderChips();
+  try{ updateHeaderAlertUI(); }catch(_){}
   // 🧭 마지막으로 보던 화면 그대로 열기 (hyodo_last_view) — URL ?q= 가 따로 지정되면 그쪽 우선
   const _lvUsp = (typeof URLSearchParams !== 'undefined' && typeof location !== 'undefined' && location && location.search) ? new URLSearchParams(location.search) : null;
   const _lvHasQ = !!(_lvUsp && _lvUsp.get('q'));
   const lv = _lvHasQ ? null : _lvLoadView();
-  const _lvCats = ['coins','kr_stocks','us_stocks','favs','scalp','swing','holds','auto','paper','journal','alerts','chart'];
+  const _lvCats = ['coins','kr_stocks','us_stocks','favs','scalp','swing','long_picks','holds','auto','paper','journal','alerts','chart'];
   let _lvCatOk = null;
   if(lv){
     if(lv.cat && _lvCats.indexOf(lv.cat) >= 0) _lvCatOk = lv.cat;
@@ -10555,6 +10625,7 @@ function chatOpenStock(q, mode, catHint){
   });
   const vm = document.getElementById('view-main');
   if(vm) vm.classList.remove('hidden');
+  try{ if(typeof updateHeaderAlertUI === 'function') updateHeaderAlertUI(); }catch(_){}
   chatClose();
   runAnalyze(q);
 }

@@ -7476,13 +7476,396 @@ def _scan_picks_sub(sub: str, deep: bool = False) -> Dict[str, Any]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# 🏦 장기 추천 (kind=long) — 우량주·메이저 코인만 · 주봉·월봉 큰 바닥/상승 전환 +
+#    장기 핵심 지지선·1·2차 매수존 근처 (이격 과열·추격 자리는 제외)
+# ---------------------------------------------------------------------------
+_LONG_PICKS_CACHE: Dict[str, Dict[str, Any]] = {}
+_LONG_BOTTOM_PHASES = ("조정·바닥권", "바닥 다지기", "눌림목", "조정 중 반등")
+# 김치코인·초소형 잡코인 제외 — 시총·거래대금 상위 메이저 위주
+_LONG_COIN_MAJORS = (
+    "BTC", "ETH", "XRP", "SOL", "ADA", "LINK", "AVAX", "SUI", "DOGE", "TRX", "DOT", "LTC",
+    "BCH", "ATOM", "NEAR", "APT", "ARB", "OP", "UNI", "AAVE", "ETC", "XLM", "HBAR", "FIL", "TON", "SHIB",
+)
+_LONG_KR_BLUE = [
+    ("005930.KS", "삼성전자", "KRW"), ("000660.KS", "SK하이닉스", "KRW"), ("373220.KS", "LG에너지솔루션", "KRW"),
+    ("207940.KS", "삼성바이오로직스", "KRW"), ("005380.KS", "현대차", "KRW"), ("000270.KS", "기아", "KRW"),
+    ("068270.KS", "셀트리온", "KRW"), ("105560.KS", "KB금융", "KRW"), ("035420.KS", "NAVER", "KRW"),
+    ("005490.KS", "POSCO홀딩스", "KRW"), ("051910.KS", "LG화학", "KRW"), ("012330.KS", "현대모비스", "KRW"),
+]
+_LONG_US_BLUE = [
+    ("AAPL", "AAPL (애플)", "USD"), ("MSFT", "MSFT (마이크로소프트)", "USD"), ("NVDA", "NVDA (엔비디아)", "USD"),
+    ("GOOGL", "GOOGL (구글)", "USD"), ("AMZN", "AMZN (아마존)", "USD"), ("META", "META (메타)", "USD"),
+    ("AVGO", "AVGO (브로드컴)", "USD"), ("TSLA", "TSLA (테슬라)", "USD"), ("JPM", "JPM (JP모건)", "USD"),
+    ("V", "V (비자)", "USD"), ("COST", "COST (코스트코)", "USD"), ("WMT", "WMT (월마트)", "USD"),
+]
+
+
+def _long_ma(closes: np.ndarray, n: int) -> Optional[float]:
+    if len(closes) < n or n <= 0:
+        return None
+    return float(np.mean(closes[-n:]))
+
+
+def _long_pick_assess(c1w: List[Dict[str, Any]], c1M: List[Dict[str, Any]], cur: float,
+                      wave_w: Dict[str, Any], plan: Optional[Dict[str, Any]] = None,
+                      wave_M: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """장기 추천 점수 — 주봉·월봉 큰 바닥/상승 전환 + 장기 지지선·1·2차 매수존 근접.
+    이격 과열(추격 금지)·월봉/주봉 과열은 None으로 제외한다."""
+    if not c1w or len(c1w) < 30 or not (cur > 0):
+        return None
+    if not c1M or len(c1M) < 12:
+        c1M = c1w[-60:]
+    zones = (plan or {}).get("zones") or {}
+    try:
+        b1 = float(zones.get("buy1") or 0)
+        b2 = float(zones.get("buy2") or 0)
+    except Exception:
+        b1, b2 = 0.0, 0.0
+    if b1 <= 0:
+        return None
+    if wave_M is None:
+        wave_M = estimate_wave(c1M, 0.12, use_ema=False)
+    closes_w = np.array([c["c"] for c in c1w], dtype=float)
+    closes_M = np.array([c["c"] for c in c1M], dtype=float)
+    sub_w, sub_M = c1w[-120:], c1M[-120:]
+    hi_w, lo_w = max(float(c["h"]) for c in sub_w), min(float(c["l"]) for c in sub_w)
+    hi_M, lo_M = max(float(c["h"]) for c in sub_M), min(float(c["l"]) for c in sub_M)
+    pos_w = (cur - lo_w) / max(1e-9, hi_w - lo_w)
+    pos_M = (cur - lo_M) / max(1e-9, hi_M - lo_M)
+    rsi_w = float(calc_rsi(closes_w, 14)[-1])
+    rsi_M = float(calc_rsi(closes_M, 14)[-1])
+    if np.isnan(rsi_w):
+        rsi_w = 50.0
+    if np.isnan(rsi_M):
+        rsi_M = 50.0
+
+    gap_b1 = (cur - b1) / max(1e-9, b1) * 100.0   # +면 현재가가 1차 매수존 위, -면 아래
+    # ── 이격 과열·추격 금지 제외 (바닥·상승 전환 자리는 남기고 고점 추격만 뺀다) ──
+    if rsi_M >= 72 and pos_M >= 0.78:
+        return None
+    if rsi_w >= 75 and pos_w >= 0.85:
+        return None
+    if pos_w >= 0.88 and pos_M >= 0.88:
+        return None
+    if gap_b1 > 40.0 and pos_w > 0.55:
+        return None
+    if gap_b1 > 16.0 and pos_M >= 0.90:
+        return None
+
+    ph_w, bi_w = str(wave_w.get("phase") or ""), str(wave_w.get("bias") or "")
+    ph_M, bi_M = str(wave_M.get("phase") or ""), str(wave_M.get("bias") or "")
+    bottom_or_up = (bi_w == "bull" or ph_w in _LONG_BOTTOM_PHASES
+                    or bi_M == "bull" or ph_M in _LONG_BOTTOM_PHASES)
+    deep_bear = (bi_w == "bear" and bi_M == "bear")
+    try:
+        sup_w = float(wave_w.get("support_hi") or 0)
+    except Exception:
+        sup_w = 0.0
+    near_sup = (sup_w > 0 and abs(cur - sup_w) / sup_w <= 0.06)
+    near_b1 = (-3.0 <= gap_b1 <= 7.0)
+    near_b2 = (b2 > 0 and abs(cur - b2) / b2 <= 0.04)
+    if deep_bear and not (near_b1 or near_b2):
+        return None
+    if not (bottom_or_up or near_b1 or near_b2 or near_sup):
+        return None
+
+    score = 0.0
+    tags: List[str] = []
+
+    def _wave_pts(w: Dict[str, Any], label: str, bull_pts: float, bottom_pts: float, bear_pen: float) -> None:
+        nonlocal score
+        ph, bi = str(w.get("phase") or ""), str(w.get("bias") or "")
+        if bi == "bull":
+            score += bull_pts; tags.append(f"{label} 상승 흐름")
+        elif ph == "바닥 다지기":
+            score += bottom_pts; tags.append(f"{label} 바닥 다지기")
+        elif ph == "눌림목":
+            score += bottom_pts - 2; tags.append(f"{label} 눌림목")
+        elif ph in ("조정·바닥권", "조정 중 반등"):
+            score += bottom_pts - 4; tags.append(f"{label} {ph}")
+        elif bi == "bear" or ph == "깊은 조정":
+            score -= bear_pen
+
+    _wave_pts(wave_w, "주봉", 22, 20, 10)
+    _wave_pts(wave_M, "월봉", 20, 18, 8)
+
+    if pos_w <= 0.25:
+        score += 16; tags.append("주봉 큰 바닥권")
+    elif pos_w <= 0.45:
+        score += 10; tags.append("주봉 바닥권")
+    elif pos_w <= 0.65:
+        score += 4
+    elif pos_w > 0.85:
+        score -= 8
+    if pos_M <= 0.30:
+        score += 16; tags.append("월봉 큰 바닥권")
+    elif pos_M <= 0.50:
+        score += 8; tags.append("월봉 바닥권")
+    elif pos_M <= 0.70:
+        score += 2
+    elif pos_M > 0.85:
+        score -= 10
+
+    if rsi_w <= 35:
+        score += 12; tags.append("주봉 RSI 바닥")
+    elif rsi_w <= 50:
+        score += 6
+    elif rsi_w >= 70:
+        score -= 10
+    if rsi_M <= 40:
+        score += 10; tags.append("월봉 RSI 바닥")
+    elif rsi_M <= 55:
+        score += 4
+    elif rsi_M >= 70:
+        score -= 8
+
+    if -3.0 <= gap_b1 <= 1.5:
+        score += 20; status_code = "now"; status_txt = "🟢 장기 1차 매수존 구간"
+    elif gap_b1 < -3.0:
+        if near_b2:
+            score += 14; status_code = "now"; status_txt = "🟢 장기 2차 매수존 구간"
+        else:
+            score += 4; status_code = "wait"; status_txt = "🟡 2차 매수존 아래 · 확인 대기"
+    elif gap_b1 <= 5.0:
+        score += 14; status_code = "wait"; status_txt = f"🟡 1차 매수존 대기 (-{gap_b1:.1f}%)"
+    elif gap_b1 <= 10.0:
+        score += 6; status_code = "wait"; status_txt = f"🟡 1차 매수존까지 -{gap_b1:.1f}%"
+    else:
+        status_code = "wait"
+        status_txt = ("🟡 바닥 다지기 · 지지선 확인 대기" if gap_b1 > 30.0
+                      else f"🟡 눌림 대기 (1차 매수존까지 -{gap_b1:.1f}%)")
+    if -3.0 <= gap_b1 <= 5.0:
+        tags.append("1차 매수존 근처")
+
+    if sup_w > 0:
+        d_sup = abs(cur - sup_w) / sup_w * 100.0
+        if d_sup <= 4.0:
+            score += 10; tags.append("주봉 지지선 근처")
+        elif d_sup <= 8.0:
+            score += 5; tags.append("주봉 지지선 부근")
+
+    ma_long = _long_ma(closes_w, 200) if len(closes_w) >= 200 else _long_ma(closes_w, 60)
+    if ma_long is not None:
+        if cur >= ma_long:
+            score += 6; tags.append("장기 이평선 위")
+        else:
+            score -= 6
+
+    mcw = _macd_metrics(closes_w)
+    if mcw is not None:
+        if mcw["m"] > mcw["s"] and mcw["h"] >= mcw["h_prev"]:
+            score += 10; tags.append("주봉 MACD 상승 전환")
+        elif mcw["m"] > mcw["s"]:
+            score += 4
+        elif mcw["h"] < mcw["h_prev"]:
+            score -= 6
+    mcm = _macd_metrics(closes_M)
+    if mcm is not None:
+        if mcm["m"] > mcm["s"]:
+            score += 8; tags.append("월봉 MACD 상승")
+        elif mcm["h"] > mcm["h_prev"]:
+            score += 3
+
+    cnt = len([t for t in tags if "주의" not in t and "꺾임" not in t])
+    prob = min(89, max(48, 45 + int(score * 0.45)))
+    return {"score": round(score, 1), "prob": prob, "tags": tags, "count": cnt,
+            "status_code": status_code, "status_txt": status_txt,
+            "gap_b1": round(gap_b1, 1), "pos_w": round(pos_w, 2), "pos_m": round(pos_M, 2)}
+
+
+def _long_coin_candidates(limit: int = 12) -> List[Dict[str, Any]]:
+    """장기 추천 코인 후보 — 김치코인·스테이블·초저/저시총 제외, 시총 10억 달러↑ 또는 메이저 목록."""
+    tickers = fetch_merged_coin_tickers(max_age=15.0)
+    try:
+        if not _MCAP_CACHE.get("map") or time.time() - float(_MCAP_CACHE.get("ts") or 0) > 600:
+            get_coin_mcap_map()
+    except Exception:
+        pass
+    try:
+        usdkrw = fetch_usdkrw() or 1360.0
+    except Exception:
+        usdkrw = 1360.0
+    univ = get_coin_universe()
+    rows: List[Dict[str, Any]] = []
+    for c, meta in (tickers or {}).items():
+        C = str(c).upper()
+        if meta.get("warning") or C in _PICKS_EXCLUDE_STABLE:
+            continue
+        ex = _pick_primary_venue(meta)
+        row = meta.get(ex) or meta.get("upbit") or meta.get("bithumb")
+        if not row:
+            continue
+        cur = float(row.get("trade_price") or 0)
+        vol = float(row.get("acc_trade_price_24h") or 0)
+        if cur <= 0 or vol <= 0:
+            continue
+        mdet = _lookup_coin_mcap_cached(C)
+        mcap_usd = float(mdet.get("mcap_usd") or 0)
+        try:
+            km = classify_kimchi_coin(C, univ.get(C) or meta, vol_krw=vol, mcap_usd=(mcap_usd or None), usdkrw=usdkrw)
+        except Exception:
+            km = {"is_kimchi": C in KIMCHI_STATIC}
+        if km.get("is_kimchi"):
+            continue   # 🌶️ 김치코인 제외
+        mcap_eok = (mcap_usd * usdkrw / 1e8) if mcap_usd > 0 else None
+        if classify_mcap_level(mcap_eok):
+            continue   # 🚨 초저시총 · ⚠️ 저시총 제외
+        is_major = C in _LONG_COIN_MAJORS
+        if not (is_major or mcap_usd >= 1_000_000_000):
+            continue   # 초소형 잡코인 제외
+        rows.append({
+            "market": f"KRW-{C}", "coin": C, "name": meta.get("name", C), "exchange": ex,
+            "listed_both": bool(meta.get("listed_both")), "exclusive_exchange": meta.get("exclusive_exchange"),
+            "trade_price": cur, "signed_change_rate": row.get("signed_change_rate", 0),
+            "acc_trade_price_24h": vol, "mcap_usd": mcap_usd, "is_major": is_major,
+        })
+    if any(r["mcap_usd"] > 0 for r in rows):
+        rows.sort(key=lambda x: (x["mcap_usd"], 1 if x["is_major"] else 0, x["acc_trade_price_24h"]), reverse=True)
+    else:
+        rows.sort(key=lambda x: (1 if x["is_major"] else 0, x["acc_trade_price_24h"]), reverse=True)
+    return rows[:limit]
+
+
+def _scan_long_picks_sub(sub: str, deep: bool = False) -> List[Dict[str, Any]]:
+    """🏦 장기 추천 — 우량주·메이저 코인 중 주봉·월봉 바닥/상승 전환 + 장기 매수존 근처만 점수순."""
+    if sub == "coins":
+        try:
+            cands = _long_coin_candidates(limit=12)
+        except Exception:
+            cands = []
+
+        def _one_coin(t: Dict[str, Any]):
+            try:
+                sym, ex = t["coin"], t["exchange"]
+                c1w = fetch_krw_candles(sym, "1w", 200, exchange=ex)
+                c1M = fetch_krw_candles(sym, "1M", 60, exchange=ex)
+                if len(c1w) < 30:
+                    return None
+                cur = float(t["trade_price"])
+                wave_w = estimate_wave(c1w, 0.08, use_ema=False)
+                macro_cs = c1M if len(c1M) >= 18 else c1w
+                plan = build_fib_swing_long(macro_cs, c1w, 1.0, cur, fmt_krw_str, wave_w, is_btc=False, is_coin=True)
+                sc = _long_pick_assess(c1w, c1M, cur, wave_w, plan)
+                del c1w, c1M, plan
+                if not sc:
+                    return None
+                listing_badge = coin_listing_badge(t)
+                return {
+                    "query": sym, "name": t.get("name", sym), "exchange": ex,
+                    "badge": listing_badge, "exchange_badge": listing_badge,
+                    "listed_both": bool(t.get("listed_both")), "exclusive_exchange": t.get("exclusive_exchange"),
+                    "price_txt": fmt_krw_str(cur),
+                    "chg_pct": round(float(t.get("signed_change_rate", 0)) * 100.0, 2),
+                    "vol_krw": float(t.get("acc_trade_price_24h", 0)),
+                    "is_kimchi": False, "kimchi_badge": "", "kimchi_note": "", "kimchi_reason": "",
+                    "mcap_krw_eok": round(float(t.get("mcap_usd") or 0) * usdkrw_c / 1e8, 1) if t.get("mcap_usd") else None,
+                    "mcap_level": None, "mcap_badge": "", "mcap_warn_title": "", "mcap_warn_text": "",
+                    "score": sc["score"], "prob": sc["prob"],
+                    "status_code": sc["status_code"], "status_txt": sc["status_txt"],
+                    "meta": f"[{sc['count']}개 신호] " + " · ".join(sc["tags"]),
+                }
+            except Exception:
+                return None
+
+        try:
+            usdkrw_c = fetch_usdkrw() or 1360.0
+        except Exception:
+            usdkrw_c = 1360.0
+        ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=6)
+        try:
+            futs = [ex_pool.submit(_one_coin, t) for t in cands]
+            concurrent.futures.wait(futs, timeout=14.0)
+            rows_c = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
+        finally:
+            ex_pool.shutdown(wait=False, cancel_futures=True)
+        rows_c.sort(key=lambda x: (x["score"], x.get("vol_krw") or 0), reverse=True)
+        out_c = rows_c[:5]
+        del futs, rows_c, cands
+        gc.collect()
+        return out_c
+
+    # 한국주식 · 미국주식 — 대형 우량주만
+    if sub == "kr_stocks":
+        cands_s = list(_LONG_KR_BLUE)
+    else:
+        cands_s = list(_LONG_US_BLUE)
+
+    def _one_stock(it):
+        sym, nm, cur_code = it
+        try:
+            c1w = fetch_yahoo_candles(sym, "1w")
+            c1M = fetch_yahoo_candles(sym, "1M")
+            if len(c1w) < 30:
+                return None
+            c1d = fetch_yahoo_candles(sym, "1d")
+            if not c1d or len(c1d) < 2:
+                return None
+            last, prev = float(c1d[-1]["c"]), float(c1d[-2]["c"])
+            chg = round((last - prev) / prev * 100.0, 2) if prev else 0.0
+            fmt_fn = fmt_krw_str if cur_code == "KRW" else (lambda v: f"${v:,.2f}")
+            wave_w = estimate_wave(c1w, 0.07, use_ema=False)
+            macro_cs = c1M if len(c1M) >= 18 else c1w
+            plan = build_fib_swing_long(macro_cs, c1w, 1.0, last, fmt_fn, wave_w, is_btc=False, is_coin=False)
+            sc = _long_pick_assess(c1w, c1M, last, wave_w, plan)
+            del c1w, c1M, c1d, plan
+            if not sc:
+                return None
+            return {
+                "query": sym, "name": nm, "price_txt": fmt_fn(last), "chg_pct": chg,
+                "is_kimchi": False, "kimchi_badge": "", "kimchi_note": "", "kimchi_reason": "",
+                "mcap_krw_eok": None, "mcap_level": None, "mcap_badge": "", "mcap_warn_title": "", "mcap_warn_text": "",
+                "score": sc["score"], "prob": sc["prob"],
+                "status_code": sc["status_code"], "status_txt": sc["status_txt"],
+                "meta": f"[{sc['count']}개 신호] " + " · ".join(sc["tags"]),
+            }
+        except Exception:
+            return None
+
+    ex_pool = concurrent.futures.ThreadPoolExecutor(max_workers=6)
+    try:
+        futs = [ex_pool.submit(_one_stock, it) for it in cands_s]
+        concurrent.futures.wait(futs, timeout=16.0)
+        rows_s = [f.result() for f in futs if f.done() and not f.exception() and f.result() is not None]
+    finally:
+        ex_pool.shutdown(wait=False, cancel_futures=True)
+    rows_s.sort(key=lambda x: x["score"], reverse=True)
+    out_s = rows_s[:5]
+    del futs, rows_s, cands_s
+    gc.collect()
+    return out_s
+
+
 @app.get("/api/picks")
 def api_picks():
     sub = request.args.get("sub")
     fresh = request.args.get("fresh") == "1"
+    kind = (request.args.get("kind") or "").strip().lower()
     try:
         now = time.time()
         bd_state = get_btc_down_state() if sub in (None, "coins") else None
+        if kind == "long":
+            # 🏦 장기 추천 — 우량주·메이저 코인만 · 주봉·월봉 바닥/상승 전환 + 장기 매수존 근처
+            if sub in ("coins", "kr_stocks", "us_stocks"):
+                ent = _LONG_PICKS_CACHE.get(sub)
+                if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]:
+                    d_long = ent["data"]
+                else:
+                    d_long = _scan_long_picks_sub(sub, deep=False)
+                    if d_long:
+                        _LONG_PICKS_CACHE[sub] = {"ts": now, "data": d_long}
+                return jsonify(ok=True, sub=sub, kind="long", long={sub: d_long}, btc_down=bd_state)
+            out_long = {}
+            for k in ("coins", "kr_stocks", "us_stocks"):
+                ent = _LONG_PICKS_CACHE.get(k)
+                if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]:
+                    d_long = ent["data"]
+                else:
+                    d_long = _scan_long_picks_sub(k, deep=False)
+                    if d_long:
+                        _LONG_PICKS_CACHE[k] = {"ts": now, "data": d_long}
+                out_long[k] = d_long
+            return jsonify(ok=True, kind="long", long=out_long, btc_down=bd_state)
         if sub in ("coins", "kr_stocks", "us_stocks"):
             ent = _PICKS_SUB_CACHE.get(sub)
             if not fresh and ent and (now - ent["ts"]) < 360 and ent["data"]["swing"]:
@@ -7526,6 +7909,14 @@ def _warm_picks_bg():
             except Exception:
                 pass
             time.sleep(1.5)
+        for k in ("coins", "kr_stocks", "us_stocks"):
+            try:
+                d_long = _scan_long_picks_sub(k)
+                if d_long:
+                    _LONG_PICKS_CACHE[k] = {"ts": time.time(), "data": d_long}
+            except Exception:
+                pass
+            time.sleep(1.0)
         for st_ in _PICKS_ITEM_STORE.values():
             _prune_ts_cache(st_["items"], _MAX_PICK_ITEMS, _PICKS_ITEM_TTL)
         gc.collect()   # 딥 스캔 한 사이클 끝 → 임시 객체 정리

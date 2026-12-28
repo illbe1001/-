@@ -4508,6 +4508,7 @@ async function renderHoldingsView(){
     persistHoldTrail(item.query, ev);
     const stopMode = ev.stopMode, tpMode = ev.tpMode;
     const stInfo = stopModeInfo(stopMode), tpInfo = tpModeInfo(tpMode);
+    const holdRec = hyodoRecommendTpSl(d, item.mode || currentMode);
     const effStop = ev.effectiveStop;
     const raisedPct = ev.isRaised ? ((ev.raisedStop - ev.baseStop) / ev.baseStop) * 100 : 0;
     const protectHtml = ev.isRaised
@@ -4529,8 +4530,8 @@ async function renderHoldingsView(){
         </div>
         <div id="hold-journal-form-${idx}" class="hidden" style="margin-top:8px"></div>
       </div>`;
-    const stopModeChips = STOP_MODES.map(m => `<button type="button" class="chip ${m.id===stopMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingStopMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}</button>`).join('');
-    const tpModeChips = TP_MODES.map(m => `<button type="button" class="chip ${m.id===tpMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingTpMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}</button>`).join('');
+    const stopModeChips = STOP_MODES.map(m => `<button type="button" class="chip ${m.id===stopMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingStopMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}${_recBadge(m.id === holdRec.sl, '11px')}</button>`).join('');
+    const tpModeChips = TP_MODES.map(m => `<button type="button" class="chip ${m.id===tpMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingTpMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}${_recBadge(m.id === holdRec.tp, '11px')}</button>`).join('');
     const tpModeLine = tpMode === 'split'
       ? `1차 ${fmtHoldPrice(ev.tp1, cur)}에서 절반 챙기고, 나머지는 2차 ${fmtHoldPrice(ev.tp2, cur)}·3·4차 목표가에서 나눠 익절해요.`
       : `1차 목표가 ${fmtHoldPrice(ev.tp1, cur)}에 닿으면 100% 전량 정리해요. (2차 목표는 참고용)`;
@@ -4549,7 +4550,8 @@ async function renderHoldingsView(){
         <div style="font-size:13px;font-weight:800;margin-bottom:6px">✂️ 익절 방식 <span style="font-weight:600;color:var(--quiet)">· 지금: ${tpInfo.icon} ${tpInfo.name}</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${tpModeChips}</div>
         <div style="font-size:12px;color:var(--quiet);margin-top:6px;line-height:1.45">${tpModeLine}</div>
-      </div>`;
+      </div>
+      <div style="margin-bottom:9px;padding:7px 10px;border-radius:10px;background:var(--fill);font-size:12px;color:var(--text);line-height:1.45">${_escHtml(holdRec.why)}</div>`;
     const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day_fast' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊'));
     const lockedTag = item.locked ? `<span class="badge b-warn" style="margin-left:4px;font-size:11px">${modeEmoji} ${item.modeLabel || ''} · ${item.lockedAt || ''} 고정</span>` : '';
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
@@ -4703,6 +4705,7 @@ function renderHoldSettingsBox(){
         🌊스윙·🏔️장기: <strong>${stopModeInfo(getDefaultStopModeFor('swing')).icon} ${stopModeInfo(getDefaultStopModeFor('swing')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('swing')).icon} ${tpModeInfo(getDefaultTpModeFor('swing')).short}</strong><br>
         새로 담는 종목에 위 방식이 기본으로 들어가요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 종목마다 익절·손절 방식을 바꿀 수 있어요.
       </div>
+      ${lastData ? `<div style="font-size:12.5px;color:var(--text);margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);line-height:1.5">⭐ <strong>지금 보고 있는 종목(${_escHtml(lastData.name || currentQuery)}) 장세 추천</strong><br>${_escHtml(hyodoRecommendTpSl(lastData, 'day').why)}<br>${_escHtml(hyodoRecommendTpSl(lastData, (currentMode === 'long' || currentMode === 'swing_long') ? 'long' : 'swing').why)}</div>` : ''}
     </div>`;
 }
 

@@ -325,6 +325,29 @@ body{
 .ch-sym-chg.dn{background:var(--red-bg);color:var(--red)}
 .ch-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .ch-summary{background:var(--fill);border-radius:14px;padding:12px 14px;margin-top:10px;font:600 13.5px/1.55 Pretendard,sans-serif;color:var(--text)}
+/* 🧭 한 줄 요약 제목 — 아래 카드 큰 제목(수급 핵심 요약·추세선·파동 위치·차트 보는 법)과 같은 17px/800/1.35 (2026-12-28) */
+.ch-read-t{font-size:17px;font-weight:800;line-height:1.35;margin-bottom:4px}
+/* 📊 차트 탭 주문 버튼 — 타점 프로 차트처럼 1줄 2개 · ⭐ 추천 배지 · 390px 폭에서도 버튼 안 글씨 1줄 (2026-12-28) */
+.ch-orderbar{margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.14)}
+.ch-obtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ch-obtn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 4px;font:900 13px/1.2 Pretendard,sans-serif;white-space:nowrap;letter-spacing:-.3px;display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;cursor:pointer;background:var(--key);color:var(--on-key)}
+.ch-obtn.ghost{background:var(--fill);color:var(--text);border:1.5px solid rgba(128,128,128,.28)}
+.ch-obtn:disabled{opacity:.45;cursor:default}
+.ch-recb{display:inline-block;font-size:8.5px;font-weight:900;color:#1B1300;background:var(--amber);border-radius:5px;padding:0 3px;line-height:1.5;white-space:nowrap;flex-shrink:0;letter-spacing:-.2px}
+.ch-obnote{margin-top:5px;font-size:12px;font-weight:700;color:var(--quiet);line-height:1.45;word-break:keep-all}
+.ch-oconfirm{margin-top:8px;padding:11px 12px;border-radius:14px;background:var(--fill);border:1.5px solid rgba(128,128,128,.24);font-size:13px;line-height:1.5}
+.ch-oconfirm-h{font-size:14.5px;font-weight:900;margin-bottom:6px;line-height:1.35}
+.ch-oconfirm-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 0;font-size:12.5px}
+.ch-oconfirm-row .k{color:var(--quiet);font-weight:800;flex-shrink:0}
+.ch-oconfirm-row .v{font-weight:900}
+.ch-oconfirm-btns{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px}
+.ch-oconfirm-btns button{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 14px;font:900 14px/1.2 Pretendard,sans-serif;cursor:pointer;white-space:nowrap}
+.ch-obgo{background:var(--key);color:var(--on-key)}
+.ch-obcancel{background:var(--card);color:var(--text);border:1.5px solid rgba(128,128,128,.28)}
+.ch-omsg{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px;font-weight:700;line-height:1.5}
+.ch-oblinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ch-oblinks button{appearance:none;border:1px solid rgba(128,128,128,.24);border-radius:10px;min-height:40px;padding:0 12px;font:800 12.5px Pretendard,sans-serif;cursor:pointer;background:var(--card);color:var(--text)}
+@media (max-width:430px){.ch-obtn{font-size:12px;padding:0 2px;gap:2px}.ch-recb{font-size:8px;padding:0 2px}}
 #ch-wave-sum{display:none;font-size:12px;font-weight:700;color:var(--quiet)}
 #ch-wave-card:not([open]) #ch-wave-sum{display:inline}
 .ch-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
@@ -481,6 +504,8 @@ body{
         <div class="ch-legend" id="ch-legend"></div>
         <div class="ch-err" id="ch-err"></div>
       </div>
+      <div class="ch-orderbar" id="chartOrderBar"></div>
+      <div id="chOrderMsg"></div>
       <div class="ch-summary" id="ch-summary"></div>
     </div>
     <div class="card" id="ch-supply-card" style="padding:14px 16px">
@@ -1174,9 +1199,10 @@ function getSessionTimeHint(kind, q){
   }catch(_){ return ''; }
 }
 
-function _buyTiers(mode){
+function _buyTiers(mode, data){
+  const D = data || lastData;
   const m = mode || currentMode;
-  const z = (lastData && lastData.modes && lastData.modes[m] && lastData.modes[m].zones) || {};
+  const z = (D && D.modes && D.modes[m] && D.modes[m].zones) || {};
   if(buyModeClass(m) === 'short'){
     const eMax = Number(z.entry_max || z.entry || 0);
     const eMid = Number(z.entry || eMax);
@@ -1202,7 +1228,7 @@ function _buyTiers(mode){
     ];
   }
   // 매수존 데이터가 없으면 현재가 기준 -3%, -6%
-  const cur = Number(lastData && lastData.price_display || 0);
+  const cur = Number(D && D.price_display || 0);
   return [
     { tier: 1, price: cur * 0.97, weight: 0.4, label: '1차' },
     { tier: 2, price: cur * 0.94, weight: 0.3, label: '2차' },
@@ -1257,10 +1283,11 @@ function _semiModeLabel(mode){
   if(mode === 'long' || mode === 'swing_long') return '🏦 장기';
   return '🔥 단타';
 }
-function _semiTierPrices(mode){
-  const m = (lastData && lastData.modes && lastData.modes[mode]) || {};
+function _semiTierPrices(mode, data){
+  const D = data || lastData;
+  const m = (D && D.modes && D.modes[mode]) || {};
   const z = m.zones || {};
-  const cur = Number(lastData && lastData.price_display || 0);
+  const cur = Number(D && D.price_display || 0);
   if(buyModeClass(mode) === 'short'){
     const t1 = Number(z.entry_max || z.entry || 0) || cur;
     const t2 = Number(z.buy2 || z.entry_min || 0) || (t1 > 0 ? t1 * 0.994 : cur * 0.994);
@@ -1269,21 +1296,23 @@ function _semiTierPrices(mode){
       { tier: 2, price: t2, weight: 0.5, label: '2차 타점' }
     ];
   }
-  const tiers = _buyTiers(mode);
+  const tiers = _buyTiers(mode, D);
   return tiers.map(t => ({ tier: t.tier, price: Number(t.price) || 0, weight: t.weight, label: t.tier === 1 ? '1차 타점' : (t.tier === 2 ? '2차 타점' : '3차 타점') }));
 }
-function _semiOrderTiers(mode, opt){
-  const cur = Number(lastData && lastData.price_display || 0);
-  const all = _semiTierPrices(mode);
+function _semiOrderTiers(mode, opt, data){
+  const D = data || lastData;
+  const cur = Number(D && D.price_display || 0);
+  const all = _semiTierPrices(mode, D);
   if(opt === 'now') return [{ tier: 0, price: cur, weight: 1, label: '현재가' }];
   if(opt === 't2') return [{ tier: 0, price: all[1] ? all[1].price : 0, weight: 1, label: '2차 타점' }];
   if(opt === 'split') return all.map(t => ({ tier: t.tier, price: t.price, weight: t.weight, label: t.label }));
   return [{ tier: 0, price: all[0] ? all[0].price : 0, weight: 1, label: '1차 타점' }];
 }
-function _semiOrderTargets(mode, opt){
-  const m = (lastData && lastData.modes && lastData.modes[mode]) || {};
+function _semiOrderTargets(mode, opt, data){
+  const D = data || lastData;
+  const m = (D && D.modes && D.modes[mode]) || {};
   const z = m.zones || {};
-  const cur = Number(lastData && lastData.price_display || 0);
+  const cur = Number(D && D.price_display || 0);
   let stop = 0, tp = 0, tp2 = 0;
   if(buyModeClass(mode) === 'short'){
     stop = (opt === 't2' || opt === 'split') ? Number(z.stop2 || z.stop || 0) : Number(z.stop1 || z.stop || 0);
@@ -1808,19 +1837,24 @@ function _riskEasyReason(it){
   }
   return raw;
 }
-function _semiRiskWarnHtml(risk){
+function _semiRiskWarnHtml(risk, retryCall, cancelCall){
   const items = (risk && risk.items) || [];
   const easy = items.map(x => _riskEasyReason(x));
   const head = easy.length ? easy[0] : '급변동 구간이에요 → 잠깐 지켜보고 들어가세요';
   const more = easy.length > 1 ? `<div style="margin-top:5px">` + easy.map(t => `<div style="font-size:14.5px;font-weight:800;line-height:1.5">• ${_escHtml(t)}</div>`).join('') + `</div>` : '';
+  const _retry = retryCall || 'placeSemiPaperOrder(true)';
+  const _cancel = cancelCall || 'clearSemiRiskWarning()';
   return `<div style="margin-bottom:8px;padding:11px 12px;border-radius:12px;background:var(--amber-bg);border:1.5px solid var(--amber);color:var(--text)">
     <div style="font-size:15.5px;font-weight:900;line-height:1.5">⚠️ 진입 전 확인(매수 타점): ${_escHtml(head)} — 그래도 주문할까요?</div>${more}
     <div style="display:flex;gap:6px;margin-top:9px">
-      <button type="button" onclick="placeSemiPaperOrder(true)" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--amber);color:#111214;font:900 13.5px Pretendard,sans-serif;cursor:pointer">그래도 주문하기</button>
-      <button type="button" onclick="clearSemiRiskWarning()" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--fill);color:var(--text);font:800 13.5px Pretendard,sans-serif;cursor:pointer">취소</button>
+      <button type="button" onclick="${_retry}" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--amber);color:#111214;font:900 13.5px Pretendard,sans-serif;cursor:pointer">그래도 주문하기</button>
+      <button type="button" onclick="${_cancel}" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--fill);color:var(--text);font:800 13.5px Pretendard,sans-serif;cursor:pointer">취소</button>
     </div>
   </div>`;
 }
+// 차트 탭 주문 버튼 → 반자동 주문(placeSemiPaperOrder)을 차트 데이터로 돌릴 때 쓰는 표시 대상 (2026-12-28)
+let _semiMsgElOverride = null;
+let _semiRiskRetryCall = '';
 function showSemiRiskWarning(risk){
   const el = document.getElementById('semi-risk-warn');
   if(el) el.innerHTML = _semiRiskWarnHtml(risk);
@@ -1838,7 +1872,7 @@ function clearSemiRiskWarning(){
 }
 function placeSemiPaperOrder(forceConfirm){
   if(!lastData || !currentQuery) return;
-  const msgEl = document.getElementById('paper-action-msg');
+  const msgEl = _semiMsgElOverride || document.getElementById('paper-action-msg');
   const setMsg = (txt, color) => { if(msgEl){ msgEl.style.color = color || 'var(--green)'; msgEl.innerHTML = txt; } };
   const mode = currentMode;
   const semi = loadSemiOrder();
@@ -1873,7 +1907,15 @@ function placeSemiPaperOrder(forceConfirm){
   // 🛡️ 급락·급등 예방 체크 4종 — 반자동은 막지 않고 경고 확인만 (사용자가 '그래도 주문' 누르면 진행)
   if(!forceConfirm){
     const risk = _riskForCurrentOrder(mode, opt, tiers);
-    if(risk.blocked){ showSemiRiskWarning(risk); return; }
+    if(risk.blocked){
+      if(_semiMsgElOverride){
+        _semiMsgElOverride.className = 'ch-omsg';
+        _semiMsgElOverride.innerHTML = '<div id="ch-risk-warn">' + _semiRiskWarnHtml(risk, _semiRiskRetryCall || 'placeSemiPaperOrder(true)', 'chartOrderCancel()') + '</div>';
+      } else {
+        showSemiRiskWarning(risk);
+      }
+      return;
+    }
   }
   clearSemiRiskWarning();
   const tpMode = (semi.tp && TP_MODES.some(x => x.id === semi.tp)) ? semi.tp : getDefaultTpModeFor(mode);
@@ -7688,6 +7730,7 @@ function chPanel(){
   chRenderControls();
   const mode = _chMode();
   const modeNm = _chModeName(mode);
+  _chRenderOrderBar();
   const sumEl = _chEl('ch-summary');
   if(sumEl){
     if(!A){
@@ -7695,7 +7738,7 @@ function chPanel(){
     } else {
       const sum = _sumForMode(A, mode);
       const txt = sum ? (sum.text || sum.title || sum.desc || '') : '';
-      sumEl.innerHTML = '<div style="font-weight:800;margin-bottom:4px">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
+      sumEl.innerHTML = '<div class="ch-read-t">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
         '<div>' + (txt ? mdFormat(txt) : '요약 정보가 없어요.') + '</div>' +
         '<div style="margin-top:8px"><button class="chip" style="min-height:36px;padding:8px 14px;font-size:13px;font-weight:800" onclick="chartGoAnalyze()">📱 종목 분석 화면으로 보기 →</button></div>';
     }
@@ -7746,6 +7789,161 @@ function chPanel(){
     wvSum.textContent = wc ? ((CH_TFLABEL[CH.tf] || CH.tf || '') + ' · ' + (wc.phase || '') + (wc.wave_num ? ' ' + wc.wave_num : '')) : '';
   }
   chRenderSupply();
+}
+// ── 📊 차트 탭 주문 버튼 (2026-12-28): 타점 프로 차트처럼 1줄 2개 ─────────────────────────
+//    🎯 매수 타점 걸기 ⭐ 추천 (1·2차 타점 중 추천 자리) · ⚡ 지금 가격으로 걸기 (현재가)
+//    누르면 확인 창(금액 고르기) → 종목 화면 ⚡ 반자동 주문과 같은 모의매매 연습장 주문(hyodo_paper_v1)으로 걸린다
+let _chOrdKind = '';
+let _chOrdCtxKey = '';
+let _chOrdPrefetchKey = '';
+function _chOrdMode(A){
+  const m = _chMode();
+  if(A && A.modes && !A.modes[m] && A.modes.day) return 'day';
+  return m;
+}
+function _chOrdTfLabel(mode){
+  return (CH_TFLABEL[CH.tf] || CH.tf || '') + '(' + _chModeName(mode || _chMode()) + ')';
+}
+function _chOrdRecOpt(A, mode){
+  const m = (A && A.modes && (A.modes[mode] || A.modes.swing_long || A.modes.long || A.modes.day)) || {};
+  const r = m.rec || {};
+  const raw = String((A && A.recommended_entry) || r.buy || '').toLowerCase();
+  if(/^(buy2|t2|entry2|2)$/.test(raw)) return 't2';
+  return 't1';
+}
+function _chOrdPick(A, mode, opt){
+  const tiers = _semiOrderTiers(mode, opt, A || {});
+  const t0 = tiers[0] || {};
+  const recOpt = _chOrdRecOpt(A, mode);
+  const isRec = (opt !== 'now') && (opt === recOpt) && !!(A && A.modes && (A.modes[mode] || {}).rec);
+  const label = (opt === 'now') ? '현재가' : ((opt === 't2') ? '2차 타점' : '1차 타점');
+  return { opt: opt, tiers: tiers, price: Number(t0.price) || 0, label: label, isRec: isRec };
+}
+function _chOrdMsg(html, color){
+  const box = _chEl('chOrderMsg');
+  if(!box) return;
+  box.className = 'ch-omsg';
+  box.style.color = color || '';
+  box.innerHTML = html;
+}
+function _chRenderOrderBar(){
+  const bar = _chEl('chartOrderBar');
+  if(!bar) return;
+  const A = _chA();
+  const mode = _chOrdMode(A);
+  const key = String(CH.q || '').toUpperCase() + '|' + CH.tf + '|' + mode;
+  if(_chOrdCtxKey && _chOrdCtxKey !== key){
+    _chOrdKind = '';
+    const mBox = _chEl('chOrderMsg');
+    if(mBox){ mBox.innerHTML = ''; mBox.style.color = ''; mBox.className = ''; }
+  }
+  _chOrdCtxKey = key;
+  const lastClose = (CH.rows && CH.rows.length) ? Number(CH.rows[CH.rows.length - 1][4]) : 0;
+  const cur = Number((A && A.price_display) || lastClose || 0);
+  const recOpt = _chOrdRecOpt(A, mode);
+  const pick = _chOrdPick(A, mode, recOpt);
+  const hasRec = !!(A && A.modes && (A.modes[mode] || {}).rec && pick.price > 0);
+  const canZone = !!(A && pick.price > 0);
+  const canNow = cur > 0;
+  let note;
+  if(!A) note = '선택 타점: 차트 분석을 불러오는 중이에요...';
+  else if(!canZone) note = '선택 타점: 아직 타점이 없어요 · ' + _chOrdTfLabel(mode) + ' 기준';
+  else note = '선택 타점: ' + (hasRec ? '⭐ 추천 · ' : '') + pick.label + ' (' + fmtHoldPrice(pick.price, CH.cur) + ') · ' + _chOrdTfLabel(mode) + ' 기준';
+  bar.innerHTML =
+    '<div class="ch-obtns">' +
+      '<button type="button" class="ch-obtn" id="chBtnZone" onclick="chartOrderTap(\'zone\')"' + (canZone ? '' : ' disabled') + '>🎯 매수 타점 걸기' + (hasRec ? ' <span class="ch-recb">⭐ 추천</span>' : '') + '</button>' +
+      '<button type="button" class="ch-obtn ghost" id="chBtnNow" onclick="chartOrderTap(\'now\')"' + (canNow ? '' : ' disabled') + '>⚡ 지금 가격으로 걸기</button>' +
+    '</div>' +
+    '<div class="ch-obnote" id="chOrderNote">' + note + '</div>';
+  if(A && canZone && _chOrdPrefetchKey !== key){
+    _chOrdPrefetchKey = key;
+    try{ _riskGetRows(CH.q, _riskTfForMode(mode), 0).catch(function(){}); _riskGetEvents().catch(function(){}); }catch(_){}
+  }
+}
+function _chOrdConfirmHtml(kind){
+  const A = _chA();
+  const mode = _chOrdMode(A);
+  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
+  const pick = _chOrdPick(A, mode, opt);
+  const alloc = computeBuyAlloc();
+  const seedMan = getUserSeedMan();
+  const cfg = loadBuyCfg();
+  const semi = loadSemiOrder();
+  const tpMode = (semi.tp && TP_MODES.some(x => x.id === semi.tp)) ? semi.tp : getDefaultTpModeFor(mode);
+  const slMode = (semi.sl && STOP_MODES.some(x => x.id === semi.sl)) ? semi.sl : getDefaultStopModeFor(mode);
+  const amtBtns = [30, 50, 100, 200].map(m => {
+    const on = Math.abs(Number(alloc) - m * 10000) < 1;
+    return '<button type="button" class="chip' + (on ? ' active' : '') + '" style="font-size:13px;padding:7px 10px;min-height:38px;font-weight:800" onclick="chartOrderAmt(' + m + ')">' + m + '만</button>';
+  }).join('');
+  const title = (kind === 'now') ? '⚡ 지금 가격으로 걸기 확인' : '🎯 매수 타점 걸기 확인';
+  return '<div class="ch-oconfirm" id="chOrderConfirm">' +
+    '<div class="ch-oconfirm-h">' + title + ' · ' + _escHtml(CH.name || CH.q) + ' <span style="font-weight:700;color:var(--quiet);font-size:12px">' + _chOrdTfLabel(mode) + ' 기준</span></div>' +
+    '<div class="ch-oconfirm-row"><span class="k">' + ((kind === 'now') ? '현재가' : '선택 타점') + '</span><span class="v">' + ((kind === 'now') ? '현재가' : ((pick.isRec ? '⭐ 추천 · ' : '') + pick.label)) + '</span><b>' + fmtHoldPrice(pick.price, CH.cur) + '</b></div>' +
+    '<div class="ch-oconfirm-row"><span class="k">투자 금액</span><span class="v">' + fmtMan(alloc) + '</span><span style="color:var(--quiet)">(내 시드 ' + seedMan.toLocaleString() + '만 원' + (cfg.pct > 0 ? ' · ' + cfg.pct + '%' : ' · 직접') + ')</span></div>' +
+    '<div class="ch-oconfirm-row" style="gap:5px">' + amtBtns + '</div>' +
+    '<div class="ch-oconfirm-row"><span class="k">익절 · 손절</span><span class="v">' + SEMI_TP_LABELS[tpMode] + ' · ' + SEMI_SL_LABELS[slMode] + '</span><span style="color:var(--quiet)">(' + _semiModeLabel(mode) + ' 기본)</span></div>' +
+    '<div class="ch-oconfirm-btns"><button type="button" class="ch-obgo" onclick="chartOrderGo(\'' + kind + '\')">🎮 모의 주문 걸기</button><button type="button" class="ch-obcancel" onclick="chartOrderCancel()">취소</button></div>' +
+    '<div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">종목 화면 ⚡ 반자동 주문과 같은 모의매매 연습장 주문이에요 · 오라클 서버 연결 후 실전 주문으로 바뀌어요</div>' +
+  '</div>';
+}
+function chartOrderTap(kind){
+  const A = _chA();
+  if(!A){ _chOrdMsg('차트 분석을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.', 'var(--amber)'); return; }
+  const mode = _chOrdMode(A);
+  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
+  const pick = _chOrdPick(A, mode, opt);
+  if(!(pick.price > 0)){ _chOrdMsg('타점 가격을 불러오지 못했어요. 🔄 새로고침 후 다시 눌러 주세요.', 'var(--amber)'); return; }
+  _chOrdKind = kind;
+  const box = _chEl('chOrderMsg');
+  if(box){ box.style.color = ''; box.className = ''; box.innerHTML = _chOrdConfirmHtml(kind); }
+  if(box && box.scrollIntoView){ try{ box.scrollIntoView({ block: 'nearest' }); }catch(_){} }
+}
+function chartOrderAmt(m){
+  saveBuyCfg({ pct: 0, custom: m });
+  const box = _chEl('chOrderMsg');
+  if(box && _chOrdKind){ box.style.color = ''; box.className = ''; box.innerHTML = _chOrdConfirmHtml(_chOrdKind); }
+}
+function chartOrderCancel(){
+  _chOrdKind = '';
+  const box = _chEl('chOrderMsg');
+  if(box){ box.innerHTML = ''; box.style.color = ''; box.className = ''; }
+}
+function _chSaveSemiEntryChoice(q, mode, opt){
+  try{
+    const semi = loadSemiOrder();
+    semi.entry = ['t1','t2','split','now'].includes(opt) ? opt : 't1';
+    localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(semi));
+    localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: String(q || '').trim().toUpperCase() + '|' + (mode || 'day') }));
+  }catch(_){}
+}
+function chartOrderGo(kind, force){
+  const A = _chA();
+  const q = String(CH.q || '').trim();
+  if(!A || !q) return;
+  const mode = _chOrdMode(A);
+  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
+  _chOrdKind = kind;
+  _chSaveSemiEntryChoice(q, mode, opt);
+  const box = _chEl('chOrderMsg');
+  if(!box) return;
+  if(box){ box.style.color = ''; box.innerHTML = ''; }
+  // 종목 화면 placeSemiPaperOrder 가 차트 데이터(CH.analysis · CH.q · 차트 모드)로 돌도록 잠시 바꿔 끼운다
+  const sD = lastData, sQ = currentQuery, sM = currentMode;
+  const sMsg = _semiMsgElOverride, sRetry = _semiRiskRetryCall;
+  lastData = A; currentQuery = q; currentMode = mode;
+  _semiMsgElOverride = box;
+  _semiRiskRetryCall = "chartOrderGo('" + kind + "', true)";
+  try{ placeSemiPaperOrder(!!force); }
+  finally{
+    lastData = sD; currentQuery = sQ; currentMode = sM;
+    _semiMsgElOverride = sMsg; _semiRiskRetryCall = sRetry;
+  }
+  const html = box.innerHTML || '';
+  box.className = 'ch-omsg';
+  if(html.indexOf('ch-risk-warn') < 0 && (html.indexOf('완료') >= 0 || html.indexOf('체결') >= 0)){
+    box.innerHTML = html + '<div class="ch-oblinks"><button type="button" onclick="switchCat(\'paper\')">🎮 모의매매 연습장 보러 가기</button><button type="button" onclick="chartGoAnalyze()">📱 종목 화면 반자동 주문에서 보기</button></div>';
+    _chOrdKind = '';
+  }
 }
 function chApplyRows(){
   const m = (CH.mult && isFinite(CH.mult) && CH.mult > 0) ? CH.mult : 1;

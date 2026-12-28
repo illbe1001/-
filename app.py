@@ -758,6 +758,14 @@ def get_btc_down_state(force: bool = False) -> Dict[str, Any]:
             if str(w.get("bias") or "") == "bear":
                 down = True
                 why.append("비트코인 일봉 " + str(w.get("phase") or "하락 추세"))
+            # 시장 흐름(btc_d) 응답이 캐시에 없어도 BTC 24시간 하락률(-0.8% 미만)로 같은 '비트코인 하락'을 판정
+            prev_c = float(cs[-2].get("c") or 0)
+            last_c = float(cs[-1].get("c") or 0)
+            chg24 = ((last_c - prev_c) / prev_c * 100.0) if (prev_c > 0 and last_c > 0) else 0.0
+            if chg24 < -0.8:
+                down = True
+                if "비트코인 하락(시장 흐름)" not in why:
+                    why.append("비트코인 하락(시장 흐름)")
     except Exception:
         pass
     state = {"down": bool(down), "why": why}

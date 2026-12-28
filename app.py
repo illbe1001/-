@@ -15,6 +15,18 @@ from flask import Flask, jsonify, request, send_from_directory
 
 app = Flask(__name__)
 
+
+@app.after_request
+def _no_store_api(resp):
+    """API 응답은 브라우저 임시 캐시에 묻혀 옛 데이터(새 필드 누락)가 보이지 않게 항상 새로 받는다."""
+    try:
+        if request.path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+    except Exception:
+        pass
+    return resp
+
+
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
 CATEGORY_PRESETS = {

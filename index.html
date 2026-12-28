@@ -2559,7 +2559,7 @@ function _sumBlocksHtml(es, d){
     const sigHtml = _sigPillHtml(s.signal);
     const ts = _sumTimingState(d, mk);
     const supSent = _sumSupplySentence(d, mk, s.type);
-    const actionTxt = String(s.action || '').trim();
+    let actionTxt = String(s.action || '').trim();
     let flowPara = String(s.desc || (s.title ? '' : (s.text || ''))).replace(/\s+/g, ' ').trim();
     if(actionTxt && flowPara.indexOf(actionTxt) >= 0) flowPara = flowPara.replace(actionTxt, ' ').replace(/\s+/g, ' ').trim();
     if(flowPara && !/[.!?…~]$/.test(flowPara)) flowPara += '.';
@@ -2590,6 +2590,8 @@ function _sumBlocksHtml(es, d){
       timePart = '지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.';
     }
     // 단타는 프론트 안내 뒤에 백엔드 action(타점 가격 포함)을 붙이고, 스윙·장기는 프론트 안내(없으면 action)만
+    // 2026-12-28: 이미 타점 안(inZone)일 때 '타점까지 기다리세요/내려오면 알려드릴게요' 문장은 '지금 1차 타점 안이에요' 안내와 모순 → 그 문장만 빼고 나머지 행동만 남긴다
+    if(inZone && hasSigCount && actionTxt) actionTxt = actionTxt.replace(/^[^.]*?(까지 기다리세요|까지 내려오면 알려드릴게요)\.\s*/, '').trim();
     const timeAll = hasSigCount ? [timePart, actionTxt].filter(Boolean).join(' ') : (timePart || actionTxt);
     const para = [flowPara, supSent, timeAll].filter(Boolean).join(' ');
     return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">

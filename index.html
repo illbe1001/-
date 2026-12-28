@@ -2020,7 +2020,13 @@ function placeSemiPaperOrder(forceConfirm){
   }
 }
 
-// ⚠️ 주의·과열 판정 (2026-12-28) — 모드 요약·지표 문구에 '과열'이나 '추격 금지'가 보이면 과열 경고
+// ⚠️ 주의·과열 판정 (2026-12-28 수정) — 진짜 과열만 경고: 모드 대표 요약(signal·title·desc) · m.warn · 그 모드 핵심 시간봉(단타 5·15분, 스윙 4시간·일봉, 장기 주·월봉)의 과열 지표(rsi·bb·stoch·macd_bar·macd, ADX 제외)에서 '과열'(과열 아님·과열 아니·과열 없이·과열 해소·과열 구간에 가까워지고 제외)이 보일 때만. 횡보장 '방향이 없어 추격 금지'·'힘 빠짐 · 추격 주의'·'가짜 돌파 · 추격 주의'는 과열 아님
+function _planOverheatText(t){
+  const s = String(t || '')
+    .replace(/과열\s*구간에\s*가까워지고/g, '')
+    .replace(/과열\s*(?:은|이|도)?\s*(?:아님|아니[^\s.,·)]*|없(?:이|음|는|어요|습니다)?|해소[^\s.,·)]*)/g, '');
+  return /과열|고점\s*\(80↑\)\s*과열|단기\s+과열|단기\s+매수\s+과열|롱\s+과열/.test(s);
+}
 function _planOverheatDetected(d, mode, m){
   const mk = _timingNormMode(mode);
   const es = (d && d.easy_signals) || {};
@@ -2031,20 +2037,19 @@ function _planOverheatDetected(d, mode, m){
   else if(mk === 'swing') sm = es.summary_swing || null;
   else sm = es.summary_long || null;
   if(sm){
+    if(sm.chase_block && !sm.chop) return true;
     if(sm.signal && sm.signal.text) texts.push(String(sm.signal.text));
     if(sm.title) texts.push(String(sm.title));
     if(sm.desc) texts.push(String(sm.desc));
-    if(sm.chase_block && !sm.chop) texts.push('추격 금지');
   }
+  const core = (mk === 'swing') ? ['4시간봉', '일봉'] : (mk === 'long' ? ['주봉', '월봉'] : ['5분봉', '15분봉']);
   const grp = mk === 'long' ? (es.long_tfs || []) : (mk === 'swing' ? (es.swing_tfs || []) : (es.short_tfs || []));
   (grp || []).forEach(function(n){
-    if(!n) return;
-    ['rsi','bb','stoch','macd','macd_bar','ma','vol','adx'].forEach(function(k){ const o = n[k]; if(o && o.text) texts.push(String(o.text)); });
+    if(!n || core.indexOf(String(n.label || '').trim()) < 0) return;
+    ['rsi','bb','stoch','macd_bar','macd'].forEach(function(k){ const o = n[k]; if(o && o.text) texts.push(String(o.text)); });
   });
-  ['power_hourly','power_daily','timing','timing_short','trend','trend_short'].forEach(function(k){ const o = es[k]; if(o && o.text) texts.push(String(o.text)); });
   if(m && m.warn) texts.push(String(m.warn));
-  const t = texts.join(' ').replace(/과열\s*구간에\s*가까워지고/g, '');
-  return /과열|추격\s*매수\s*금지|추격\s*금지/.test(t);
+  return texts.some(function(x){ return _planOverheatText(x); });
 }
 function _planWarnHtml(m, d, mode){
   const rawWarn = (m && m.warn) ? String(m.warn).replace(/\(꺾임\)/g, '(하락)') : '';

@@ -3178,10 +3178,16 @@ def _summarize_tf_group_core(
     def _desc(*parts: str) -> str:
         return " ".join(p.strip() for p in parts if p and p.strip())
 
-    is_scalp_grp = "초단타" in label
-    is_short_grp = is_scalp_grp or ("단타" in label)
-    if is_short_grp and len(tfs) >= (2 if is_scalp_grp else 4):
-        if is_scalp_grp:
+    is_fast_grp = ("빠른" in label) and ("단타" in label)
+    is_scalp_grp = ("초단타" in label) and not is_fast_grp
+    is_short_grp = is_scalp_grp or is_fast_grp or ("단타" in label)
+    if is_short_grp and len(tfs) >= (2 if (is_scalp_grp or is_fast_grp) else 4):
+        if is_fast_grp:
+            # ⚡ 빠른 단타: 자리(흐름)는 5·15분봉(5분 자리 + 15분 상위 추세), 진입 타이밍은 1분봉 반등 신호
+            quick = tfs[:1]
+            upper = tfs[1:3]
+            quick_lbl = "1분봉"
+        elif is_scalp_grp:
             quick = tfs[:1]
             upper = tfs[1:]
             quick_lbl = "1분봉"
@@ -3218,12 +3224,12 @@ def _summarize_tf_group_core(
             if avg_v > 0 and cur_v >= avg_v * 1.3:
                 vol_txt = " (1분봉 거래량↑)"
 
-        tf_upper_txt = "1·5분" if is_scalp_grp else "15·60분"
-        tf_all_txt = "1·5분" if is_scalp_grp else "1·5·15·60분"
-        pos_name = "초단타" if is_scalp_grp else "단타"
+        tf_upper_txt = "15분 추세·5분" if is_fast_grp else ("1·5분" if is_scalp_grp else "15·60분")
+        tf_all_txt = "1·5·15분" if is_fast_grp else ("1·5분" if is_scalp_grp else "1·5·15·60분")
+        pos_name = "빠른 단타" if is_fast_grp else ("초단타" if is_scalp_grp else "단타")
         pos_ref = f"{pos_name} 매수할 자리({entry_hint})" if entry_hint else "초단타·단타 매수할 자리"
         entry_addr = f"타점({entry_hint})" if entry_hint else "타점"
-        sig_ok = 2 if is_scalp_grp else 3   # 1~5분봉 6칸 중 3개 이상이면 '방금 상승 신호'
+        sig_ok = 2 if (is_scalp_grp or is_fast_grp) else 3   # 1~5분봉 묶음에서 2개 이상이면 '방금 상승 신호'
 
         # 지금 상태(아직 대기 / 곧 신호 임박 / 방금 상승 신호 뜸) + 타점 가격 위주의 현실적인 말 (2026-12-28)
         def _sig(nb: int, suffix: str = "") -> Dict[str, str]:
@@ -4117,9 +4123,9 @@ def _attach_star_recs(modes, easy_signals, cur_price):
     - 목표가: 추세 힘·상승확률 높으면(강세·60%↑) 2차 목표가 / 보통이거나 저항이 가까우면 1차 목표가
     """
     es = easy_signals or {}
-    sum_map = {"day": es.get("summary_short"), "swing": es.get("summary_swing"), "long": es.get("summary_long")}
+    sum_map = {"day": es.get("summary_short"), "day_fast": es.get("summary_fast_day"), "swing": es.get("summary_swing"), "long": es.get("summary_long")}
     seen = set()
-    for mk in ("day", "swing", "long"):
+    for mk in ("day", "day_fast", "swing", "long"):
         m = (modes or {}).get(mk)
         if not isinstance(m, dict) or id(m) in seen:
             continue
@@ -5167,6 +5173,7 @@ def calc_trendlines(
     가격은 표시 통화 기준(코인은 KRW 환산 mult 적용). cur는 캔들 원 통화 기준 현재가.
     """
     specs: List[tuple] = [
+        ("day_fast", c5m, 0.012, "5분봉"),
         ("day", c15, 0.015, "15분봉"),
         ("swing", c1d, 0.04, "일봉"),
         ("long", c1w, 0.07, "주봉"),
@@ -5381,6 +5388,7 @@ def calc_fib_extension(
     가격은 표시 통화 기준(코인은 KRW 환산 mult 적용)이고 price_raw 는 캔들 원 통화 기준이다.
     """
     specs: List[tuple] = [
+        ("day_fast", c5m, 0.012, "5분봉"),
         ("day", c15, 0.015, "15분봉"),
         ("swing", c1d, 0.04, "일봉"),
         ("long", c1w, 0.07, "주봉"),
@@ -5694,7 +5702,7 @@ def attach_mode_rebounds(modes: Dict[str, Any], sources: Dict[str, List[tuple]],
                          day_close_h: float = 24.0) -> None:
     """모드별(day·swing·long)로 기준 봉의 직전 마감 반등 캔들을 감지해 modes[mk]['rebound']에 붙인다."""
     m_mul = (mult if (mult and mult > 0) else 1.0)
-    for mk in ("day", "swing", "long"):
+    for mk in ("day", "day_fast", "swing", "long"):
         m = modes.get(mk) or {}
         zones = _rebound_zone_list(m.get("zones"), bool(m.get("split")), m_mul)
         out: Dict[str, Any] = {"hit": False}
@@ -5860,14 +5868,18 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
                     else:
                         _liq_dn_raw = _lv / mult
         _zc_day = _kz_ctx(c15, True, _liq_list, "15m", _liq_up_raw, _liq_dn_raw, mult)
+        _zc_day_fast = _kz_ctx(c5m, True, _liq_list, "5m", _liq_up_raw, _liq_dn_raw, mult)
         _zc_swing = _kz_ctx(d_cs, True, _liq_list, "1d", _liq_up_raw, _liq_dn_raw, mult)
         _zc_long = _kz_ctx(c1w, True, _liq_list, "1w", _liq_up_raw, _liq_dn_raw, mult)
         day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c15[-1]["c"], fmt_coin, is_down, False, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("day"), zctx=_zc_day)
+        # ⚡ 빠른 단타(5분·1분): 5분봉 타점/피보/바닥/추세선 + 15분 상위 추세 + 1분 진입 신호
+        day_fast_plan = build_tight_short_plan(c15, c5m, c1h, c4h, mult, c5m[-1]["c"], fmt_coin, is_down, True, usdt_tone=usdt_tone, is_coin=True, fib_ref=fib_levels.get("day_fast"), zctx=_zc_day_fast)
         swing_plan = build_swing_plan(d_cs, c4h, mult, ref_last, fmt_coin, wave_d, is_coin=True, fib_ref=fib_levels.get("swing"), zctx=_zc_swing)
         long_plan = build_fib_swing_long(macro_cs, d_cs, mult, ref_last, fmt_coin, wave_w, is_btc=(coin == "BTC"), is_coin=True, fib_ref=fib_levels.get("long"), zctx=_zc_long)
         modes = {
             "scalp": day_plan,
             "day": day_plan,
+            "day_fast": day_fast_plan,
             "swing": swing_plan,
             "long": long_plan,
             "swing_long": long_plan,
@@ -5879,7 +5891,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         cdl_d = analyze_daily_candle(d_cs)
         cdl_w = analyze_daily_candle(c1w, "주봉")
         if cdl_d["warn"]:
-            for mk in ("day",):
+            for mk in ("day", "day_fast"):
                 w_prev = modes[mk].get("warn") or ""
                 modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
         pwr_h = detect_easy_power_signals(c1h)
@@ -5911,14 +5923,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         except Exception:
             trendlines = {}
 
-        # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
+        # 수급·힘·변동성 지표(2026-12-26): 모드별(빠른 단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
         flow_map = {
             "day": calc_flow_indicators(c15, mult, "KRW"),
+            "day_fast": calc_flow_indicators(c5m, mult, "KRW"),
             "swing": calc_flow_indicators(d_cs, mult, "KRW"),
             "long": calc_flow_indicators(c1w, mult, "KRW"),
         }
         _cur_disp = ref_last * mult
-        for _mk, _cs_src in (("day", c15), ("swing", d_cs), ("long", c1w)):
+        for _mk, _cs_src in (("day", c15), ("day_fast", c5m), ("swing", d_cs), ("long", c1w)):
             try:
                 _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), _cur_disp, _cs_src)
             except Exception:
@@ -5926,14 +5939,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             if _atr_chk:
                 modes[_mk]["atr_check"] = _atr_chk
         c4h = c4h_raw if len(c4h_raw) >= 40 else resample_candles(c1h, 4)
-        # 🕯️ 타점 안 반등 캔들 감지 (단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
+        # 🕯️ 타점 안 반등 캔들 감지 (빠른 단타 5분 / 단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
         try:
             attach_mode_rebounds(modes, {"day": [("15m", c15), ("5m", c5m)],
+                                         "day_fast": [("5m", c5m)],
                                          "swing": [("1d", d_cs), ("4h", c4h)],
                                          "long": [("1w", c1w)]},
                                  mult, day_close_h=(33.0 if is_usd_src else 24.0))
         except Exception:
-            for _mk in ("day", "swing", "long"):
+            for _mk in ("day", "day_fast", "swing", "long"):
                 modes[_mk].setdefault("rebound", {"hit": False})
         c3d = resample_candles(d_cs, 3)
         s_tfs = [
@@ -5966,6 +5980,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
             "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
             "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
             "daily_candle": cdl_d,
+            "summary_fast_day": summarize_tf_group(s_tfs[:3], "빠른 단타", entry_hint=modes["day_fast"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day_fast"], atr_check=modes["day_fast"].get("atr_check")),
             "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, futures=futures_sentiment, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
             "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, futures=futures_sentiment, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
             "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),
@@ -6080,14 +6095,18 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         fib_levels = {}
     # 🔗 핵심 지지·저항(천장1~6 / 바닥1~6) — 모드별 봉(단타 15분 · 스윙 일봉 · 장기 주봉)으로 계산해 타점과 연동 (주식은 청산 자석 없음)
     _zc_day = _kz_ctx(c15, False, None, "15m")
+    _zc_day_fast = _kz_ctx(c5m, False, None, "5m")
     _zc_swing = _kz_ctx(d_cs, False, None, "1d")
     _zc_long = _kz_ctx(c1w, False, None, "1w")
     day_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c15[-1]["c"], fmt_s, is_down, False, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("day"), zctx=_zc_day)
+    # ⚡ 빠른 단타(5분·1분): 5분봉 타점/피보/바닥/추세선 + 15분 상위 추세 + 1분 진입 신호
+    day_fast_plan = build_tight_short_plan(c15, c5m, c1h, c4h, 1.0, c5m[-1]["c"], fmt_s, is_down, True, usdt_tone="neu", is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("day_fast"), zctx=_zc_day_fast)
     swing_plan = build_swing_plan(d_cs, c1h, 1.0, price, fmt_s, wave_d, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("swing"), zctx=_zc_swing)
     long_plan = build_fib_swing_long(c1M if len(c1M) >= 18 else c1w, d_cs, 1.0, price, fmt_s, wave_w, is_btc=False, is_coin=False, dxy_tone=dxy_tone, fib_ref=fib_levels.get("long"), zctx=_zc_long)
     modes = {
         "scalp": day_plan,
         "day": day_plan,
+        "day_fast": day_fast_plan,
         "swing": swing_plan,
         "long": long_plan,
         "swing_long": long_plan,
@@ -6097,7 +6116,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     cdl_d = analyze_daily_candle(d_cs)
     cdl_w = analyze_daily_candle(c1w, "주봉")
     if cdl_d["warn"]:
-        for mk in ("day",):
+        for mk in ("day", "day_fast"):
             w_prev = modes[mk].get("warn") or ""
             modes[mk]["warn"] = (cdl_d["warn"] + (" " + w_prev if w_prev else "")).strip()
     pwr_h = detect_easy_power_signals(c1h)
@@ -6154,13 +6173,14 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
     except Exception:
         trendlines = {}
 
-    # 수급·힘·변동성 지표(2026-12-26): 모드별(초단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
+    # 수급·힘·변동성 지표(2026-12-26): 모드별(빠른 단타 5분 · 단타 15분 · 스윙 일봉 · 장기 주봉)
     flow_map = {
         "day": calc_flow_indicators(c15, 1.0, cur),
+        "day_fast": calc_flow_indicators(c5m, 1.0, cur),
         "swing": calc_flow_indicators(d_cs, 1.0, cur),
         "long": calc_flow_indicators(c1w, 1.0, cur),
     }
-    for _mk, _cs_src in (("day", c15), ("swing", d_cs), ("long", c1w)):
+    for _mk, _cs_src in (("day", c15), ("day_fast", c5m), ("swing", d_cs), ("long", c1w)):
         try:
             _atr_chk = build_atr_check(float((modes[_mk].get("zones") or {}).get("stop") or 0), price, _cs_src)
         except Exception:
@@ -6168,14 +6188,15 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         if _atr_chk:
             modes[_mk]["atr_check"] = _atr_chk
 
-    # 🕯️ 타점 안 반등 캔들 감지 (단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
+    # 🕯️ 타점 안 반등 캔들 감지 (빠른 단타 5분 / 단타 15분·5분 / 스윙 일봉·4시간 / 장기 주봉)
     try:
         attach_mode_rebounds(modes, {"day": [("15m", c15), ("5m", c5m)],
+                                     "day_fast": [("5m", c5m)],
                                      "swing": [("1d", d_cs), ("4h", c4h)],
                                      "long": [("1w", c1w)]},
                              1.0, day_close_h=(15.5 if cur == "KRW" else 30.0))
     except Exception:
-        for _mk in ("day", "swing", "long"):
+        for _mk in ("day", "day_fast", "swing", "long"):
             modes[_mk].setdefault("rebound", {"hit": False})
 
     easy_signals = {
@@ -6187,6 +6208,7 @@ def analyze_for_parents(raw_q: str) -> Dict[str, Any]:
         "overlap_long": score_pick_signals(c1w, "장기", daily_cs=None),
         "short_tfs": s_tfs, "swing_tfs": swing_tfs, "long_tfs": l_tfs,
         "daily_candle": cdl_d,
+        "summary_fast_day": summarize_tf_group(s_tfs[:3], "빠른 단타", entry_hint=modes["day_fast"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day_fast"], atr_check=modes["day_fast"].get("atr_check")),
         "summary_short": summarize_tf_group(s_tfs, "단타", entry_hint=modes["day"]["entry"].split("\n")[0], c1m_cs=c1m, flow=flow_map["day"], atr_check=modes["day"].get("atr_check")),
         "summary_swing": summarize_tf_group(swing_tfs, "스윙", daily_candle=cdl_d, flow=flow_map["swing"], atr_check=modes["swing"].get("atr_check")),
         "summary_long": summarize_tf_group(l_tfs, "장기", weekly_candle=cdl_w, flow=flow_map["long"], atr_check=modes["long"].get("atr_check")),

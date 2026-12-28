@@ -148,6 +148,10 @@ body{
   min-height:42px;cursor:pointer;
 }
 .mode-btn.active{background:var(--key);color:var(--on-key)}
+.day-fast-toggle{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:-2px 0 10px}
+.day-fast-btn{appearance:none;border:0;background:var(--fill);color:var(--text);border-radius:11px;padding:9px 6px;font:800 13.5px/1.25 Pretendard,sans-serif;min-height:42px;cursor:pointer;box-shadow:inset 0 0 0 1.5px rgba(128,128,128,.22)}
+.day-fast-btn small{font-weight:700;font-size:11.5px;opacity:.82}
+.day-fast-btn.active{background:var(--key);color:var(--on-key);box-shadow:none}
 .warn-banner{
   background:var(--red-bg);color:var(--red);border-radius:12px;
   padding:12px 14px;font-size:14px;font-weight:700;line-height:1.45;margin-bottom:10px;
@@ -676,6 +680,11 @@ body{
 let currentCat = 'coins';
 let currentQuery = 'BTC';
 let currentMode = 'swing';
+// ⚡ 단타 안 전환 토글: 🐢 보통 단타(15분 · 기본) ↔ ⚡ 빠른 단타(5분·1분) — 선택은 기억하되 기본은 보통
+const DAY_FAST_KEY = 'hyodo_day_fast_v1';
+let dayFastOn = false;
+try{ dayFastOn = localStorage.getItem(DAY_FAST_KEY) === '1'; }catch(_){}
+function _isDayFamily(m){ return m === 'day' || m === 'day_fast' || m === 'scalp'; }
 let lastData = null;
 let categoriesData = null;
 let defaultCategoriesData = null;
@@ -696,7 +705,7 @@ function _lvApplyPendingScroll(){
     if(dh && dh >= y + 100) _lvPendingY = 0;
   }catch(_){ _lvPendingY = 0; }
 }
-function _lvModeNorm(m){ return (m === 'scalp') ? 'day' : ((m === 'swing_long') ? 'long' : (m || 'swing')); }
+function _lvModeNorm(m){ return (m === 'scalp' || m === 'day_fast') ? 'day' : ((m === 'swing_long') ? 'long' : (m || 'swing')); }
 function _lvSaveView(){
   try{
     const sy0 = (typeof window !== 'undefined' && isFinite(window.scrollY)) ? Math.round(Number(window.scrollY) || 0) : 0;
@@ -1056,26 +1065,61 @@ async function runAnalyze(qOverride, silent=false){
   }
 }
 
-function setMode(m){
+function _resolveMode(m){
   if(m === 'scalp') m = 'day';
+  if(m === 'day' && dayFastOn) m = 'day_fast';
+  if(m === 'day_fast' && lastData && lastData.modes && !lastData.modes.day_fast) m = 'day';
+  return m;
+}
+function dayFastToggleHtml(){
+  if(!_isDayFamily(currentMode)) return '';
+  const on = (currentMode === 'day_fast');
+  return `<div class="day-fast-toggle" role="tablist" aria-label="단타 속도 전환">
+    <button type="button" class="day-fast-btn${on ? '' : ' active'}" id="day-fast-off" role="tab" aria-selected="${on ? 'false' : 'true'}" data-day-fast="0" onclick="setDayFast(false)">🐢 보통 단타 <small>(15분 · 기본)</small></button>
+    <button type="button" class="day-fast-btn${on ? ' active' : ''}" id="day-fast-on" role="tab" aria-selected="${on ? 'true' : 'false'}" data-day-fast="1" onclick="setDayFast(true)">⚡ 빠른 단타 <small>(5분·1분)</small></button>
+  </div>`;
+}
+function _refreshAfterModeChange(){
+  if(!lastData) return;
+  renderPlanBox();
+  const curMd = (lastData.modes || {})[currentMode] || (lastData.modes || {}).day;
+  drawScenarioChart(lastData.chart, curMd?.zones, curMd);
+  const h = waveKeyLineHtml(lastData, currentMode);
+  const wkl = document.getElementById('wave-key-line');
+  if(wkl){
+    wkl.innerHTML = h;
+    wkl.style.display = h ? '' : 'none';
+  }
+  const sbb = document.getElementById('sum-blocks-box');
+  if(sbb){ sbb.innerHTML = _sumBlocksHtml(lastData.easy_signals || {}, lastData); }
+  const fsb = document.getElementById('final-summary-box');
+  if(fsb && fsb.dataset.hasSummary !== '1'){
+    fsb.style.display = (h || sbb) ? '' : 'none';
+  }
+  const dst = document.getElementById('det-short-title');
+  if(dst && _isDayFamily(currentMode)){
+    const ov = (lastData.easy_signals || {}).overlap_scalp;
+    dst.innerHTML = (currentMode === 'day_fast' ? '⚡ 빠른 단타 지표 (1·5·15분)' : '⚡ 단타 지표 (1·5·15·60분)') + (ov ? ` <span class="badge b-bull" style="margin-left:6px">${ov.count}개 겹침</span>` : '');
+    try{ switchTf('tf-short', currentMode === 'day_fast' ? 0 : 2); }catch(_){}
+  }
+}
+function setMode(m){
+  m = _resolveMode(m);
   currentMode = m;
   _lvSaveView();
-  if(lastData){
-    renderPlanBox();
-    drawScenarioChart(lastData.chart, lastData.modes[currentMode]?.zones, lastData.modes[currentMode]);
-    const h = waveKeyLineHtml(lastData, currentMode);
-    const wkl = document.getElementById('wave-key-line');
-    if(wkl){
-      wkl.innerHTML = h;
-      wkl.style.display = h ? '' : 'none';
-    }
-    const sbb = document.getElementById('sum-blocks-box');
-    if(sbb){ sbb.innerHTML = _sumBlocksHtml(lastData.easy_signals || {}, lastData); }
-    const fsb = document.getElementById('final-summary-box');
-    if(fsb && fsb.dataset.hasSummary !== '1'){
-      fsb.style.display = (h || sbb) ? '' : 'none';
-    }
+  _refreshAfterModeChange();
+}
+function setDayFast(on){
+  const want = !!on;
+  if(want && lastData && lastData.modes && !lastData.modes.day_fast){
+    try{ _showToastBanner('⚡ 빠른 단타 준비 중', '이 화면은 🔄 새로고침하면 바로 바뀌어요.'); }catch(_){}
+    return;
   }
+  dayFastOn = want;
+  try{ localStorage.setItem(DAY_FAST_KEY, want ? '1' : '0'); }catch(_){}
+  currentMode = _resolveMode(want ? 'day_fast' : 'day');
+  _lvSaveView();
+  _refreshAfterModeChange();
 }
 
 function fmtValHtml(s){
@@ -1194,6 +1238,7 @@ function _semiEntryOpt(semi, mode){
   return _semiRecEntryOpt(mode);
 }
 function _semiModeLabel(mode){
+  if(mode === 'day_fast') return '⚡ 빠른 단타';
   if(mode === 'swing') return '🌊 스윙';
   if(mode === 'long' || mode === 'swing_long') return '🏦 장기';
   return '🔥 단타';
@@ -1370,7 +1415,7 @@ function renderSemiOrderHtml(){
 
   const lm = getLockedMeta(currentQuery);
   const isLockedHere = !!(lm && lm.locked && lm.mode === mode);
-  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
+  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', day_fast: '⚡ 빠른 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
   const otherLockedNote = (lm && lm.locked && lm.mode !== mode)
     ? `<div style="font-size:14.5px;color:var(--warn);margin-top:4px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
     : '';
@@ -1451,6 +1496,7 @@ function _riskParseTs(t){
   return Date.UTC(+m[1], +m[2]-1, +m[3], +(m[4] || 0), +(m[5] || 0), 0) - 9*3600000;
 }
 function _riskTfForMode(mode){
+  if(mode === 'day_fast') return '5m';
   return (mode === 'swing' || mode === 'long' || mode === 'swing_long') ? '1d' : '15m';
 }
 function _riskFmtLeft(ms){
@@ -1824,21 +1870,25 @@ function renderPlanBox(){
   const box = document.getElementById('plan-box');
   if(!box || !lastData) return;
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-  const ab = document.getElementById('m-' + currentMode);
+  const ab = document.getElementById(_isDayFamily(currentMode) ? 'm-day' : ('m-' + currentMode));
   if(ab) ab.classList.add('active');
+  const dfBox = document.getElementById('day-fast-toggle');
+  if(dfBox) dfBox.innerHTML = dayFastToggleHtml();
 
-  const m = lastData.modes[currentMode];
+  const m = lastData.modes[currentMode] || lastData.modes.day || {};
   const rec = m.rec || null;
   const noteEl = document.getElementById('rule-note-box');
   if(noteEl) noteEl.textContent = m.mode_note || lastData.rule_note || '';
   const twb = document.getElementById('timing-watch-box');
   if(twb) twb.innerHTML = timingWatchBoxHtml();
   const warnHtml = m.warn ? `<div class="warn-banner">⚠️ ${m.warn}</div>` : '';
-  const timeHint = (currentMode === 'scalp' || currentMode === 'day') ? getSessionTimeHint(lastData.kind, currentQuery) : '';
+  const timeHint = _isDayFamily(currentMode) ? getSessionTimeHint(lastData.kind, currentQuery) : '';
   const isBtc = (currentQuery || '').toUpperCase() === 'BTC';
   const shortHoldHint = (currentMode === 'day' || currentMode === 'scalp')
     ? '⏱️ <b>권장 보유 시간:</b> 보통 2시간~당일 안에 정리 (하루 넘기면 정리 권장 · 15분봉 자리 기준)'
-    : '';
+    : (currentMode === 'day_fast'
+        ? '⏱️ <b>권장 보유 시간:</b> 보통 30분~4시간 안에 정리 (2시간 넘기면 정리 권장 · 5분봉 자리 기준 · 주식은 오늘 장 끝나기 전 꼭 정리)'
+        : '');
   const swingHoldHint = (currentMode === 'swing')
     ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가 도달 시 분할 정리'
     : (currentMode === 'long' || currentMode === 'swing_long')
@@ -1849,9 +1899,10 @@ function renderPlanBox(){
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
   const z = m.zones || {};
-  const sigSummary = (currentMode === 'day' || currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_short || null) : null;
+  const sigSummary = (currentMode === 'day' || currentMode === 'scalp') ? ((lastData.easy_signals || {}).summary_short || null)
+    : (currentMode === 'day_fast' ? ((lastData.easy_signals || {}).summary_fast_day || (lastData.easy_signals || {}).summary_short || null) : null);
   const sigPill = (sigSummary && sigSummary.signal) ? _sigPillHtml(sigSummary.signal) : '';
-  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">지금 1~5분봉 반등 신호</span>${sigPill}</div>` : '';
+  const sigTopHtml = sigPill ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill)"><span style="font-size:12.5px;font-weight:700;color:var(--quiet);white-space:nowrap">${currentMode === 'day_fast' ? '지금 1분봉 반등 신호' : '지금 1~5분봉 반등 신호'}</span>${sigPill}</div>` : '';
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
 
@@ -1941,12 +1992,12 @@ function toggleModePosition(mode, isChecked){
   }
   const m = (lastData.modes && lastData.modes[mode]) || {};
   const z = m.zones || {};
-  const isShort = (mode === 'scalp' || mode === 'day');
+  const isShort = _isDayFamily(mode);
   const entryVal = isShort && z.entry ? Number(z.entry) : Number(lastData.price_display);
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  const modeNames = { scalp: '단타', day: '단타', swing: '스윙', long: '장기', swing_long: '장기' };
+  const modeNames = { scalp: '단타', day: '단타', day_fast: '빠른 단타', swing: '스윙', long: '장기', swing_long: '장기' };
   const tp1 = z.tp || z.tp1 || z.sc1 || null;
   const tp2 = z.tp2 || z.sc2 || null;
   const buyAmt = computeBuyAlloc();
@@ -2090,7 +2141,7 @@ function fmtEokShort(won){
   return Math.round(abs / 1e4).toLocaleString() + '만';
 }
 // ── 📈 추세선 · 📐 피보나치 · 📐 차트 모양: 최종 지표 종합 정리 안 쉬운 말 요약 ────────
-function _tlModeKey(m){ return (m === 'swing_long' || m === 'long') ? 'long' : (m === 'swing' ? 'swing' : (m === 'scalp' ? 'scalp' : 'day')); }
+function _tlModeKey(m){ return (m === 'swing_long' || m === 'long') ? 'long' : (m === 'swing' ? 'swing' : (m === 'scalp' ? 'scalp' : (m === 'day_fast' ? 'day_fast' : 'day'))); }
 function _tlNode(d, mode){
   const tl = d && d.trendlines;
   if(!tl) return null;
@@ -2205,7 +2256,7 @@ function _sigPillHtml(sig){
 const AN_KR_FLOW_CACHE = {};
 let _anKrPending = { q: '', ts: 0 };
 let _anKrSeq = 0;
-function _anSupModeKey(mode){ return (mode === 'swing') ? 'swing' : ((mode === 'long' || mode === 'swing_long') ? 'long' : 'day'); }
+function _anSupModeKey(mode){ return (mode === 'swing') ? 'swing' : ((mode === 'long' || mode === 'swing_long') ? 'long' : (mode === 'day_fast' ? 'day_fast' : 'day')); }
 function _anSupIsKr(d){ return !!(d && d.kind === 'stock' && (d.currency || 'KRW') === 'KRW'); }
 function _anSupKrFresh(q){
   const c = AN_KR_FLOW_CACHE[q];
@@ -2417,7 +2468,7 @@ function _sumNextTierLabel(d, mk, label){
   const m = (d && d.modes && (d.modes[k] || d.modes.swing_long || d.modes.long || d.modes.day)) || {};
   const z = m.zones || {};
   const lab = String(label || '');
-  if(k === 'day'){
+  if(k === 'day' || k === 'day_fast'){
     if(lab === '1차 타점'){
       const eMax = Number(z.entry_max || z.entry || 0);
       const eMin = Number(z.entry_min || z.entry || 0);
@@ -2433,8 +2484,11 @@ function _sumNextTierLabel(d, mk, label){
 }
 function _sumBlocksHtml(es, d){
   es = es || {};
+  const fastOn = (currentMode === 'day_fast') && !!es.summary_fast_day;
   const items = [
-    ['⚡ 단타 종합', '(오늘·단기 매매 기준)', es.summary_short, 'day'],
+    fastOn
+      ? ['⚡ 빠른 단타 종합', '(5분 자리 · 1분 진입 기준)', es.summary_fast_day, 'day_fast']
+      : ['⚡ 단타 종합', '(오늘·단기 매매 기준)', es.summary_short, 'day'],
     ['🌊 스윙 종합', '(며칠~몇 주 기준)', es.summary_swing, 'swing'],
     ['🏦 장기 종합', '(몇 달 이상 장기 기준)', es.summary_long, 'long'],
   ].filter(x => !!x[2]);
@@ -2717,7 +2771,7 @@ function renderResult(d){
   }
 
   const es = d.easy_signals;
-  const hasFinalSummary = !!(es.summary_short || es.summary_swing || es.summary_long);
+  const hasFinalSummary = !!(es.summary_short || es.summary_fast_day || es.summary_swing || es.summary_long);
   const hasWaveKeyAny = _hasWaveKeyData(d);
   const waveKeyNow = waveKeyLineHtml(d, currentMode);
   const favOn = isFav(currentQuery);
@@ -2778,10 +2832,11 @@ function renderResult(d){
         <button class="chip pick-chart-btn" onclick="openChartFromAnalyze()" title="이 종목 차트를 지금 고른 모드에 맞는 시간봉으로 바로 열어요" style="background:var(--blue-bg);color:var(--blue);box-shadow:inset 0 0 0 1.5px rgba(37,99,235,.45);font-weight:800;flex-shrink:0;margin-left:auto">📊 차트 바로 보기</button>
       </div>
       <div class="mode-tabs">
-        <button class="mode-btn ${(currentMode==='day'||currentMode==='scalp')?'active':''}" id="m-day" onclick="setMode('day')">⚡ 단타</button>
+        <button class="mode-btn ${(_isDayFamily(currentMode))?'active':''}" id="m-day" onclick="setMode('day')">⚡ 단타</button>
         <button class="mode-btn ${currentMode==='swing'?'active':''}" id="m-swing" onclick="setMode('swing')">🌊 스윙</button>
         <button class="mode-btn ${(currentMode==='long'||currentMode==='swing_long')?'active':''}" id="m-long" onclick="setMode('long')">🏦 장기</button>
       </div>
+      <div id="day-fast-toggle">${dayFastToggleHtml()}</div>
       <div id="timing-watch-box"></div>
       <div id="rule-note-box" style="font-size:14px;color:var(--quiet);margin-bottom:10px;line-height:1.45">${d.rule_note}</div>
       <div id="plan-box"></div>
@@ -2796,13 +2851,13 @@ function renderResult(d){
           ${renderWaveKeyLine(d, hasFinalSummary)}
         </div>` : ''}
 
-      <details id="det-short" ${(currentMode==='day'||currentMode==='scalp')?'open':''} style="margin:6px 0 10px">
+      <details id="det-short" ${(currentMode==='day'||currentMode==='scalp'||currentMode==='day_fast')?'open':''} style="margin:6px 0 10px">
         <summary style="font-size:14px;font-weight:800;cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;justify-content:space-between">
-          <span>⚡ 단타 지표 (1·5·15·60분) ${es.overlap_scalp ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_scalp.count}개 겹침</span>` : ''}</span>
+          <span id="det-short-title">${currentMode==='day_fast' ? '⚡ 빠른 단타 지표 (1·5·15분)' : '⚡ 단타 지표 (1·5·15·60분)'} ${es.overlap_scalp ? `<span class="badge b-bull" style="margin-left:6px">${es.overlap_scalp.count}개 겹침</span>` : ''}</span>
           <span style="font-size:12px;color:var(--quiet);font-weight:600">눌러서 접기/펼치기</span>
         </summary>
         ${es.overlap_scalp && es.overlap_scalp.tags ? `<div style="font-size:13px;color:var(--quiet);margin:4px 0 8px;line-height:1.4">겹친 신호: ${es.overlap_scalp.tags.join(' · ')}</div>` : ''}
-        ${renderTfGroup(es.short_tfs, 'tf-short', 2)}
+        ${renderTfGroup(es.short_tfs, 'tf-short', currentMode==='day_fast' ? 0 : 2)}
       </details>
 
       <details id="det-swing" ${currentMode==='swing'?'open':''} style="margin:10px 0;padding-top:8px;border-top:1px solid rgba(128,128,128,.12)">
@@ -2838,22 +2893,23 @@ function renderResult(d){
 
   renderPlanBox();
   initHoldingBox();
-  drawScenarioChart(d.chart, d.modes[currentMode]?.zones, d.modes[currentMode]);
+  drawScenarioChart(d.chart, ((d.modes || {})[currentMode] || (d.modes || {}).day || {}).zones, (d.modes || {})[currentMode] || (d.modes || {}).day);
   try{
     const nkey = 'notified_1m_' + new Date().toISOString().slice(0,13);
     const sent1m = sessionStorage.getItem(nkey) || '';
-    if(currentMode === 'day' || currentMode === 'scalp'){
+    if(_isDayFamily(currentMode)){
+      const fastNow = (currentMode === 'day_fast');
       const dz = (d.modes && d.modes[currentMode] && d.modes[currentMode].zones) || {};
       const cur = Number(d.price_display || 0);
       const eMax = Number(dz.entry_max || dz.entry || 0);
       if(cur > 0 && eMax > 0 && cur <= eMax * 1.008 && !sent1m.includes('entry_' + currentMode + '_' + currentQuery)){
         const arrived = cur <= eMax;
-        notifyAlert(`⚡ 단타 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
+        notifyAlert(`⚡ ${fastNow ? '빠른 단타' : '단타'} 진입가 ${arrived?'도착':'근접'}! · ${d.name}`, `진입 범위(${fmtHoldPrice(eMax, d.currency)}) ${arrived?'에 들어왔어요':'근처예요'}! 매수 준비하세요.`);
         sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',entry_' + currentMode + '_' + currentQuery);
       }
-      const ss = es.summary_short;
+      const ss = fastNow ? (es.summary_fast_day || {}) : es.summary_short;
       if(ss && ss.type === 'bull' && !sent1m.includes(currentQuery)){
-        notifyAlert(`⚡ 1~5분봉 반등 신호 · ${d.name}`, ss.text);
+        notifyAlert(`⚡ ${fastNow ? '1분봉' : '1~5분봉'} 반등 신호 · ${d.name}`, ss.text);
         sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',' + currentQuery);
       }
     } else if(currentMode === 'swing' || currentMode === 'long' || currentMode === 'swing_long'){
@@ -3183,6 +3239,7 @@ function renderAutoSettingsBox(){
 // 모드별 기본값은 ⚙️ 자동매매 · 전략 설정을 따른다 (모의매매 연습장·내 보유 기본 손절/익절 모드에 연동)
 function autoCfgKeyForMode(mode){
   if(mode === 'scalp' || mode === 'day' || mode === 'swing' || mode === 'long') return mode;
+  if(mode === 'day_fast') return 'day';
   return (mode === 'swing_long') ? 'long' : 'swing';
 }
 function getDefaultStopModeFor(mode){
@@ -3492,7 +3549,7 @@ function fmtManShort(won){
   const m = Number(won || 0) / 10000;
   return (Math.abs(m - Math.round(m)) < 0.05 ? Math.round(m) : Number(m.toFixed(1))) + '만';
 }
-function buyModeClass(mode){ return (mode === 'scalp' || mode === 'day') ? 'short' : 'long'; }
+function buyModeClass(mode){ return (mode === 'scalp' || mode === 'day' || mode === 'day_fast') ? 'short' : 'long'; }
 function loadBuyCfg(){
   const def = { pct: 10, custom: 0, splitShort: false, splitLong: true };
   try{
@@ -3516,11 +3573,12 @@ function computeBuyAlloc(){
   return Math.max(0, Math.round((Number(c.custom) || 0) * 10000));
 }
 function trailKeyForMode(mode){
+  if(mode === 'day_fast') return 'scalp';
   if(mode === 'scalp' || mode === 'day' || mode === 'swing') return mode;
   return 'long';
 }
 function trailDropPct(mode){
-  if(mode === 'scalp') return 2;
+  if(mode === 'scalp' || mode === 'day_fast') return 2;
   if(mode === 'day') return 3;
   if(mode === 'swing') return 5;
   return 8;
@@ -4064,7 +4122,7 @@ async function renderHoldingsView(){
     const liveTp2 = sw.tp2 || sw.sc2 || null;
     const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (liveTp1 || dy.tp || curP * 1.12);
     const tp2 = (item.locked && item.lockedTp2) ? item.lockedTp2 : (liveTp2 || curP * 1.25);
-    const hasHigherBullTp = !!(item.locked && !(item.mode === 'scalp' || item.mode === 'day') && liveTp1 && ((liveTp1 > tp1 * 1.08) || (liveTp2 && tp2 && liveTp2 > tp2 * 1.08)));
+    const hasHigherBullTp = !!(item.locked && !(item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast') && liveTp1 && ((liveTp1 > tp1 * 1.08) || (liveTp2 && tp2 && liveTp2 > tp2 * 1.08)));
     const stopP = (item.locked && item.lockedStop) ? item.lockedStop : (sw.stop || curP * 0.85);
     const ev = evaluateHoldingStop(item, d, curP);
     persistHoldTrail(item.query, ev);
@@ -4115,14 +4173,14 @@ async function renderHoldingsView(){
         <div style="display:flex;flex-wrap:wrap;gap:6px">${tpModeChips}</div>
         <div style="font-size:12px;color:var(--quiet);margin-top:6px;line-height:1.45">${tpModeLine}</div>
       </div>`;
-    const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊');
+    const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day_fast' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊'));
     const lockedTag = item.locked ? `<span class="badge b-warn" style="margin-left:4px;font-size:11px">${modeEmoji} ${item.modeLabel || ''} · ${item.lockedAt || ''} 고정</span>` : '';
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
     const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
-    const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
+    const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast'));
     const ovHoldMsg = isShortLocked && item.lockedTs
-      ? ((item.mode === 'scalp' && Date.now() - item.lockedTs >= 2 * 3600000)
+      ? (((item.mode === 'scalp' || item.mode === 'day_fast') && Date.now() - item.lockedTs >= 2 * 3600000)
           ? '⏰ 2시간 지남 · 오래 들고 있어요 (정리 확인)'
           : ((item.mode === 'day' && Date.now() - item.lockedTs >= 24 * 3600000)
               ? '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)' : ''))
@@ -4368,7 +4426,7 @@ function _getPaperTargets(mode){
   const entry = Number(z.entry_max || z.entry || cur);
   const stop = Number(z.stop || entry * 0.985);
   const tp = Number(z.tp || z.tp1 || entry * 1.02);
-  return { entry, stop, tp, tp2: 0, label: mode === 'scalp' ? '⚡ 초단타' : '🔥 단타' };
+  return { entry, stop, tp, tp2: 0, label: mode === 'scalp' ? '⚡ 초단타' : (mode === 'day_fast' ? '⚡ 빠른 단타' : '🔥 단타') };
 }
 function _paperMergeOpen(st, query, alloc, price, t, tpMode, entryKind, stopMode, entryLabel){
   const px = Number(price);
@@ -4551,6 +4609,7 @@ function _paperHoldOverdue(p){
   if(!ts) return '';
   const elapsedH = (Date.now() - ts) / 3600000;
   if(p.mode === 'scalp' && elapsedH >= 2) return '⏰ 2시간 지남 · 오래 들고 있어요 (정리 확인)';
+  if(p.mode === 'day_fast' && elapsedH >= 2) return '⏰ 2시간 지남 · 오래 들고 있어요 (정리 확인)';
   if(p.mode === 'day' && elapsedH >= 24) return '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)';
   return '';
 }
@@ -4673,15 +4732,17 @@ function _paperCheckHours(mode){
   return 1;
 }
 function _paperModeKey(mode){
+  if(mode === 'day_fast') return 'day_fast';
   if(mode === 'swing') return 'swing';
   if(mode === 'long' || mode === 'swing_long') return 'long';
   return 'day';
 }
 function _paperAgeEval(d, mode){
   const mk = _paperModeKey(mode);
+  const isFast = (mk === 'day_fast');
   let weak = 0, strong = 0;
   if(d){
-    const wkey = mk === 'day' ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
+    const wkey = (mk === 'day' || isFast) ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
     const wave = ((d.waves || {})[wkey]) || {};
     if(wave.bias === 'bear') weak += 2; else if(wave.bias === 'bull') strong += 2; else if(wave.bias === 'warn') weak += 0.5;
     const fl = (d.flow || {})[mk] || {};
@@ -4691,13 +4752,13 @@ function _paperAgeEval(d, mode){
     if(((fl.obv || {}).trend) === 'down') weak += 1; else if(((fl.obv || {}).trend) === 'up') strong += 1;
     if(((fl.macd_bar || {}).dir) === 'shrink') weak += 0.5;
     const es = d.easy_signals || {};
-    const tfKey = mk === 'day' ? 'short_tfs' : (mk === 'swing' ? 'swing_tfs' : 'long_tfs');
+    const tfKey = (mk === 'day' || isFast) ? 'short_tfs' : (mk === 'swing' ? 'swing_tfs' : 'long_tfs');
     const tfs = Array.isArray(es[tfKey]) ? es[tfKey] : [];
     const maTypes = tfs.map(t => ((t && t.ma) || {}).type).filter(Boolean);
     if(maTypes.length && maTypes.every(x => x === 'bear')) weak += 1.5;
     else if(maTypes.some(x => x === 'bull')) strong += 1;
     else if(maTypes.length && maTypes.every(x => x === 'warn')) weak += 0.5;
-    const smKey = mk === 'day' ? 'summary_short' : (mk === 'swing' ? 'summary_swing' : 'summary_long');
+    const smKey = (mk === 'day' || isFast) ? (isFast ? 'summary_fast_day' : 'summary_short') : (mk === 'swing' ? 'summary_swing' : 'summary_long');
     const sm = es[smKey] || {};
     if(sm.type === 'bear') weak += 1.5; else if(sm.type === 'bull') strong += 1.5;
   }
@@ -4709,10 +4770,11 @@ function _paperPendingBreakReason(pd, d){
   const cur = Number(d.price_display || 0);
   if(cur > 0 && pd.stop && cur <= Number(pd.stop)) return PAPER_CANCEL_WAVE_BREAK;
   const mk = _paperModeKey(pd.mode);
-  const wkey = mk === 'day' ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
+  const isFast = (mk === 'day_fast');
+  const wkey = (mk === 'day' || isFast) ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
   const wave = ((d.waves || {})[wkey]) || {};
   const verdictTone = (d.verdict || {}).tone || '';
-  const sumKey = mk === 'day' ? 'summary_short' : (mk === 'swing' ? 'summary_swing' : 'summary_long');
+  const sumKey = (mk === 'day' || isFast) ? (isFast ? 'summary_fast_day' : 'summary_short') : (mk === 'swing' ? 'summary_swing' : 'summary_long');
   const sm = ((d.easy_signals || {})[sumKey]) || {};
   if(wave.bias === 'bear' || verdictTone === 'bear' || sm.type === 'bear') return PAPER_CANCEL_WAVE_BREAK;
   return '';
@@ -5217,7 +5279,7 @@ function renderHoldingResult(avg){
   const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
   const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
 
-  const isShortLocked = !!(lm && lm.locked && (lm.mode === 'scalp' || lm.mode === 'day'));
+  const isShortLocked = !!(lm && lm.locked && (lm.mode === 'scalp' || lm.mode === 'day' || lm.mode === 'day_fast'));
   const evalItem = lm ? { ...lm, avg: Number(lm.avg) || avg } : { query: currentQuery, name: lastData.name, avg, currency: cur, kind: lastData.kind, mode: currentMode };
   const stopEval = evaluateHoldingStop(evalItem, lastData, curP);
   if(lm) persistHoldTrail(currentQuery, stopEval);
@@ -5471,7 +5533,7 @@ function openFromPick(q, kind){
   const fromPick = currentCat;
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ');
   currentCat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
-  currentMode = fromPick === 'swing' ? 'swing' : 'day';
+  currentMode = fromPick === 'swing' ? 'swing' : _resolveMode('day');
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
   document.getElementById(idMap[currentCat]).classList.add('active');
@@ -5521,7 +5583,8 @@ let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[
 function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, patOpen: CH.patOpen, detailOpen: CH.detailOpen, _liqDefOff: true, _detOffV2: true, _chOffV2: true})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
 function _chA(){ const q = (CH.q || '').toUpperCase(); return (CH.analysis && CH.anq === q) ? CH.analysis : null; }
-function _chMode(){ return CH_TFMODE[CH.tf] || 'day'; }
+function _chMode(){ const base = CH_TFMODE[CH.tf] || 'day'; return (base === 'day' && dayFastOn) ? 'day_fast' : base; }
+function _chModeName(mode){ const m = _timingNormMode(mode); return m === 'swing' ? '스윙' : (m === 'long' ? '장기' : (m === 'day_fast' ? '빠른 단타' : '단타')); }
 function chFmtP(v){
   if(v === null || v === undefined || !isFinite(v)) return '-';
   if(CH.cur === 'KRW'){
@@ -6214,7 +6277,9 @@ function _chOv(){
   const mode = _chMode();
   const ov = {A:A, mode:mode, tlUp:null, tlDown:null, tlNode:null, fib:null, modeData:null, pats:[], patsAll:[], liqUp:null, liqDn:null, levels:[]};
   if(!A) return ov;
-  const tlMode = CH_TFAN[CH.tf] || null;
+  let tlMode = CH_TFAN[CH.tf] || null;
+  if(CH.tf === '5m') tlMode = 'day';
+  if(tlMode === 'day' && dayFastOn) tlMode = 'day_fast';
   if(tlMode){
     const tl = (A.trendlines || {})[tlMode] || null;
     if(tl){
@@ -6788,7 +6853,8 @@ function chRender(){
   }
   // 🕯️ 타점 안 반등 캔들 마커 (직전 마감 봉 위/아래에 깔끔하게)
   if(CH.layers.zone && ov.modeData){
-    const rb = _reboundFromCandles(cs, _reboundZones(ov.modeData), CH.tf, Date.now());
+    const rbTf = (ov.mode === 'day_fast') ? ((CH.tf === '5m') ? '5m' : '') : CH.tf;
+    const rb = rbTf ? _reboundFromCandles(cs, _reboundZones(ov.modeData), rbTf, Date.now()) : null;
     if(rb && rb.idx >= start && rb.idx < end){
       const c = cs[rb.idx], x = toX(rb.idx);
       const txt = '🕯️ 반등';
@@ -7352,7 +7418,7 @@ function chRenderSupply(){
   if(!body) return;
   const A = _chA(), ind = CH.ind, cs = CH.rows;
   const mode = _chMode();
-  const modeNm = mode === 'day' ? '단타' : (mode === 'swing' ? '스윙' : '장기');
+  const modeNm = _chModeName(mode);
   const isKr = (CH.kind === 'stock' && CH.cur === 'KRW');
   const row = (lbl, val, tone) => '<div class="ch-row"><b>' + lbl + '</b> <span class="' + (tone > 0 ? 'ch-up' : (tone < 0 ? 'ch-dn' : 'ch-neu')) + '" style="font-weight:800">' + val + '</span></div>';
   const head = (emoji, title, badge, badgeCls, desc, rows) =>
@@ -7491,14 +7557,13 @@ function chPanel(){
   }
   chRenderControls();
   const mode = _chMode();
-  const modeNm = mode === 'day' ? '단타' : (mode === 'swing' ? '스윙' : '장기');
+  const modeNm = _chModeName(mode);
   const sumEl = _chEl('ch-summary');
   if(sumEl){
     if(!A){
       sumEl.innerHTML = '<div style="color:var(--quiet)">🧭 차트 분석 정보를 불러오는 중이에요...</div>';
     } else {
-      const es = A.easy_signals || {};
-      const sum = mode === 'day' ? (es.summary_short || es.summary_scalp) : (mode === 'swing' ? es.summary_swing : es.summary_long);
+      const sum = _sumForMode(A, mode);
       const txt = sum ? (sum.text || sum.title || sum.desc || '') : '';
       sumEl.innerHTML = '<div style="font-weight:800;margin-bottom:4px">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
         '<div>' + (txt ? mdFormat(txt) : '요약 정보가 없어요.') + '</div>' +
@@ -7930,7 +7995,7 @@ function chartEnsure(){
   if(!CH.inited){
     CH.inited = true;
     CH.q = currentQuery || 'BTC';
-    if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : '15m';
+    if(!CH._keepTf) CH.tf = (currentMode === 'swing' || currentMode === 'swing_long' || currentMode === 'long') ? '1d' : (currentMode === 'day_fast' ? '5m' : '15m');
     CH._keepTf = false;
     CH.offsetRight = 0; CH.crossIdx = -1;
     _lvSaveView();
@@ -7942,12 +8007,13 @@ function chartEnsure(){
   else chartLoad(false);
 }
 
-function chartTfForMode(m){ return m === 'swing' ? '1d' : (m === 'long' ? '1w' : '15m'); }
+function chartTfForMode(m){ return m === 'swing' ? '1d' : (m === 'long' ? '1w' : (m === 'day_fast' ? '5m' : '15m')); }
 function openChartForMode(q, mode, kind, catOverride){
   chartBindSearch();
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11' || q === '^KQ11';
   const cat = catOverride || (kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks'));
-  const md = (mode === 'swing') ? 'swing' : ((mode === 'long') ? 'long' : 'day');
+  const md = (mode === 'swing') ? 'swing' : ((mode === 'long') ? 'long' : ((mode === 'day_fast') ? 'day_fast' : 'day'));
+  if(md === 'day_fast') dayFastOn = true;
   currentCat = cat;
   currentMode = md;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
@@ -7972,7 +8038,7 @@ function openChartFromAnalyze(){
   const kind = (d.kind === 'coin') ? 'coin' : 'stock';
   const isKr = q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11' || q === '^KQ11' || (kind === 'stock' && d.currency === 'KRW');
   const cat = kind === 'coin' ? 'coins' : (isKr ? 'kr_stocks' : 'us_stocks');
-  const m = (currentMode === 'swing') ? 'swing' : ((currentMode === 'long' || currentMode === 'swing_long') ? 'long' : 'day');
+  const m = (currentMode === 'swing') ? 'swing' : ((currentMode === 'long' || currentMode === 'swing_long') ? 'long' : (currentMode === 'day_fast' ? 'day_fast' : 'day'));
   openChartForMode(q, m, kind, cat);
 }
 
@@ -7981,7 +8047,8 @@ function chartGoAnalyze(){
   const cat = CH.kind === 'coin' ? 'coins' : ((CH.cur === 'KRW' || q.endsWith('.KS') || q.endsWith('.KQ') || q === '^KS11') ? 'kr_stocks' : 'us_stocks');
   currentCat = cat;
   const m = _chMode();
-  if(m === 'day' || m === 'swing' || m === 'long') currentMode = m;
+  if(m === 'day_fast'){ dayFastOn = true; currentMode = 'day_fast'; }
+  else if(m === 'day' || m === 'swing' || m === 'long') currentMode = m;
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const idMap = {coins:'c-coins', kr_stocks:'c-kr', us_stocks:'c-us'};
   const cb = document.getElementById(idMap[cat]); if(cb) cb.classList.add('active');
@@ -8280,9 +8347,17 @@ const TELEGRAM_OUTBOX_KEY = 'hyodo_telegram_outbox_v1';
 const TIMING_COOLDOWN_MS = 90 * 60000;
 const TIMING_ZONE_PCT = 0.01;
 let _timingChecking = false;
-function _timingNormMode(mode){ return (mode === 'swing') ? 'swing' : ((mode === 'long' || mode === 'swing_long') ? 'long' : 'day'); }
+function _timingNormMode(mode){ return (mode === 'swing') ? 'swing' : ((mode === 'long' || mode === 'swing_long') ? 'long' : ((mode === 'day_fast') ? 'day_fast' : 'day')); }
 function _timingWatchKey(q, mode){ return String(q || '').trim().toUpperCase() + '|' + _timingNormMode(mode); }
-function _timingModeName(mode){ const m = _timingNormMode(mode); return m === 'swing' ? '🌊 스윙' : (m === 'long' ? '🏦 장기' : '⚡ 단타'); }
+function _timingModeName(mode){ const m = _timingNormMode(mode); return m === 'swing' ? '🌊 스윙' : (m === 'long' ? '🏦 장기' : (m === 'day_fast' ? '⚡ 빠른 단타' : '⚡ 단타')); }
+function _sumForMode(d, mk){
+  const es = (d && d.easy_signals) || {};
+  const k = _timingNormMode(mk);
+  if(k === 'swing') return es.summary_swing || {};
+  if(k === 'long') return es.summary_long || {};
+  if(k === 'day_fast') return es.summary_fast_day || es.summary_short || {};
+  return es.summary_short || {};
+}
 // ── 🕯️ 타점 안 반등 캔들 상태 (2026-12-28) ────────────────────────────────
 //   백엔드 modes[mk].rebound = 직전 마감 봉이 타점 구간 안 + 거래량 실린 반등 캔들(긴 아래꼬리·상승 장악형)인지
 const REBOUND_STATUS_TEXT = '🕯️ 타점 안에서 거래량 실린 반등 캔들이 떴어요! (빠른 진입 타이밍)';
@@ -8349,8 +8424,7 @@ function timingNowStatusHtml(d, mode){
   if(!ts) return '';
   // 2026-12-28 모순 수정: 🟢 진입 타이밍은 '실제 매수 신호'일 때만 — 단타 신호 카운트(s.signal)가 🟡/⏳/주의(warn)면 타점 안이어도 🟡 대기 안내
   const mk = _timingNormMode(mode);
-  const es = (d && d.easy_signals) || {};
-  const sm = mk === 'day' ? (es.summary_short || {}) : (mk === 'swing' ? (es.summary_swing || {}) : (es.summary_long || {}));
+  const sm = _sumForMode(d, mk);
   const sig = sm.signal || null;
   const hasSigCount = !!(sig && sig.text);
   const trueEntry = !!(ts.state === 'entry' && (hasSigCount ? sig.type === 'bull' : sm.type === 'bull'));
@@ -8438,7 +8512,7 @@ function renderAlertLogBox(){
 function _timingSignalInfo(d, mode){
   const es = (d && d.easy_signals) || {};
   const mk = _timingNormMode(mode);
-  const sm = mk === 'day' ? (es.summary_short || {}) : (mk === 'swing' ? (es.summary_swing || {}) : (es.summary_long || {}));
+  const sm = _sumForMode(d, mk);
   const flow = (d && d.flow && (d.flow[mk] || d.flow.day)) || {};
   const sig = sm.signal || null;
   const sigBull = !!((sig && sig.type === 'bull') || sm.type === 'bull');
@@ -8685,7 +8759,7 @@ async function renderAlertsView(){
     const sw = (d.modes && d.modes.swing_long && d.modes.swing_long.zones) || {};
     const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (sw.tp1 || sw.sc1);
     const stopP = (item.raisedStop > 0) ? Number(item.raisedStop) : ((item.locked && item.lockedStop) ? item.lockedStop : sw.stop);
-    const isShort = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day'));
+    const isShort = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast'));
     const nearM = isShort ? 0.008 : 0.025;
     const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0);
     const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.03);
@@ -8850,6 +8924,7 @@ function toggleTheme(){
     if(_lvCatOk === 'chart' && lv.tf && CH_TFS.some(t => t[0] === lv.tf)){ CH.tf = lv.tf; CH._keepTf = true; }
     if(Number(lv.scrollY) > 0) _lvPendingY = Math.round(Number(lv.scrollY));
   }
+  if(currentMode === 'day' && dayFastOn) currentMode = 'day_fast';
   const _lvExplicitQ = _lvHasQ ? String(_lvUsp.get('q') || '').trim() : '';
   if(_lvExplicitQ) currentQuery = _lvExplicitQ;
   // 저장된 BTC 스냅샷이 있으면 0ms 즉시 표시 후 뒤에서 최신 시세로 조용히 갱신
@@ -8984,7 +9059,7 @@ async function checkHoldingAlertsBg(){
       const cur = r.currency || item.currency || 'KRW';
       const effSl = (Number(item.raisedStop || 0) > 0) ? Number(item.raisedStop) : item.lockedStop;
       if(item.locked && item.lockedTp1 && (item.lockedStop || effSl)){
-        const isShort = (item.mode === 'scalp' || item.mode === 'day');
+        const isShort = (item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast');
         const nearM = isShort ? 0.008 : 0.025;
         const sent = sessionStorage.getItem(nkey) || '';
         if(curP >= item.lockedTp1 * (1 - nearM) && !sent.includes('tp_' + item.query)){
@@ -8996,9 +9071,9 @@ async function checkHoldingAlertsBg(){
         }
         if(isShort && item.lockedTs){
           const ovH = (Date.now() - item.lockedTs) / 3600000;
-          const isOv = (item.mode === 'scalp' && ovH >= 2) || (item.mode === 'day' && ovH >= 24);
+          const isOv = ((item.mode === 'scalp' || item.mode === 'day_fast') && ovH >= 2) || (item.mode === 'day' && ovH >= 24);
           if(isOv && !sent.includes('ov_' + item.query)){
-            notifyAlert(`⏰ 오래 들고 있어요 · ${item.name}`, `${item.mode==='scalp'?'2시간':'하루'} 지남 · 본전·목표 근처면 정리 확인하세요!`);
+            notifyAlert(`⏰ 오래 들고 있어요 · ${item.name}`, `${(item.mode==='scalp'||item.mode==='day_fast')?'2시간':'하루'} 지남 · 본전·목표 근처면 정리 확인하세요!`);
             sessionStorage.setItem(nkey, (sessionStorage.getItem(nkey) || '') + ',ov_' + item.query);
           }
         }
@@ -9694,7 +9769,8 @@ function chatOpenStock(q, mode, catHint){
   }
   currentCat = cat;
   if(mode === 'scalp') mode = 'day';
-  if(mode && (mode === 'day' || mode === 'swing' || mode === 'long')) currentMode = mode;
+  if(mode === 'day') mode = _resolveMode('day');
+  if(mode && (mode === 'day' || mode === 'day_fast' || mode === 'swing' || mode === 'long')) currentMode = mode;
   const btns = document.querySelectorAll('.cat-btn');
   for(let i = 0; i < btns.length; i++){ if(btns[i].classList) btns[i].classList.remove('active'); }
   const idMap = { coins: 'c-coins', kr_stocks: 'c-kr', us_stocks: 'c-us' };

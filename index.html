@@ -467,7 +467,7 @@ body{
       <summary style="font-size:14px;font-weight:800;cursor:pointer;list-style:none">📖 차트 보는 법 (눌러서 접기/펼치기)</summary>
       <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:9px">
         <div><b style="color:#D99A00">1. 맥박 컬러 · 하단 모멘텀 띠 (가격 힘 게이지)</b><br>• 쉽게 말해 <b style="color:var(--text)">“지금 위로/아래로 미는 힘”</b>을 색으로 보여 주는 거예요<br>• <span style="color:#00A870">초록</span> 올라가는 힘 강함 · <span style="color:#E5484D">빨강</span> 내려가는 힘 강함 · <span style="color:#64748B">회색</span> 힘 빠진 횡보<br>• <span style="color:#0E9BB8">하늘</span> 너무 많이 빠짐(반등 기대) · <span style="color:#D99A00">노랑</span> 너무 많이 오름(눌림 주의)<br>• 차트 맨 아래 띠 색이 <b style="color:var(--text)">하늘/빨강 → 초록</b>으로 바뀌면 매수 타이밍, <b style="color:var(--text)">노랑/초록 → 빨강</b>이면 매도 타이밍!</div>
-        <div><b style="color:#059669">2. 맥박선 2줄 (방향 · 거래량 · 횡보 · 타점)</b><br>• <b style="color:var(--text)">얇은 실선</b> = 지금 봉 추세선 (MA·EMA + VWAP 합체)<br>• <b style="color:var(--text)">굵은 점선</b> = 한 단계 큰 봉 추세선 (5분→15분, 15분→1시간, 1시간→4시간)<br>• <b style="color:var(--text)">둘 다 초록</b> = 진짜 상승(매수 유리) · <b style="color:var(--text)">둘 다 빨강</b> = 진짜 하락(매도 유리) · <b style="color:var(--text)">색 다름</b> = 속임수 조심<br>• <b style="color:var(--text)">선 타고 가기</b> = 초록 선 위 지지 눌림 매수 타점 · 빨강 선 아래 저항 반등 매도 타점<br>• <b style="color:var(--text)">추세 끝 신호</b> = 꼬리 말고 몸통째 선 반대편 마감 (진한 반대색 전환 시 확정)<br>• <b style="color:#00A870">진한 색 + 굵은 선</b> = 거래량 평소 1.15배↑ 진짜 움직임 · <span style="color:#059669">연한 색</span> = 거래량 부족 주의 · <span style="color:#64748B">회색</span> = 횡보(ADX 18 미만, 관망 추천!)</div>
+        <div><b style="color:#059669">2. 맥박선 2줄 (방향 · 거래량 · 횡보 · 타점)</b><br>• <b style="color:var(--text)">얇은 실선</b> = 지금 봉 추세선 (20선·60선 이평선(EMA 20·60 포함) + VWAP 중심으로 합체)<br>• <b style="color:var(--text)">굵은 점선</b> = 한 단계 큰 봉 추세선 (5분→15분, 15분→1시간, 1시간→4시간)<br>• <b style="color:var(--text)">둘 다 초록</b> = 진짜 상승(매수 유리) · <b style="color:var(--text)">둘 다 빨강</b> = 진짜 하락(매도 유리) · <b style="color:var(--text)">색 다름</b> = 속임수 조심<br>• <b style="color:var(--text)">선 타고 가기</b> = 초록 선 위 지지 눌림 매수 타점 · 빨강 선 아래 저항 반등 매도 타점<br>• <b style="color:var(--text)">추세 끝 신호</b> = 꼬리 말고 몸통째 선 반대편 마감 (진한 반대색 전환 시 확정)<br>• <b style="color:#00A870">진한 색 + 굵은 선</b> = 거래량 평소 1.15배↑ 진짜 움직임 · <span style="color:#059669">연한 색</span> = 거래량 부족 주의 · <span style="color:#64748B">회색</span> = 횡보(ADX 18 미만, 관망 추천!)</div>
         <div><b style="color:#00A870">3. 맥박 트리거 (기본 ON · 2단계 표시)</b><br>• <b style="color:var(--text)">진한 매수 / 매도 배지</b> = 스윕·돌파 · 반전 · 모멘텀 꺾임 · 다이버전스 4개 중 2개↑ 동시 충족 (강한 자리)<br>• <b style="color:var(--text)">작은 ▲ / ▼</b> = 배지 없는 봉 중 ① 스윕·돌파·반전 단독 ② 두 맥박선 + 맥박 컬러 캔들이 처음 일치한 첫 봉 (8봉 쿨타임 · 직전 3봉 깜빡임 제거 · RSI 32/68 바닥·꼭지 차단)</div>
         <div><b style="color:#C026D3">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>• <b style="color:var(--text)">일반</b>(추세 반전) · <b style="color:var(--text)">히든</b>(추세 지속) · <b style="color:var(--text)">과장</b>(이중 바닥·천장 반전: 가격은 비슷한데 RSI 힘이 빠지거나 버팀)<br>• <b style="color:var(--text)">2중 / 3중 / 4중(중첩)</b> = 반전 다이버전스가 연속으로 뜰수록 반전 신뢰도 ↑<br>• <b style="color:var(--text)">★ 표시</b> = RSI 30 이하 / 70 이상 과매도·과매수 구간에서 뜬 고신뢰 신호</div>
         <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6) · 🟨 핵심존 (노란 박스)</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리<br>• <b style="color:var(--text)">🟨 핵심존 (노란 박스: VAL ~ VAH · POC)</b> = 최근 120봉에서 <b style="color:var(--text)">전체 거래량의 70%가 몰린 핵심 가격대</b>예요. 사람들이 가장 많이 사고판 자리라서 이 안에서는 가격이 오래 머물고, 밖으로 나가면 훅 빨리 움직여요<br>• <b style="color:var(--text)">노란 박스 (VAL ~ VAH)</b> = 그 70%가 몰린 구간의 <b style="color:var(--text)">아랫선 VAL</b>과 <b style="color:var(--text)">윗선 VAH</b>예요<br>• <b style="color:var(--text)">POC (노란 굵은 점선)</b> = 그중에서도 <b style="color:var(--text)">돈·거래가 가장 많이 터진 중심 가격</b>이에요 — 현재가가 POC <b style="color:var(--text)">위</b>에 있으면 든든한 <b style="color:var(--text)">지지</b>(받쳐줌), <b style="color:var(--text)">아래</b>에 있으면 강한 <b style="color:var(--text)">저항</b>(막아줌)<br>• <b style="color:var(--text)">실전 해석 — 돌파·이탈 때</b>: ① <b style="color:var(--text)">VAH(윗선)</b>를 거래량 실리며 뚫고 <b style="color:var(--text)">안착</b>하면 새 상승 추세예요. 뚫었다가 박스 안으로 <b style="color:var(--text)">다시 밀리면 가짜 돌파</b>이니 따라 사지 말고 조심! ② <b style="color:var(--text)">VAL(아랫선)</b> 아래로 <b style="color:var(--text)">이탈</b>하면 아래 지지선(바닥1~6)까지 더 밀릴 수 있어요. 잠깐 깨졌다가 박스 안으로 <b style="color:var(--text)">다시 올라오면 가짜 이탈(반등)</b> 가능!<br>• 상단 <b style="color:var(--text)">🟨 핵심존</b> 버튼(또는 세부 지표 → 🧱 자리·선·피보)으로 노란 박스(핵심존)를 켜고 꺼요</div>
@@ -487,7 +487,7 @@ body{
         <div><b style="color:#64748B">• 평행 채널</b> — 최근 60~120봉을 선형 회귀로 그린 평행한 상·하단 선(중심 점선 + 반투명 채우기). 기울기가 위면 상승 채널(초록), 아래면 하락 채널(빨강), 옆으로면 횡보 채널(회색).</div>
         <div><b style="color:#B45309">• 매물대 · 🟨 핵심존</b> — 가격대별 실제 거래량 막대(클러스터). 막대가 길수록 지지·저항이 두껍고, 얇은 구간은 가격이 훅 지나가기 쉬워요.<br><b style="color:#B45309">🟨 핵심존 (노란 박스: VAL ~ VAH · POC)</b> — 🟨 핵심존은 최근 120봉 거래량 70%가 몰린 구간(VAL~VAH)과 가장 많이 쌓인 가격(POC)을 노란 반투명 박스로 보여줘요.<br>• <b style="color:var(--text)">노란 박스 (VAL ~ VAH)</b> = 최근 120봉에서 전체 거래량의 70%가 몰린 핵심 가격대 (아랫선 VAL · 윗선 VAH)<br>• <b style="color:var(--text)">POC (노란 굵은 점선)</b> = 그중에서도 돈·거래가 가장 많이 터진 중심 가격 — 현재가가 위에 있으면 든든한 지지, 아래에 있으면 강한 저항<br>• <b style="color:var(--text)">실전 해석</b>: VAH(윗선)를 거래량 실리며 뚫고 안착하면 새 상승 추세, 뚫었다가 박스 안으로 다시 밀리면 가짜 돌파 주의 · VAL(아랫선) 아래로 이탈하면 아래 지지선까지 더 밀릴 수 있음, 잠깐 깨졌다가 박스 안으로 다시 올라오면 가짜 이탈(반등) 가능</div>
         <div><b style="color:#E5484D">• 청산 자석</b> — 큰 돈의 매수·매도 손절·강제청산이 몰릴 수 있는 추정 구간 (자석처럼 끌렸다가 튕기기 쉬움).</div>
-        <div><b style="color:#7C3AED">• 이평선(MA+EMA) · 변동성 통로(볼밴+켈트너) · VWAP</b> — 이평선은 단순(MA 5·10·20·60·120·200 실선) + 지수(EMA 20·50·200 점선), 변동성 통로는 볼밴(보라 실선)·켈트너(하늘 점선) 끝단 과열·과매도, VWAP은 당일 거래량 가중 평균가.</div>
+        <div><b style="color:#7C3AED">• 이평선(MA+EMA) · 변동성 통로(볼밴+켈트너) · VWAP</b> — 20선(단기 생명선) · 60선(중기 수급선) 핵심 강조 (EMA 20·60·200 포함). MA20(하늘 실선)·EMA20(청록 점선)과 MA60(보라 실선)·EMA60(자주 점선)을 굵고 선명하게, 보조(MA 5·10·120·200 · EMA 200)는 가늘고 은은하게 그려요. 변동성 통로는 볼밴(보라 실선)·켈트너(하늘 점선) 끝단 과열·과매도, VWAP은 당일 거래량 가중 평균가.</div>
         <div><b style="color:var(--text)">• 거래량+MFI</b> — 막대(거래량) + 하늘선(진짜 돈 들어오는 강도, 20 이하 바닥·80 이상 과열).</div>
         <div><b style="color:var(--text)">• 추세·변동폭 (ADX+ATR)</b> — ADX가 18 미만이면 방향 없는 횡보, 25 이상이면 진짜 추세. ATR은 한 봉당 흔들리는 폭(손절 거리 참고용).</div>
         <div><b style="color:var(--text)">• 누적 수급 (OBV+CVD)</b> — 지금까지 쌓인 매수 힘 vs 매도 힘. 선이 올라가면 사람들이 계속 사 모으는 중!</div>
@@ -4774,7 +4774,7 @@ function chCompute(){
   const cl = cs.map(c => c[4]);
   const vol = cs.map(c => c[5]);
   const ma5 = chSMA(cl, 5), ma10 = chSMA(cl, 10), ma20 = chSMA(cl, 20), ma60 = chSMA(cl, 60), ma120 = chSMA(cl, 120), ma200 = chSMA(cl, 200);
-  const e9 = chEMA(cl, 9), e20 = chEMA(cl, 20), e34 = chEMA(cl, 34), e50 = chEMA(cl, 50), e100 = chEMA(cl, 100), e200 = chEMA(cl, 200);
+  const e9 = chEMA(cl, 9), e20 = chEMA(cl, 20), e34 = chEMA(cl, 34), e50 = chEMA(cl, 50), e60 = chEMA(cl, 60), e100 = chEMA(cl, 100), e200 = chEMA(cl, 200);
   const std20 = chStd(cl, ma20, 20);
   const bbU = ma20.map((m,i)=>m!==null&&std20[i]!==null?m+2*std20[i]:null);
   const bbL = ma20.map((m,i)=>m!==null&&std20[i]!==null?m-2*std20[i]:null);
@@ -4943,9 +4943,10 @@ function chCompute(){
 
   // 맥박선 (현재봉 가중 밴드 + 상위봉 MTF 점선)
   const tMid = cl.map((_,i) => {
+    // 20선(단기 생명선)·60선(중기 수급선, EMA 20·60 포함) + VWAP을 핵심 가중치로
     const pairs = [
-      [ma5[i], 0.5], [ma10[i], 0.7], [ma20[i], 1.5], [ma60[i], 1.2], [ma120[i], 1.0], [ma200[i], 1.0],
-      [e20[i], 1.5], [e50[i], 1.2], [e200[i], 1.0], [vwap[i], 1.8]
+      [ma5[i], 0.4], [ma10[i], 0.6], [ma20[i], 1.8], [ma60[i], 1.6], [ma120[i], 0.8], [ma200[i], 0.8],
+      [e20[i], 1.8], [e60[i], 1.6], [e200[i], 0.8], [vwap[i], 1.8]
     ];
     let sum = 0, wsum = 0;
     for(const pv of pairs){
@@ -4961,8 +4962,8 @@ function chCompute(){
     if(st.dir[i] === 1) s += 2; else if(st.dir[i] === -1) s -= 2;
     if(ma20[i]!==null && ma60[i]!==null) s += (ma20[i] > ma60[i] ? 1 : -1);
     if(ma60[i]!==null && ma120[i]!==null) s += (ma60[i] > ma120[i] ? 1 : -1);
-    if(e20[i]!==null && e50[i]!==null) s += (e20[i] > e50[i] ? 1 : -1);
-    if(e50[i]!==null && e200[i]!==null) s += (e50[i] > e200[i] ? 1 : -1);
+    if(e20[i]!==null && e60[i]!==null) s += (e20[i] > e60[i] ? 1 : -1);
+    if(e60[i]!==null && e200[i]!==null) s += (e60[i] > e200[i] ? 1 : -1);
     return s > 0 ? 1 : (s < 0 ? -1 : 0);
   });
   const mtfMultMap = {'5m':3, '15m':4, '1h':4, '4h':6, '1d':7, '1w':4, '1M':3};
@@ -5154,7 +5155,7 @@ function chCompute(){
 
   CH.ind = {
     ma5:ma5, ma10:ma10, ma20:ma20, ma60:ma60, ma120:ma120, ma200:ma200,
-    e9:e9, e20:e20, e34:e34, e50:e50, e100:e100, e200:e200,
+    e9:e9, e20:e20, e34:e34, e50:e50, e60:e60, e100:e100, e200:e200,
     bbU:bbU, bbL:bbL, kcU:kcU, kcL:kcL, st:st, vwap:vwap,
     rsi:rsi, cci:cci, cci14:cci14, macd:macd, stoch3:stoch3, mfi:mfi, adx:adx, atr:atr, obv:obv, cvd:cvd, volSma:volSma,
     ugaSig:ugaSig, atroSig:atroSig, pulseAlign:pulseAlign, barMood:barMood, divs:divs, fib:fib, fibExp:fibExp, fibTb:fibTb, channel:channel,
@@ -5588,15 +5589,18 @@ function chRender(){
   }
   if(CH.layers.vwap) chDrawLine(ctx, ind.vwap, start, end, toX, toY, '#EAB308', 1.2, [5,3]);
   if(CH.layers.ma){
-    chDrawLine(ctx, ind.ma5, start, end, toX, toY, '#F8FAFC', 1.0);
-    chDrawLine(ctx, ind.ma10, start, end, toX, toY, '#F5B041', 1.0);
-    chDrawLine(ctx, ind.ma20, start, end, toX, toY, '#38BDF8', 1.2);
-    chDrawLine(ctx, ind.ma60, start, end, toX, toY, '#A78BFA', 1.2);
-    chDrawLine(ctx, ind.ma120, start, end, toX, toY, '#FB7185', 1.1);
-    chDrawLine(ctx, ind.ma200, start, end, toX, toY, '#EF4444', 1.4);
-    chDrawLine(ctx, ind.e20, start, end, toX, toY, '#00F5A0', 1.1, [2,2]);
-    chDrawLine(ctx, ind.e50, start, end, toX, toY, '#60A5FA', 1.1, [2,2]);
-    chDrawLine(ctx, ind.e200, start, end, toX, toY, '#F97316', 1.3, [2,2]);
+    // 보조선(가늘고 은은하게) 먼저 → 20선·60선 핵심선(굵고 선명하게)을 위에
+    chDrawLine(ctx, ind.ma5, start, end, toX, toY, 'rgba(248,250,252,0.32)', 0.9);
+    chDrawLine(ctx, ind.ma10, start, end, toX, toY, 'rgba(245,176,65,0.38)', 0.9);
+    chDrawLine(ctx, ind.ma120, start, end, toX, toY, 'rgba(251,113,133,0.40)', 0.9);
+    chDrawLine(ctx, ind.ma200, start, end, toX, toY, 'rgba(239,68,68,0.42)', 1.0);
+    chDrawLine(ctx, ind.e200, start, end, toX, toY, 'rgba(249,115,22,0.42)', 0.9, [3,3]);
+    // 20선(단기 생명선): MA20 실선 + EMA20 점선 (하늘·청록)
+    chDrawLine(ctx, ind.ma20, start, end, toX, toY, '#38BDF8', 2.2);
+    chDrawLine(ctx, ind.e20, start, end, toX, toY, '#67E8F9', 2.0, [6,3]);
+    // 60선(중기 수급선): MA60 실선 + EMA60 점선 (보라·자주)
+    chDrawLine(ctx, ind.ma60, start, end, toX, toY, '#A78BFA', 2.2);
+    chDrawLine(ctx, ind.e60, start, end, toX, toY, '#F0ABFC', 2.0, [6,3]);
   }
   if(CH.layers.st){
     for(let i=start;i<end-1;i++){

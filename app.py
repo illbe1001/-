@@ -2288,7 +2288,7 @@ def _flow_strength_easy(adx: Optional[Dict[str, Any]], bar: Optional[Dict[str, A
         return {"type": "warn", "text": "하락 힘은 아직 있지만 조금씩 약해지고 있어요"}
     if hpos and grow:
         return {"type": "warn", "text": "하락 추세지만 반등 막대가 커지고 있어요"}
-    return {"type": "warn", "text": "하락 추세지만 반등 힘이 약해지고 있어요"}
+    return {"type": "warn", "text": "하락 추세에 반등 힘도 아직 약해서 조심해야 해요"}
 
 
 def _calc_mfi(candles: List[Dict[str, Any]], period: int = 14) -> np.ndarray:
@@ -3105,6 +3105,21 @@ def _cached_futures_heat(coin, max_age=600.0):
     return _attach_liq_to_futures(fs, liq)
 
 
+def _candle_easy_sentence(candle_src: Optional[Dict[str, Any]]) -> str:
+    """🕯️ 캔들 tag(어려운 말)를 어른들이 바로 이해하는 한 문장으로 (2026-12-28)."""
+    if not isinstance(candle_src, dict):
+        return ""
+    tag = str(candle_src.get("tag") or "").strip()
+    if not tag:
+        return ""
+    if "도지" in tag or "위꼬리" in tag:
+        return "위꼬리가 길게 달린 망설임 캔들이 나와 단기 꺾임 주의가 필요해요."
+    if "음봉" in tag:
+        return "직전 봉이 음봉으로 마감하고 반등도 약해 추가 눌림을 조심해야 해요."
+    base = tag[:-2].strip() if tag.endswith("반등") else tag
+    return f"{base} 캔들이 나와 반등 기대가 커요."
+
+
 def summarize_tf_group(
     tfs: List[Dict[str, Any]],
     label: str,
@@ -3173,7 +3188,8 @@ def _summarize_tf_group_core(
         candle_src = {}
     cdl_delta = int(candle_src.get("pct_delta") or 0)
     cdl_tag = candle_src.get("tag") or ""
-    cdl_suffix = f" 🕯️ {cdl_tag}" if cdl_tag else ""
+    cdl_easy = _candle_easy_sentence(candle_src)
+    cdl_suffix = (" " + cdl_easy) if cdl_easy else ""
 
     def _desc(*parts: str) -> str:
         return " ".join(p.strip() for p in parts if p and p.strip())
@@ -3231,7 +3247,7 @@ def _summarize_tf_group_core(
         entry_addr = f"타점({entry_hint})" if entry_hint else "타점"
         sig_ok = 2 if (is_scalp_grp or is_fast_grp) else 3   # 1~5분봉 묶음에서 2개 이상이면 '방금 상승 신호'
 
-        # 지금 상태(아직 대기 / 곧 신호 임박 / 방금 상승 신호 뜸) + 타점 가격 위주의 현실적인 말 (2026-12-28)
+        # 지금 상태 배지(🟢 방금 상승 신호! / 🟡 곧 신호 임박 / ⏳ 아직 대기) — 색깔 동그라미는 배지에만
         def _sig(nb: int, suffix: str = "") -> Dict[str, str]:
             if nb >= sig_ok:
                 return {"text": "🟢 방금 상승 신호!" + suffix, "type": ("warn" if suffix else "bull")}
@@ -3239,78 +3255,48 @@ def _summarize_tf_group_core(
                 return {"text": f"🟡 곧 신호 임박 ({nb}개)" + suffix, "type": "warn"}
             return {"text": "⏳ 아직 대기" + suffix, "type": "wait"}
 
-        def _status_txt(nb: int) -> str:
-            # 2026-12-28: 색깔 동그라미는 위쪽 상태 배지(🟢/🟡/⏳)에만 — 본문 '지금 상태:' 문장에는 넣지 않는다
-            if nb >= sig_ok:
-                return f"지금 상태: 방금 상승 신호 뜸 ({nb}개 겹침)"
-            if nb >= 1:
-                return f"지금 상태: 곧 신호 임박 ({nb}개 / {sig_ok}개 필요)"
-            return "지금 상태: 아직 대기 (상승 신호 0개)"
-
-        def _mk(title: str, desc: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
+        # 2026-12-28: 결론 카드 문단 = ① 지금 흐름 → ② 힘·주의 → ③ 지금 타점·기다릴 행동(action) 순서로 조립.
+        #  · 배지에 이미 뜬 '곧 신호 임박 (n개)' 상태 문장은 본문에 또 넣지 않는다(간결하게).
+        def _mk(title: str, lead: str, action: str, typ: str, sig: Dict[str, str]) -> Dict[str, Any]:
+            desc = _desc(lead, flow_sentence, cdl_easy, action)
             r = _mk_summary(title, desc, pct, typ, adj)
             r["signal"] = sig
+            r["action"] = action
             return r
 
         def _guide() -> str:
             if e_bull >= sig_ok:
-                return f"{_status_txt(e_bull)}. {entry_addr} 안이면 1차만 살짝, 타점 밖이면 아직 오지 않았으니 기다리세요."
+                return f"{entry_addr} 안이면 1차만 살짝, 타점 밖이면 아직 오지 않았으니 기다리세요."
             if e_bull >= 1:
-                return f"{_status_txt(e_bull)}. {entry_addr} 안에서 1개 더 맞물리면 좋은 자리예요."
-            return f"{_status_txt(e_bull)}. {entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리세요."
+                return f"{entry_addr} 안에서 반등 신호가 1개 더 맞물리면 좋은 자리예요."
+            return f"{entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리는 게 좋아요."
 
         if upper_pct >= 56 and e_bull >= sig_ok and cdl_delta >= 0 and green_ok:
-            return _mk(
-                "🟢 지금 진입 유리",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr} 안이면 1차만 살짝 시도해 볼 자리예요.{cdl_suffix}"),
-                "bull", _sig(e_bull))
+            return _mk("🟢 지금 진입 유리", f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.",
+                       f"{entry_addr} 안이면 1차만 살짝 시도해 볼 자리예요.", "bull", _sig(e_bull))
         if upper_pct >= 56 and e_bull >= sig_ok and (cdl_delta < 0 or not green_ok):
             if cdl_delta < 0:
-                return _mk(
-                    "🟡 분봉은 좋지만 캔들 주의",
-                    _desc(f"{tf_all_txt} 신호는 떴어요{vol_txt}.", flow_sentence,
-                          f"{_status_txt(e_bull)}. {entry_addr} 부근에서 비중 줄이고 손절선 짧게 보세요.{cdl_suffix}"),
-                    "warn", _sig(e_bull, " (캔들 주의)"))
-            return _mk(
-                "🟡 좋지만 조심",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr} 부근에서 짧게만 노려보세요.{cdl_suffix}"),
-                "warn", _sig(e_bull, " (조심)"))
+                return _mk("🟡 분봉은 좋지만 캔들 주의", f"{tf_all_txt} 신호는 떴어요{vol_txt}.",
+                           f"{entry_addr} 부근에서 비중 줄이고 손절선 짧게 보세요.", "warn", _sig(e_bull, " (캔들 주의)"))
+            return _mk("🟡 좋지만 조심", f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.",
+                       f"{entry_addr} 부근에서 짧게만 노려보세요.", "warn", _sig(e_bull, " (조심)"))
         if upper_pct >= 52 and e_bull == sig_ok - 1:
-            return _mk(
-                "🟡 조금 더 기다려요",
-                _desc(f"{tf_upper_txt} 자리 흐름은 좋고 {quick_lbl} 상승 신호가 {e_bull}개 막 떴어요{vol_txt}.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr} 안에서 1개 더 맞물리면 좋은 자리예요.{cdl_suffix}"),
-                "warn", _sig(e_bull))
+            return _mk("🟡 조금 더 기다려요", f"{tf_upper_txt} 자리 흐름은 좋고 {quick_lbl} 상승 신호가 {e_bull}개 막 떴어요{vol_txt}.",
+                       f"{entry_addr} 안에서 반등 신호가 1개 더 맞물리면 좋은 자리예요.", "warn", _sig(e_bull))
         if upper_pct >= 52 and e_bull == 0:
-            return _mk(
-                "🟡 자리 대기",
-                _desc(f"{tf_upper_txt} 자리 흐름은 좋은데 {quick_lbl}이 아직 쉬는 중이에요.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리세요.{cdl_suffix}"),
-                "warn", _sig(e_bull))
+            return _mk("🟡 자리 대기", f"{tf_upper_txt} 자리 흐름은 좋은데 {quick_lbl}이 아직 쉬는 중이에요.",
+                       f"{entry_addr}까지 내려오면 알려드릴게요. 지금은 기다리는 게 좋아요.", "warn", _sig(e_bull))
         if upper_pct < 45 and e_bull >= sig_ok:
-            return _mk(
-                "🟡 역추세 단타 주의",
-                _desc(f"{quick_lbl}만 튀고 {tf_upper_txt} 자리 힘이 약해요.", flow_sentence,
-                      f"{_status_txt(e_bull)}. 그래도 위쪽 자리 흐름이 약하니 짧게만 먹고 손절선 칼같이!{cdl_suffix}"),
-                "warn", _sig(e_bull, " (역추세 주의)"))
+            return _mk("🟡 역추세 단타 주의", f"{quick_lbl}만 튀고 {tf_upper_txt} 자리 힘이 약해요.",
+                       "위쪽 자리 흐름이 약하니 짧게만 먹고 손절선은 꼭 지키세요.", "warn", _sig(e_bull, " (역추세 주의)"))
         if pct >= 60 and e_bull >= sig_ok:
-            return _mk(
-                "🟡 아직 힘은 반반이에요",
-                _desc(f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr} 안이면 확인해 보세요.{cdl_suffix}"),
-                "warn", _sig(e_bull))
+            return _mk("🟡 아직 힘은 반반이에요", f"{tf_upper_txt} 자리 흐름에 {quick_lbl} 상승 신호 {e_bull}개가 겹쳤어요{vol_txt}.",
+                       f"{entry_addr} 안이면 확인해 보세요.", "warn", _sig(e_bull))
         if pct < 42 or (upper_pct < 45 and e_bear >= sig_ok):
-            return _mk(
-                "🔴 진입 보류",
-                _desc(f"{tf_all_txt} 모두 하락 힘이 강해요.", flow_sentence,
-                      f"{_status_txt(e_bull)}. {entry_addr}까지 기다리세요. 바닥을 다질 때까지 쉬어가세요.{cdl_suffix}"),
-                "bear", _sig(e_bull))
-        return _mk(
-            "🟡 관망",
-            _desc("아직 힘겨루기 구간이에요.", flow_sentence, f"{_guide()}{cdl_suffix}"),
-            "warn", _sig(e_bull))
+            return _mk("🔴 진입 보류", f"{tf_all_txt} 모두 하락 힘이 강해요.",
+                       f"{entry_addr}까지 기다리세요. 바닥을 다질 때까지 쉬어가는 게 좋아요.", "bear", _sig(e_bull))
+        return _mk("🟡 관망", "아직 힘겨루기 구간이에요.", _guide(), "warn", _sig(e_bull))
+
 
     vals: List[float] = []
     for t in tfs:
@@ -3319,16 +3305,23 @@ def _summarize_tf_group_core(
     adj = _grp_flow_adjust(base_pct, flow, atr_check)
     pct = int(adj["pct"])
     flow_sentence = _flow_summary_sentence(adj)
+
+    def _mk_mode(title: str, typ: str, action: str = "") -> Dict[str, Any]:
+        # ① 흐름(평균선·큰손·힘) → ② 캔들 주의 → ③ 기다릴 행동(action) 순서 (frontend 가 action 을 떼어 ③ 끝에 다시 놓는다)
+        r = _mk_summary(title, _desc(flow_sentence, cdl_easy, action), pct, typ, adj)
+        r["action"] = action
+        return r
+
     if pct >= 60:
         if adj["chase_block"] or adj["atr_caution"]:
-            return _mk_summary("🟡 힘은 좋지만 조심", _desc(flow_sentence, f"분할 매수존까지 기다려 보세요.{cdl_suffix}"), pct, "warn", adj)
-        return _mk_summary("🟢 매수 쪽 힘이 우세해요", _desc(flow_sentence, cdl_suffix.strip()), pct, "bull", adj)
+            return _mk_mode("🟡 힘은 좋지만 조심", "warn", "분할 매수존까지 기다려 보세요.")
+        return _mk_mode("🟢 매수 쪽 힘이 우세해요", "bull")
     if pct >= 42:
         wait_txt = "분할 매수존까지 기다려 보세요."
         if is_scalp_grp or ("단타" in label):
             wait_txt = "단타 진입가까지 기다려 보세요."
-        return _mk_summary("🟡 아직 반반이에요", _desc(flow_sentence, f"{wait_txt}{cdl_suffix}"), pct, "warn", adj)
-    return _mk_summary("🔴 아직 하락 쪽 힘이 강해요", _desc(flow_sentence, f"조심하세요.{cdl_suffix}"), pct, "bear", adj)
+        return _mk_mode("🟡 아직 반반이에요", "warn", wait_txt)
+    return _mk_mode("🔴 아직 하락 쪽 힘이 강해요", "bear", "무리해서 사지 말고 기다리는 게 좋아요.")
 
 
 def zigzag_pivots(candles: List[Dict[str, Any]], pct: float) -> List[Dict[str, Any]]:

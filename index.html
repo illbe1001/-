@@ -1099,17 +1099,11 @@ function _refreshAfterModeChange(){
   renderPlanBox();
   const curMd = (lastData.modes || {})[currentMode] || (lastData.modes || {}).day;
   drawScenarioChart(lastData.chart, curMd?.zones, curMd);
-  const h = waveKeyLineHtml(lastData, currentMode);
-  const wkl = document.getElementById('wave-key-line');
-  if(wkl){
-    wkl.innerHTML = h;
-    wkl.style.display = h ? '' : 'none';
-  }
   const sbb = document.getElementById('sum-blocks-box');
   if(sbb){ sbb.innerHTML = _sumBlocksHtml(lastData.easy_signals || {}, lastData); }
   const fsb = document.getElementById('final-summary-box');
   if(fsb && fsb.dataset.hasSummary !== '1'){
-    fsb.style.display = (h || sbb) ? '' : 'none';
+    fsb.style.display = sbb ? '' : 'none';
   }
   const dst = document.getElementById('det-short-title');
   if(dst && _isDayFamily(currentMode)){
@@ -1776,12 +1770,46 @@ function _riskPrefetchPanelData(){
     }
   }catch(_){}
 }
+// 🛡️ 위험 경고 문장을 어른들이 바로 이해하는 쉬운 말로 (표시 단계에서만 변환 · 저장되는 reason 원문은 그대로)
+function _riskEasyReason(it){
+  const raw = String((it && it.reason) ? it.reason : (it || ''));
+  let m;
+  if((m = raw.match(/^(급등|급락) 직후 쿨다운 — 최근 봉 폭이 평소\(ATR\)의 ([\d.]+)배 \((.+?) 뒤 풀려요\)$/))){
+    return '방금 봉이 갑자기 ' + (m[1] === '급락' ? '크게 빠졌어요' : '크게 뛰었어요') + '(' + m[1] + ' · 평소 변동폭의 ' + m[2] + '배) → 1~2봉 쉬었다 들어가세요 (' + m[3] + ' 뒤 풀려요)';
+  }
+  if((m = raw.match(/^경제지표 전후 — (\d+)분 뒤 "(.+)" 발표 \(±30분 주의\)$/))){
+    return '"' + m[2] + '" 발표 ' + m[1] + '분 전 → 앞뒤 30분은 들어가지 마세요';
+  }
+  if((m = raw.match(/^경제지표 전후 — "(.+)" 발표 (\d+)분 지남 \(±30분 주의\)$/))){
+    return '"' + m[1] + '" 발표 ' + m[2] + '분 지남 → 앞뒤 30분은 들어가지 마세요';
+  }
+  if((m = raw.match(/^과열 — RSI ([\d.]+) \(75 이상, 눌림 기다리기\)$/))){
+    return '너무 많이 올라 과열이에요(RSI ' + m[1] + ') → 눌림이 올 때까지 기다리세요';
+  }
+  if((m = raw.match(/^과열 — 맥박 노랑 구간 \(([^,]+), 눌림 기다리기\)$/))){
+    return '너무 많이 올라 과열이에요(차트 맥박 노랑 구간) → 눌림이 올 때까지 기다리세요';
+  }
+  if((m = raw.match(/^거래량 없는 급등 — 평소 거래량의 (\d+)%로 튀었어요 \(추격 주의\)$/))){
+    return '거래량 없이 갑자기 뛰었어요(평소 거래량의 ' + m[1] + '%) → 따라 사지 말고 지켜보세요';
+  }
+  if((m = raw.match(/^김프 과열 — 국내 가격이 해외보다 ([+\d.-]+)% 비싸요$/))){
+    return '국내 가격이 해외보다 ' + m[1] + '% 비싸요(김프 과열) → 따라 사지 말고 조심하세요';
+  }
+  if((m = raw.match(/^봉 마감 지지 확인 — 지지·타점\((.+?)\) 아래로 몸통 마감 \(지지 확인 전\)$/))){
+    return '타점(' + m[1] + ') 아래로 봉이 마감했어요 → 지지 확인 전이니 다음 봉 마감 보고 들어가세요';
+  }
+  if((m = raw.match(/^봉 마감 지지 확인 — 타점·지지\((.+?)\) 아래로 0\.5% 넘게 내려가 있어요 \(지지 확인 전\)$/))){
+    return '지금 가격이 타점(' + m[1] + ')보다 0.5% 넘게 아래예요 → 지지 확인 전이니 다음 봉 마감 보고 들어가세요';
+  }
+  return raw;
+}
 function _semiRiskWarnHtml(risk){
   const items = (risk && risk.items) || [];
-  const head = items.length ? items[0].reason : '급변동 구간';
-  const more = items.length > 1 ? `<div style="margin-top:5px">` + items.map(x => `<div style="font-size:14.5px;font-weight:800;line-height:1.5">• ${_escHtml(x.reason)}</div>`).join('') + `</div>` : '';
+  const easy = items.map(x => _riskEasyReason(x));
+  const head = easy.length ? easy[0] : '급변동 구간이에요 → 잠깐 지켜보고 들어가세요';
+  const more = easy.length > 1 ? `<div style="margin-top:5px">` + easy.map(t => `<div style="font-size:14.5px;font-weight:800;line-height:1.5">• ${_escHtml(t)}</div>`).join('') + `</div>` : '';
   return `<div style="margin-bottom:8px;padding:11px 12px;border-radius:12px;background:var(--amber-bg);border:1.5px solid var(--amber);color:var(--text)">
-    <div style="font-size:15.5px;font-weight:900;line-height:1.5">⚠️ 급락·급등 주의: ${_escHtml(head)} — 그래도 주문할까요?</div>${more}
+    <div style="font-size:15.5px;font-weight:900;line-height:1.5">⚠️ 진입 전 확인(매수 타점): ${_escHtml(head)} — 그래도 주문할까요?</div>${more}
     <div style="display:flex;gap:6px;margin-top:9px">
       <button type="button" onclick="placeSemiPaperOrder(true)" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--amber);color:#111214;font:900 13.5px Pretendard,sans-serif;cursor:pointer">그래도 주문하기</button>
       <button type="button" onclick="clearSemiRiskWarning()" style="appearance:none;border:0;flex:1;min-height:44px;padding:10px;border-radius:12px;background:var(--fill);color:var(--text);font:800 13.5px Pretendard,sans-serif;cursor:pointer">취소</button>
@@ -2456,25 +2484,42 @@ function _anSupModeData(d, mkey){
 }
 // 📌 한눈에 보는 결론 — 원래의 친절한 문단 설명(단타·스윙·장기 종합) 안에
 //    차트 수급(큰손/외국인·기관/사는 힘·파는 힘) + 지금 진입 타이밍(타점 안/밖, 신호 상태)을 자연스럽게 녹인다 (2026-12-28)
-function _sumSupplySentence(d, mk){
+function _sumSupplySentence(d, mk, tone){
   const sup = _anSupModeData(d, mk);
   if(!sup) return '';
+  const beari = (tone === 'bear'), bulli = (tone === 'bull');
   if(_anSupIsKr(d)){
     if(!sup.fdir) return '';
     const ph = sup.krPhrase || '';
     const add = (ph && ph.indexOf('동반') < 0) ? (' (' + ph + ')') : '';
-    if(sup.fdir === 'buy') return '외국인·기관도 함께 사고 있어요' + add + '.';
-    if(sup.fdir === 'sell') return '외국인·기관도 함께 팔고 있어요' + add + '.';
+    if(sup.fdir === 'buy'){
+      if(beari) return '전반적으로는 하락 쪽이지만, 외국인·기관은 조금씩 사고 있어요' + add + '.';
+      return '외국인·기관도 함께 사고 있어요' + add + '.';
+    }
+    if(sup.fdir === 'sell'){
+      if(bulli) return '전반적으로는 상승 쪽이지만, 외국인·기관은 조금씩 팔고 있어요' + add + '.';
+      return '외국인·기관도 함께 팔고 있어요' + add + '.';
+    }
     return '외국인·기관은 엇갈리고 있어요' + (ph ? ' (' + ph + ')' : '') + '.';
   }
   const flow = (d && d.flow && (d.flow[mk] || d.flow.day)) || {};
   const mom = flow.momentum || null;
   if(!mom || mom.score == null || !isFinite(Number(mom.score))) return '';
   const mv = Number(mom.score);
-  if(mv >= 12) return '지금은 사는 힘이 더 센 편이에요.';
-  if(mv <= -12) return '지금은 파는 힘이 더 센 편이에요.';
-  return '지금은 사는 힘과 파는 힘이 비슷한 편이에요.';
+  // 2026-12-28: 카드 종합(큰 흐름)과 최근 캔들 힘이 다르면 연결어로 잇고, 같은 방향이면 같은 말을 두 번 하지 않는다
+  if(mv >= 12){
+    if(beari) return '전반적으로는 하락 쪽이지만, 최근 캔들에선 매수 힘이 조금씩 붙고 있어요.';
+    if(bulli) return '';
+    return '최근 캔들에선 매수 힘이 조금 더 세요.';
+  }
+  if(mv <= -12){
+    if(bulli) return '전반적으로는 상승 쪽이지만, 최근 캔들에선 매도 힘이 조금씩 붙고 있어요.';
+    if(beari) return '';
+    return '최근 캔들에선 매도 힘이 조금 더 세요.';
+  }
+  return '최근 캔들에선 사는 힘과 파는 힘이 비슷해요.';
 }
+
 // 현재 타점 다음 단계 타점 라벨 — '신호 없이 밀리면 ○○까지 기다리세요' 안내용 (2026-12-28)
 //  · 단타: 1차 타점 다음은 2차 타점(zones.buy2 또는 매수존 하단 entry_min)
 //  · 스윙·장기: 1차 → 2차(buy2) → 3차(buy3, 있을 때)
@@ -2513,8 +2558,11 @@ function _sumBlocksHtml(es, d){
     const pctTxt = (s.pct != null) ? `상승 확률 약 ${s.pct}%` : '';
     const sigHtml = _sigPillHtml(s.signal);
     const ts = _sumTimingState(d, mk);
-    const supSent = _sumSupplySentence(d, mk);
-    let para = s.desc || (s.title ? '' : (s.text || ''));
+    const supSent = _sumSupplySentence(d, mk, s.type);
+    const actionTxt = String(s.action || '').trim();
+    let flowPara = String(s.desc || (s.title ? '' : (s.text || ''))).replace(/\s+/g, ' ').trim();
+    if(actionTxt && flowPara.endsWith(actionTxt)) flowPara = flowPara.slice(0, flowPara.length - actionTxt.length).trim();
+    if(flowPara && !/[.!?…~]$/.test(flowPara)) flowPara += '.';
     // 2026-12-28 모순 수정: 🟢 진입 타이밍 문구는 '실제 매수 신호일 때만' 붙인다.
     //  · 단타처럼 s.signal 카운트(예: 1/3개)가 있는 카드: s.signal.type === 'bull' 일 때만 🟢 진입 타이밍
     //  · 🟡 곧 신호 임박 / ⏳ 아직 대기 / 주의(warn)인데 타점 안이면 🟢 대신 🟡 안내 + '신호 없이 밀리면 다음 타점까지' 대안
@@ -2525,30 +2573,25 @@ function _sumBlocksHtml(es, d){
     const trueEntry = !!(inZone && (hasSigCount ? sigBull : s.type === 'bull'));
     const nxtLbl = _sumNextTierLabel(d, mk, ts && ts.label);
     // 2026-12-28: 색깔 동그라미(🟡/🟢/🔴)는 위쪽 상태 배지(sigHtml·s.title)에만 — 본문 첫 문장 앞 중복 동그라미는 뺀다
+    // ③ 지금 타점까지 남은 거리·기다릴 행동 (본문 맨 끝)
+    let timePart = '';
     if(trueEntry){
-      para = '지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!' + (supSent ? ' ' + supSent : '') + ' ' + para;
+      timePart = '지금 ' + ts.label + ' 안에 들어와 있고, 큰손 수급과 반등 신호도 같이 맞물린 진입 타이밍이에요!';
     } else if(inZone && hasSigCount){
       const warnFired = /^\s*🟢/.test(String((s.signal && s.signal.text) || ''));
       const waitTxt = nxtLbl ? (nxtLbl + '까지 기다리세요.') : '손절선을 꼭 지키세요.';
-      const lead = warnFired
+      timePart = warnFired
         ? ('지금 ' + ts.label + ' 안이에요! 반등 신호가 떴어도 조심할 부분이 있으니 무리하지 말고, 밀리면 ' + waitTxt)
         : ('지금 ' + ts.label + ' 안이에요! 아직 반등 신호를 기다리는 중이고, 신호 없이 밀리면 ' + waitTxt);
-      para = lead + (supSent ? ' ' + supSent : '') + ' ' + para;
-    } else {
-      const tail = [];
-      if(supSent) tail.push(supSent);
-      if(inZone && !hasSigCount){
-        const holdTxt = nxtLbl ? (nxtLbl + '까지 지켜보세요.') : '손절선을 꼭 지키세요.';
-        tail.push('지금은 ' + ts.label + ' 안이에요. 반등 신호가 맞물릴 때까지 기다리고, 신호 없이 밀리면 ' + holdTxt);
-      } else if(ts && ts.state === 'wait' && !hasSigCount){
-        tail.push('지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.');
-      }
-      if(tail.length){
-        const base = String(para || '').trim();
-        const dot = (base && !/[.!?…~]$/.test(base)) ? '.' : '';
-        para = base + dot + ' ' + tail.join(' ');
-      }
+    } else if(inZone && !hasSigCount){
+      const holdTxt = nxtLbl ? (nxtLbl + '까지 지켜보세요.') : '손절선을 꼭 지키세요.';
+      timePart = '지금은 ' + ts.label + ' 안이에요. 반등 신호가 맞물릴 때까지 기다리고, 신호 없이 밀리면 ' + holdTxt;
+    } else if(ts && ts.state === 'wait' && !hasSigCount){
+      timePart = '지금은 ' + ts.label + ' ' + ts.dTxt + '까지 ' + ts.pct.toFixed(1) + '% 남았어요. 타점 안에서 반등 신호가 맞물릴 때까지 기다리는 게 좋아요.';
     }
+    // 단타는 프론트 안내 뒤에 백엔드 action(타점 가격 포함)을 붙이고, 스윙·장기는 프론트 안내(없으면 action)만
+    const timeAll = hasSigCount ? [timePart, actionTxt].filter(Boolean).join(' ') : (timePart || actionTxt);
+    const para = [flowPara, supSent, timeAll].filter(Boolean).join(' ');
     return `<div data-sum-mode="${mk}" style="background:var(--fill);border-radius:12px;padding:10px 12px;margin-bottom:6px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
         <span style="min-width:0;font-size:13.5px;font-weight:800;color:var(--text);line-height:1.35">${name} <span style="font-weight:600;color:var(--quiet);font-size:11.5px;white-space:nowrap">${tf}</span></span>
@@ -2567,29 +2610,6 @@ function _planFlowNoteHtml(m){
   const ac = (m && m.atr_check) || {};
   if(!ac.text) return '';
   return `<div style="font-size:12px;margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)"><div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${ac.text}</div></div>`;
-}
-function waveKeyLineHtml(d, mode){
-  const tlBits = _tlEasyBits(d, mode);
-  const tlNode = _tlNode(d, mode);
-  const bitsHtml = (bits) => bits.map(b => `<span style="color:${b.tone};font-weight:800">${b.text}</span>`).join(' <span style="opacity:.55">·</span> ');
-  const rows = [];
-  if(tlBits.length) rows.push(`<div><span style="font-weight:800;color:var(--text)">📈 추세선${tlNode && tlNode.tf ? `(${tlNode.tf})` : ''}</span> ${bitsHtml(tlBits)}</div>`);
-  // 📐 피보나치는 이 요약 줄에서 빼고 🎯 매수존 · 목표가 라벨 안에 직접 녹였다(📐 피보 겹침 / 📐 피보 2중 겹침)
-  const patHtml = _patternEasyLines(d);
-  let html = rows.join('');
-  if(patHtml) html += `<div style="margin-top:6px">${patHtml}</div>`;
-  return html;
-}
-function _hasWaveKeyData(d){
-  if(!d) return false;
-  if(Array.isArray(d.patterns) && d.patterns.length) return true;
-  const tl = d.trendlines || {};
-  return Object.values(tl).some(n => n && ((n.up && n.up.valid) || (n.down && n.down.valid)));
-}
-function renderWaveKeyLine(d, withTop){
-  const inner = waveKeyLineHtml(d, currentMode);
-  const top = withTop ? 'margin-top:10px;padding-top:9px;border-top:1px solid rgba(128,128,128,.16);' : '';
-  return `<div id="wave-key-line" style="${top}font-size:13px;color:var(--text);line-height:1.65;${inner ? '' : 'display:none'}">${inner}</div>`;
 }
 // 타점 라벨은 '1차 타점' / '1차 타점(50%)' / '2차 타점(50%)' / '3차 타점'처럼 이름만 깔끔하게 (괄호 꼬리표 제거 · 2026-12-27)
 function _cleanTajLabel(lbl, fallback){
@@ -2787,8 +2807,6 @@ function renderResult(d){
 
   const es = d.easy_signals;
   const hasFinalSummary = !!(es.summary_short || es.summary_fast_day || es.summary_swing || es.summary_long);
-  const hasWaveKeyAny = _hasWaveKeyData(d);
-  const waveKeyNow = waveKeyLineHtml(d, currentMode);
   const favOn = isFav(currentQuery);
   const exBadgeHtml = (isCoin && d.exchange_badge) ? ` <span style="font-size:12px;font-weight:800;background:rgba(255,255,255,.22);padding:3px 8px;border-radius:999px;vertical-align:middle">${d.exchange_badge}</span>` : '';
   const mktWarnHtml = (isCoin && d.market_warning) ? `<div class="race-warn" style="margin-bottom:12px;font-size:14px">🚨 거래유의 · 상폐주의<br><span style="font-weight:700;line-height:1.5">${(d.market_warning_reasons || []).join(' · ') || '거래유의·상폐 주의 종목이에요.'}<br>거래지원이 종료되거나 급락할 위험이 커요. 자동 추천(단타·스윙)에서는 제외했고, 매수는 신중히·소액만 하세요.</span></div>` : '';
@@ -2859,11 +2877,10 @@ function renderResult(d){
 
     <div class="card">
       <h3 class="sec-title">지표 쉽게 이해하기</h3>
-      ${(hasFinalSummary || hasWaveKeyAny) ? `
-        <div id="final-summary-box" data-has-summary="${hasFinalSummary ? '1' : '0'}" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16);${(!hasFinalSummary && !waveKeyNow) ? 'display:none;' : ''}">
+      ${hasFinalSummary ? `
+        <div id="final-summary-box" data-has-summary="1" style="margin:2px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(128,128,128,.16)">
           <div class="sec-title" style="margin-bottom:8px">📌 한눈에 보는 결론</div>
-          ${hasFinalSummary ? `<div id="sum-blocks-box">${_sumBlocksHtml(es, d)}</div>` : ''}
-          ${renderWaveKeyLine(d, hasFinalSummary)}
+          <div id="sum-blocks-box">${_sumBlocksHtml(es, d)}</div>
         </div>` : ''}
 
       <details id="det-short" ${(currentMode==='day'||currentMode==='scalp'||currentMode==='day_fast')?'open':''} style="margin:6px 0 10px">
@@ -4851,7 +4868,7 @@ async function syncPaperPracticePrices(qMap){
         const _rKey = _risk.reasons.join(' / ');
         const _prev = pd.riskHold || {};
         if(pd.riskKey !== _rKey || !_prev.ts || (Date.now() - _prev.ts) > 15*60000){
-          notifyAlert(`⏸️ 자동 체결 보류 · ${pd.name}`, _risk.reasons[0]);
+          notifyAlert(`⏸️ 자동 체결 보류 · ${pd.name}`, _riskEasyReason((_risk.items && _risk.items[0]) || _risk.reasons[0]));
         }
         pd.riskKey = _rKey;
         pd.riskHold = { at: _paperTime(), ts: Date.now(), reasons: _risk.reasons };
@@ -5104,7 +5121,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
             <div data-paper-elapsed="1" style="font-size:12.5px;font-weight:800;color:var(--text);line-height:1.4;margin-top:2px">${_escHtml(_paperPendingElapsed(p))}${p.createdAt ? ` <span style="font-weight:600;color:var(--quiet)">· ${_escHtml(p.createdAt)} 접수</span>` : ''}</div>
             <div style="font-size:12.5px;color:var(--quiet)">목표 매수가 ${fmtHoldPrice(p.targetEntry, p.currency)} 이하 닿으면 ${fmtMan(p.alloc)} 자동매수</div>
             <div style="font-size:12.5px;color:var(--quiet)">익절 ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(p.tpMode || (p.tp2 ? 'split' : 'tp1_all')).short} · 손절 ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).icon} ${stopModeInfo(p.stopMode || getDefaultStopModeFor(p.mode)).short}</div>
-            ${p.riskHold && p.riskHold.reasons && p.riskHold.reasons.length && (Date.now() - Number(p.riskHold.ts || 0) < 30*60000) ? `<div style="font-size:12px;color:var(--amber);font-weight:800;line-height:1.4;margin-top:2px">⏸️ 자동 체결 보류 (${_escHtml(p.riskHold.at || '')}) — ${_escHtml(p.riskHold.reasons.join(' · '))}</div>` : ''}
+            ${p.riskHold && p.riskHold.reasons && p.riskHold.reasons.length && (Date.now() - Number(p.riskHold.ts || 0) < 30*60000) ? `<div style="font-size:12px;color:var(--amber);font-weight:800;line-height:1.4;margin-top:2px">⏸️ 자동 체결 보류 (${_escHtml(p.riskHold.at || '')}) — ${_escHtml(p.riskHold.reasons.map(r => _riskEasyReason(r)).join(' · '))}</div>` : ''}
             ${p.ageCheck && p.ageCheck.text ? `<div data-paper-age="${_escHtml(p.ageCheck.level || '')}" style="font-size:12px;font-weight:800;line-height:1.4;margin-top:3px;color:${p.ageCheck.level === 'cancel' ? 'var(--amber)' : 'var(--green)'}">${_escHtml(p.ageCheck.text)}</div>` : ''}
           </div>
           <button class="chip" data-paper-cancel="${p.id}" style="${p.ageCheck && p.ageCheck.level === 'cancel' ? 'background:var(--amber);color:#111214;font-weight:900' : ''}" onclick="cancelPaperPending(${p.id})">${p.ageCheck && p.ageCheck.level === 'cancel' ? '❌ 취소' : '예약취소'}</button>

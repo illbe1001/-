@@ -33,7 +33,7 @@ body{
   font-family:Pretendard,system-ui,-apple-system,sans-serif;
   font-variant-numeric:tabular-nums;word-break:keep-all;
   -webkit-tap-highlight-color:transparent;
-  padding-bottom:calc(88px + env(safe-area-inset-bottom));
+  padding-bottom:calc(124px + env(safe-area-inset-bottom));
 }
 .wrap{max-width:880px;margin:0 auto;padding:12px 14px 0}
 .cat-bar{
@@ -120,6 +120,11 @@ body{
   color:#FFF;border-radius:20px;padding:20px;margin-bottom:12px;
 }
 .hero-name{font-size:17px;font-weight:700;color:rgba(255,255,255,.88);margin-bottom:6px}
+.hero-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 10px;margin-bottom:6px}
+.hero-head .hero-name{flex:1 1 150px;min-width:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;line-height:1.3;overflow-wrap:anywhere}
+.hero-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}
+.hero-badges{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.hero-badges .risk-badge{margin-left:0;white-space:normal;max-width:100%;line-height:1.3}
 .hero-price{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .hero-usd{font-size:14px;font-weight:600;color:rgba(255,255,255,.78);margin-top:4px}
 .krw-equiv{font-size:12px;font-weight:600;color:var(--quiet);letter-spacing:-.01em;white-space:nowrap}
@@ -229,12 +234,12 @@ body{
 .autosw input:checked + span:before{transform:translateX(20px)}
 /* 💬 쉽게 물어보기 — 0원 규칙 기반 부모님 안내 챗봇 */
 .chat-fab{
-  position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;
-  display:inline-flex;align-items:center;gap:6px;
-  appearance:none;border:0;border-radius:999px;padding:13px 18px;min-height:48px;
-  background:var(--key);color:var(--on-key);
-  font:800 14.5px/1 Pretendard,system-ui,sans-serif;letter-spacing:-.2px;
-  box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;
+  position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;
+  display:inline-flex;align-items:center;gap:5px;
+  appearance:none;border:0;border-radius:999px;padding:10px 15px;min-height:44px;
+  background:var(--key);color:var(--on-key);opacity:.93;
+  font:800 13px/1 Pretendard,system-ui,sans-serif;letter-spacing:-.2px;
+  box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer;
 }
 .chat-fab:active{transform:scale(.97)}
 .chat-overlay{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -343,27 +348,13 @@ body{
 .ch-summary{background:var(--fill);border-radius:14px;padding:12px 14px;margin-top:10px;font:600 13.5px/1.55 Pretendard,sans-serif;color:var(--text)}
 /* 🧭 한 줄 요약 제목 — 아래 카드 큰 제목(수급 핵심 요약·추세선·파동 위치·차트 보는 법)과 같은 17px/800/1.35 (2026-12-28) */
 .ch-read-t{font-size:17px;font-weight:800;line-height:1.35;margin-bottom:4px}
-/* 📊 차트 탭 주문 버튼 — 타점 프로 차트처럼 1줄 2개 · ⭐ 추천 배지 · 390px 폭에서도 버튼 안 글씨 1줄 (2026-12-28) */
+/* 🛒 차트 탭 주문 버튼 — 2026-12-29: 버튼 1개(종목 화면 주문으로 이동) · 차트 안 주문 확인창은 없앰 */
 .ch-orderbar{margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,128,128,.14)}
-.ch-obtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ch-obtn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 4px;font:900 13px/1.2 Pretendard,sans-serif;white-space:nowrap;letter-spacing:-.3px;display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;cursor:pointer;background:var(--key);color:var(--on-key)}
-.ch-obtn.ghost{background:var(--fill);color:var(--text);border:1.5px solid rgba(128,128,128,.28)}
-.ch-obtn:disabled{opacity:.45;cursor:default}
-.ch-recb{display:inline-block;font-size:8.5px;font-weight:900;color:#1B1300;background:var(--amber);border-radius:5px;padding:0 3px;line-height:1.5;white-space:nowrap;flex-shrink:0;letter-spacing:-.2px}
+.ch-obgo-one{width:100%;min-height:50px;padding:0 12px;font-size:14.5px;line-height:1.25;white-space:normal;letter-spacing:-.2px}
 .ch-obnote{margin-top:5px;font-size:12px;font-weight:700;color:var(--quiet);line-height:1.45;word-break:keep-all}
-.ch-oconfirm{margin-top:8px;padding:11px 12px;border-radius:14px;background:var(--fill);border:1.5px solid rgba(128,128,128,.24);font-size:13px;line-height:1.5}
-.ch-oconfirm-h{font-size:14.5px;font-weight:900;margin-bottom:6px;line-height:1.35}
-.ch-oconfirm-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 0;font-size:12.5px}
-.ch-oconfirm-row .k{color:var(--quiet);font-weight:800;flex-shrink:0}
-.ch-oconfirm-row .v{font-weight:900}
-.ch-oconfirm-btns{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:8px}
-.ch-oconfirm-btns button{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 14px;font:900 14px/1.2 Pretendard,sans-serif;cursor:pointer;white-space:nowrap}
-.ch-obgo{background:var(--key);color:var(--on-key)}
-.ch-obcancel{background:var(--card);color:var(--text);border:1.5px solid rgba(128,128,128,.28)}
-.ch-omsg{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:13px;font-weight:700;line-height:1.5}
-.ch-oblinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.ch-oblinks button{appearance:none;border:1px solid rgba(128,128,128,.24);border-radius:10px;min-height:40px;padding:0 12px;font:800 12.5px Pretendard,sans-serif;cursor:pointer;background:var(--card);color:var(--text)}
-@media (max-width:430px){.ch-obtn{font-size:12px;padding:0 2px;gap:2px}.ch-recb{font-size:8px;padding:0 2px}}
+.ch-obnote strong{color:var(--text);font-weight:800}
+@media (max-width:430px){.ch-obgo-one{font-size:14px}}
 #ch-wave-sum{display:none;font-size:12px;font-weight:700;color:var(--quiet)}
 #ch-wave-card:not([open]) #ch-wave-sum{display:inline}
 .ch-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
@@ -512,7 +503,7 @@ body{
         <div class="ch-live" id="ch-live-bar">
           <div class="ch-live-cell"><div class="ch-live-k" id="ch-live-left-k">⏳ 봉 마감까지</div><div class="ch-live-v" id="ch-live-left">-</div></div>
           <div class="ch-live-cell"><div class="ch-live-k" id="ch-live-chg-k">시가 대비</div><div class="ch-live-v" id="ch-live-chg">-</div></div>
-          <div class="ch-live-cell ch-live-full"><div class="ch-live-k" id="ch-live-range-k">🔮 이번 봉 예상 (예상 캔들 · 예정 변동폭 · 상승/하락 확률)</div><div class="ch-live-v" id="ch-live-range">-</div></div>
+          <div class="ch-live-cell ch-live-full"><div class="ch-live-k" id="ch-live-range-k">🔮 이번 봉 예상 (예상 캔들 · 예정 변동폭 · 확률 큰 쪽)</div><div class="ch-live-v" id="ch-live-range">-</div></div>
         </div>
         <div class="ch-wrap" id="ch-wrap">
           <canvas id="ch-main"></canvas>
@@ -524,7 +515,6 @@ body{
         <div class="ch-err" id="ch-err"></div>
       </div>
       <div class="ch-orderbar" id="chartOrderBar"></div>
-      <div id="chOrderMsg"></div>
       <div class="ch-summary" id="ch-summary"></div>
     </div>
     <div class="card" id="ch-supply-card" style="padding:14px 16px">
@@ -549,8 +539,8 @@ body{
         <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6)</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리</div>
         <div><b style="color:#D99A00">6. 핵심존 (노란 박스: VAL ~ VAH · POC)</b><br>• <b style="color:var(--text)">핵심존 (노란 박스: VAL ~ VAH · POC)</b> = 최근 120봉에서 <b style="color:var(--text)">전체 거래량의 70%가 몰린 핵심 가격대</b>예요. 사람들이 가장 많이 사고판 자리라서 이 안에서는 가격이 오래 머물고, 밖으로 나가면 훅 빨리 움직여요<br>• 쉽게 말해 핵심존은 최근 120봉 거래량 70%가 몰린 구간(VAL~VAH)이에요<br>• <b style="color:var(--text)">노란 박스 (VAL ~ VAH)</b> = 그 70%가 몰린 구간의 <b style="color:var(--text)">아랫선 VAL</b>과 <b style="color:var(--text)">윗선 VAH</b>예요<br>• <b style="color:var(--text)">POC (노란 굵은 점선)</b> = 그중에서도 <b style="color:var(--text)">돈·거래가 가장 많이 터진 중심 가격</b>이에요 — 현재가가 POC <b style="color:var(--text)">위</b>에 있으면 든든한 <b style="color:var(--text)">지지</b>(받쳐줌), <b style="color:var(--text)">아래</b>에 있으면 강한 <b style="color:var(--text)">저항</b>(막아줌)<br>• <b style="color:var(--text)">실전 해석 — 돌파·이탈 때</b>: ① <b style="color:var(--text)">VAH(윗선)</b>를 거래량 실리며 뚫고 <b style="color:var(--text)">안착</b>하면 새 상승 추세예요. 뚫었다가 박스 안으로 <b style="color:var(--text)">다시 밀리면 가짜 돌파</b>이니 따라 사지 말고 조심! ② <b style="color:var(--text)">VAL(아랫선)</b> 아래로 <b style="color:var(--text)">이탈</b>하면 아래 지지선(바닥1~6)까지 더 밀릴 수 있어요. 잠깐 깨졌다가 박스 안으로 <b style="color:var(--text)">다시 올라오면 가짜 이탈(반등)</b> 가능!<br>• 상단 <b style="color:var(--text)">핵심존</b> 버튼(또는 세부 지표 → 🧱 자리·선·피보)으로 노란 박스(핵심존)를 켜고 꺼요</div>
         <div><b style="color:#7C3AED">7. 추세선</b><br>• <b style="color:var(--text)">추세선</b> = 저점·고점 2개를 이은 지지선(초록)·저항선(빨강)이고 “지지 안착 / 가짜 돌파” 같은 상태를 함께 보여줘요</div>
-        <div><b style="color:#7C3AED">8. 차트 모양 (도형 패턴 17종)</b><br>• 차트 위 <b style="color:var(--text)">📐 이름</b> = 17종 도형 패턴(쌍봉·삼중천정·상승 삼각수렴 등)<br>• 상단 <b style="color:var(--text)">📐 차트 모양</b> 버튼을 누르면 차트 위 📐 이름·하모닉 X→A→B→C→D 꺾은선·PRZ 박스가 깔끔하게 꺼지고, 다시 누르면 켜져요(세부 지표의 🧱 자리·선·피보 그룹에서도 같은 버튼으로 켜고 끌 수 있어요)</div>
-        <div><b style="color:#7C3AED">9. 하모닉 패턴 6종</b><br>• 하모닉 6종(가틀리·배트·버터플라이·크랩·샤크·사이퍼 — X→A→B→C→D 꺾은선과 PRZ 반전 구간 박스)<br>• 점 X→A→B→C→D를 이어 그린 모양으로, 마지막 <b style="color:var(--text)">D 자리(PRZ 반전 구간 박스)</b>에서 가격이 꺾이기 쉬운 자리를 알려줘요</div>
+        <div><b style="color:#7C3AED">8. 차트 모양 (도형 패턴 17종)</b><br>• 차트 위 <b style="color:var(--text)">📐 이름</b> = 17종 도형 패턴(쌍봉·삼중천정·상승 삼각수렴 등)<br>• 반전 자리는 <b style="color:var(--text)">보통 지금 가격이 그 구간에 오면 꺾임이 나오는 자리</b>예요 — “아직 안 온 자리 / 지금 구간 안 / 이미 지나간 자리”와 “어디로 꺾일 자리인지(오를 자리·내릴 자리)”를 함께 적어 줘요<br>• 상단 <b style="color:var(--text)">📐 차트 모양</b> 버튼을 누르면 차트 위 📐 이름·하모닉 X→A→B→C→D 꺾은선·하모닉 자리 박스가 깔끔하게 꺼지고, 다시 누르면 켜져요(세부 지표의 🧱 자리·선·피보 그룹에서도 같은 버튼으로 켜고 끌 수 있어요)</div>
+        <div><b style="color:#7C3AED">9. 하모닉 패턴 6종</b><br>• 하모닉 6종(가틀리·배트·버터플라이·크랩·샤크·사이퍼 — X→A→B→C→D 점을 이은 꺾은선)<br>• <b style="color:var(--text)">오를 자리(상승 기대)</b> = 가격이 그 구간까지 <b style="color:var(--text)">내려오면 다시 위로 꺾여 오를 자리</b>예요<br>• <b style="color:var(--text)">내릴 자리(하락 주의)</b> = 가격이 그 구간까지 <b style="color:var(--text)">올라가면 다시 아래로 꺾여 내릴 자리</b>예요<br>• 목록에는 현재가와 비교해 <b style="color:var(--text)">아직 안 온 자리 / 지금 구간 안 / 이미 지나간 자리</b>인지와 몇 봉 지났는지(D 자리 지나온 뒤 N봉째)를 같이 적어요 — 이미 지나간 자리면 “반등이 나왔는지 확인 필요”처럼 표시돼요</div>
         <div><b style="color:#00A870">10. 타점 · 매수존</b><br>• <b style="color:var(--text)">1·2·3차 타점</b>(초록) = 살 자리 · 매수존 구간은 <b style="color:var(--text)">연한 초록 박스 + 가운데 초록 점선</b>으로 표시해요</div>
         <div><b style="color:#E5484D">11. 손절가 · 목표가</b><br>• <b style="color:var(--text)">손절가</b>(빨강) = 잘라낼 자리 · <b style="color:var(--text)">목표가</b>(초록 실선) = 익절 자리</div>
         <div><b style="color:#D99A00">12. 🕯️ 바닥 확인 캔들</b><br>• 🕯️ 바닥 확인: 가격이 1·2차 타점 안에 들어왔을 때, 떨어지기만 하지 않고 실제로 받쳐 주며 돌리는 캔들이 나왔다는 확인 신호예요.</div>
@@ -575,7 +565,7 @@ body{
         <div><b style="color:#64748B">31. CVD (누적 매수·매도 차이)</b> — 실제 체결된 매수와 매도의 차이를 쌓은 선. 선이 올라가면 매수 힘이 더 세다는 뜻이에요.</div>
         <div><b style="color:var(--text)">32. 한국주식 큰손 수급 (🎯 수급 핵심 요약 카드 안)</b><br>카드 맨 위에 <b style="color:var(--text)">큰 추세 · 수급 추세 · 추세 강도 · 합친 결론</b>이 한눈에 나와요. 외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율은 <b style="color:var(--text)">📊 수급 자세히 보기</b>를 누르면 펼쳐지고, 그 안 <b style="color:var(--text)">📊 최근 6일 일별 수급 표 보기</b>를 누르면 하루하루 숫자를 펼쳐 볼 수 있어요.</div>
         <div><b style="color:var(--text)">33. 차트 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고(최대 500봉), 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요(기본 60봉).</div>
-        <div><b style="color:var(--text)">34. 상단 라이브 바</b><br>차트 맨 위 띠에는 <b style="color:var(--text)">지금 봉 마감까지 남은 시간</b>·<b style="color:var(--text)">시가 대비 %</b>·<b style="color:var(--text)">이번 봉 예상(예상 캔들 · 예정 ±변동폭% · 상승/하락 확률)</b>가 실시간으로 나와요.<br>• <b style="color:var(--text)">예상 캔들</b> = 지금 만들어지는 중인 봉의 생김새(망치형 · 역망치형 · 꽉찬 양봉 · 꽉찬 음봉 · 도지(팽팽) 등)를 미리 보여줘요<br>• <b style="color:var(--text)">예정 ±%</b> = 이 시간봉에서 평소 흔들리는 폭(ATR) ÷ 현재가 × 100<br>• <b style="color:var(--text)">상승/하락 확률</b> = 지금 봉 모양 + 추세(맥박선·슈퍼트렌드) + 모멘텀(RSI·CCI·MACD·Stoch·MFI) + 수급(OBV·CVD) + 종합 점수를 합쳐 상승·하락 확률로 계산(합계 100%)</div>
+        <div><b style="color:var(--text)">34. 상단 라이브 바</b><br>차트 맨 위 띠에는 <b style="color:var(--text)">지금 봉 마감까지 남은 시간</b>·<b style="color:var(--text)">시가 대비 %</b>·<b style="color:var(--text)">이번 봉 예상(예상 캔들 · 예정 ±변동폭% · 확률 큰 쪽 하나)</b>가 실시간으로 나와요.<br>• <b style="color:var(--text)">예상 캔들</b> = 지금 만들어지는 중인 봉의 생김새(망치형 · 역망치형 · 꽉찬 양봉 · 꽉찬 음봉 · 도지(팽팽) 등)를 미리 보여줘요<br>• <b style="color:var(--text)">예정 ±%</b> = 이 시간봉에서 평소 흔들리는 폭(ATR) ÷ 현재가 × 100<br>• <b style="color:var(--text)">확률 큰 쪽</b> = 지금 봉 모양 + 추세(맥박선·슈퍼트렌드) + 모멘텀(RSI·CCI·MACD·Stoch·MFI) + 수급(OBV·CVD) + 종합 점수를 합쳐 상승·하락 확률(합계 100%)을 계산해 <b style="color:var(--text)">더 큰 쪽 하나만</b> 표시해요 (예: 상승 61% · 하락이 크면 하락 61% · 정확히 반반이면 팽팽 50%)</div>
       </div>
     </details>
   </div>
@@ -1123,6 +1113,7 @@ async function runAnalyze(qOverride, silent=false){
     renderChips();
     renderResult(cached.data);
     _lvApplyPendingScroll();
+    _scrollToSemiOrderPanel();
     _lvSaveView();
     loadEl.classList.add('hidden');
     bodyEl.classList.remove('hidden');
@@ -1152,6 +1143,7 @@ async function runAnalyze(qOverride, silent=false){
     renderChips();
     renderResult(js.data);
     _lvApplyPendingScroll();
+    _scrollToSemiOrderPanel();
     _lvSaveView();
     bodyEl.classList.remove('hidden');
   }catch(e){
@@ -2038,9 +2030,7 @@ function _semiRiskWarnHtml(risk, retryCall, cancelCall){
     </div>
   </div>`;
 }
-// 차트 탭 주문 버튼 → 반자동 주문(placeSemiPaperOrder)을 차트 데이터로 돌릴 때 쓰는 표시 대상 (2026-12-28)
-let _semiMsgElOverride = null;
-let _semiRiskRetryCall = '';
+// 차트 탭 → 종목 화면 ⚡ 반자동 주문으로 이동할 때 스크롤할 대상 (#semi-order-panel)
 function showSemiRiskWarning(risk){
   const el = document.getElementById('semi-risk-warn');
   if(el) el.innerHTML = _semiRiskWarnHtml(risk);
@@ -2058,7 +2048,7 @@ function clearSemiRiskWarning(){
 }
 function placeSemiPaperOrder(forceConfirm){
   if(!lastData || !currentQuery) return;
-  const msgEl = _semiMsgElOverride || document.getElementById('paper-action-msg');
+  const msgEl = document.getElementById('paper-action-msg');
   const setMsg = (txt, color) => { if(msgEl){ msgEl.style.color = color || 'var(--green)'; msgEl.innerHTML = txt; } };
   const mode = currentMode;
   const semi = loadSemiOrder();
@@ -2094,12 +2084,7 @@ function placeSemiPaperOrder(forceConfirm){
   if(!forceConfirm){
     const risk = _riskForCurrentOrder(mode, opt, tiers);
     if(risk.blocked){
-      if(_semiMsgElOverride){
-        _semiMsgElOverride.className = 'ch-omsg';
-        _semiMsgElOverride.innerHTML = '<div id="ch-risk-warn">' + _semiRiskWarnHtml(risk, _semiRiskRetryCall || 'placeSemiPaperOrder(true)', 'chartOrderCancel()') + '</div>';
-      } else {
-        showSemiRiskWarning(risk);
-      }
+      showSemiRiskWarning(risk);
       return;
     }
   }
@@ -3030,7 +3015,8 @@ function renderResult(d){
     : (cur === 'KRW' ? '한국 주식 시세' : '미국 주식 시세');
 
   const mcapLine = d.mcap_info ? `<div class="hero-sub" style="color:rgba(255,255,255,.92);font-weight:700">${d.mcap_info}</div>` : '';
-  const mcapHtml = d.small_cap_warn ? `<div class="mcap-warn">⚠️ ${d.small_cap_warn}</div>` : '';
+  // ⚠️ 소형주 경고 중복 제거(2026-12-29): 시총 경고 박스(mcap_warn_text)가 이미 있으면 small_cap_warn 박스는 생략 → 카드 안 배지 1개 + 안내 박스 1개만
+  const mcapHtml = (d.small_cap_warn && !d.mcap_warn_text) ? `<div class="mcap-warn">⚠️ ${d.small_cap_warn}</div>` : '';
   // 🌶️ 김치코인 · 🚨 초저시총/⚠️ 소형·저시총 위험 배지·상단 경고 박스
   const kimchiNote = d.kimchi_note || '국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요';
   const kimchiBadgeHero = (isCoin && d.is_kimchi) ? ` <span class="risk-badge kimchi" title="${kimchiNote}">🌶️ 김치</span>` : '';
@@ -3096,12 +3082,13 @@ function renderResult(d){
     ${mcapBoxHtml}
     ${kimchiBoxHtml}
     <div class="hero">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-        <div class="hero-name" style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0">${d.name}${exBadgeHtml}${kimchiBadgeHero}${mcapBadgeHero}</div>
-        <div style="display:flex;gap:6px;align-items:center">
+      <div class="hero-head">
+        <div class="hero-name">${d.name}${exBadgeHtml}</div>
+        <div class="hero-actions">
           <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
           <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
         </div>
+        ${(kimchiBadgeHero || mcapBadgeHero) ? `<div class="hero-badges">${kimchiBadgeHero}${mcapBadgeHero}</div>` : ''}
       </div>
       <div class="hero-price" id="hero-live-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>
       ${usdLine}
@@ -7503,7 +7490,7 @@ function chRender(){
     }
   }
 
-  // 하모닉 패턴 (X→A→B→C→D 꺾은선 + 꼭짓점 라벨 + PRZ 반전 구간 박스)
+  // 하모닉 패턴 (X→A→B→C→D 꺾은선 + 꼭짓점 라벨 + 반전 자리 박스)
   {
     const hp = (ov.pats || []).filter(p => p && p.harmonic && Array.isArray(p.points) && p.points.length >= 5 && Array.isArray(p.prz) && p.prz.length === 2);
     if(hp.length){
@@ -7534,7 +7521,7 @@ function chRender(){
           ctx.strokeRect(xL, yT, xR - xL, bh);
           ctx.setLineDash([]);
           ctx.restore();
-          rLbl(yT + bh / 2, (p.bias === 'bull' ? '▲ ' : (p.bias === 'bear' ? '▼ ' : '')) + 'PRZ ' + chFmtP(Math.min(pz0, pz1)) + '~' + chFmtP(Math.max(pz0, pz1)), col, {pri: 2, bold: true, maxShift: 48});
+          rLbl(yT + bh / 2, (p.bias === 'bull' ? '▲ 오를 자리 ' : (p.bias === 'bear' ? '▼ 내릴 자리 ' : '')) + chFmtP(Math.min(pz0, pz1)) + '~' + chFmtP(Math.max(pz0, pz1)), col, {pri: 2, bold: true, maxShift: 48});
         }
         ctx.save();
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = 'round';
@@ -7898,7 +7885,7 @@ function chSupplyFinalStrength(tdir, fdir, chartStr){
   return {score: score, lvl: lvl, txt: txt, kind: kind, dir: dir, short: (kind === 'match' && dir === 'down'), chartScore: (chartStr && chartStr.score) ? chartStr.score : null, adxVal: chartStr ? chartStr.adxVal : null};
 }
 // 🎯 수급 핵심 요약 결론 — 지금 차트에서 가장 가까운 저항선(천장 · 매물대 VAH)과 지지선(바닥 · 매물대 VAL) 가격을 찾아
-//    '돌파 확인(위 저항선(XX원) 뚫을 때 진입)' · '이탈 확인(아래 지지선(YY원) 깨질 때 주의)' · '지지 확인'을 구체적인 가격으로 보여 준다
+//    (2026-12-29 현물 기준 · 눌림 매수) 아래 지지선 부근 눌림 매수 · 위 저항선 부근 익절/저항 주의 · 추가 하락 주의(지지 확인 후 매수) 문구로 보여 준다
 function chSupplyLvlPrice(v){
   if(v === null || v === undefined || !isFinite(+v)) return '';
   return (CH.cur === 'USD') ? ('$' + chFmtP(+v)) : (chFmtP(+v) + '원');
@@ -7920,15 +7907,16 @@ function chSupplyLevelInfo(ind, cs){
   if(rP === null && vp && vp.vah != null && isFinite(+vp.vah) && (lp === null || +vp.vah > lp)) rP = +vp.vah;
   if(sP === null && vp && vp.val != null && isFinite(+vp.val) && (lp === null || +vp.val < lp)) sP = +vp.val;
   const rTxt = chSupplyLvlPrice(rP), sTxt = chSupplyLvlPrice(sP);
-  const upTxt = rTxt ? ('위 저항선(' + rTxt + ') 뚫을 때 진입') : '직전 고점 뚫을 때 진입';
-  const dnTxt = sTxt ? ('아래 지지선(' + sTxt + ') 깨질 때 주의') : '직전 저점 깨질 때 주의';
-  const supTxt = sTxt ? ('아래 지지선(' + sTxt + ') 지지 확인 후 진입') : '지지 확인 후 진입';
-  return {rP: rP, sP: sP, rTxt: rTxt, sTxt: sTxt, upTxt: upTxt, dnTxt: dnTxt, supTxt: supTxt};
+  const upTxt = rTxt ? ('위 저항선(' + rTxt + ') 부근 익절/저항 주의') : '위 저항선 부근 익절/저항 주의';
+  const dnTxt = sTxt ? ('추가 하락 주의 · 아래 지지선(' + sTxt + ') 지지 확인 후 매수') : '추가 하락 주의 · 아래 지지선 지지 확인 후 매수';
+  const supTxt = sTxt ? ('아래 지지선(' + sTxt + ') 부근 눌림 매수') : '아래 지지선 부근 눌림 매수';
+  const waitTxt = supTxt + ' 대기';
+  return {rP: rP, sP: sP, rTxt: rTxt, sTxt: sTxt, upTxt: upTxt, dnTxt: dnTxt, supTxt: supTxt, waitTxt: waitTxt};
 }
 // 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 최종 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
 //  · 색깔 통일(2026-12-28): 최종 강도 — 매수 방향 강함=초록 · 하락·매도 방향 강함=빨강 · 보통=노랑 · 약함=차분한 톤
 //    아래 결론 박스 — 🟢 매수 유리만 초록 · 🔴 하락·매도 우세=빨강 · 🟡 대기·관망·엇갈림=호박색
-//    결론 아래 행동 줄에 위 저항선(천장) · 아래 지지선(바닥) 가격을 구체적으로 표시
+//    결론 아래 행동 줄은 현물 눌림 매수 기준: 아래 지지선 부근 눌림 매수 · 위 저항선 부근 익절/저항 주의 · 추가 하락 주의(지지 확인 후 매수)
 function chSupplySummaryHtml(sc, isKr){
   const cs = CH.rows || [], ind = CH.ind;
   const tdir = chSupplyTrendDir(ind, cs);
@@ -7945,33 +7933,34 @@ function chSupplySummaryHtml(sc, isKr){
   const weak = str.lvl === 'weak';
   const lvl = chSupplyLevelInfo(ind, cs);
   let cMain = '', cAct = '';
+  const buyDipAct = lvl.supTxt + ' · ' + lvl.upTxt;
   if(fdir === 'buy'){
     if(tdir === 'up'){
-      if(weak){ cMain = '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'; cAct = lvl.supTxt + ' · ' + lvl.upTxt; }
-      else { cMain = '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.'; cAct = lvl.upTxt + ' · ' + lvl.dnTxt; }
+      if(weak){ cMain = '🟡 큰 추세는 상승이고 수급도 매수 우세지만 추세 힘이 약해요 → 짧게만 대응하세요.'; cAct = lvl.waitTxt; }
+      else { cMain = '🟢 큰 추세도 상승, 수급도 매수 우세 → 같은 방향! 1차 타점에서 나눠 담기 좋아요.'; cAct = buyDipAct; }
     } else if(tdir === 'down'){
       cMain = '🟡 큰 추세는 하락인데 수급은 매수 우세 → 엇갈림 · 짧은 반등만, 추격 금지.';
-      cAct = lvl.supTxt + ' · ' + lvl.upTxt;
+      cAct = buyDipAct;
     } else {
       cMain = '🟡 큰 추세는 횡보인데 수급은 매수 우세 → 방향이 정해질 때까지 짧게만 대응하세요.';
-      cAct = lvl.upTxt + ' · ' + lvl.dnTxt;
+      cAct = buyDipAct;
     }
   } else if(fdir === 'sell'){
     if(tdir === 'down'){
-      if(weak){ cMain = '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'; cAct = lvl.dnTxt + ' · ' + lvl.upTxt; }
-      else { cMain = '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.'; cAct = lvl.dnTxt + ' · ' + lvl.upTxt; }
+      if(weak){ cMain = '🟡 큰 추세는 하락이고 수급도 매도 우세지만 추세 힘이 약해요 → 지켜보며 기다리세요.'; cAct = buyDipAct; }
+      else { cMain = '🔴 큰 추세도 하락, 수급도 매도 우세 → 같은 방향! 지금은 사지 말고 바닥을 기다려요.'; cAct = lvl.dnTxt; }
     } else if(tdir === 'up'){
       cMain = '🟡 큰 추세는 상승인데 수급은 매도 우세 → 엇갈림 · 추격하지 말고 눌림을 기다려요.';
-      cAct = lvl.dnTxt + ' · ' + lvl.upTxt;
+      cAct = lvl.waitTxt;
     } else {
       cMain = '🟡 큰 추세는 횡보인데 수급은 매도 우세 → 지금은 사지 말고 방향을 기다려요.';
-      cAct = lvl.dnTxt + ' · ' + lvl.upTxt;
+      cAct = buyDipAct;
     }
   } else {
     if(tdir === 'up') cMain = '🟡 큰 추세는 상승이지만 수급은 엇갈림(중립) → 확인될 때까지 조금만, 추격 금지.';
     else if(tdir === 'down') cMain = '🟡 큰 추세는 하락이고 수급도 엇갈림(중립) → 반등은 짧게만, 손절선 꼭 지켜요.';
     else cMain = '🟡 큰 추세도 횡보, 수급도 엇갈림(중립) → 방향이 나올 때까지 관망이 좋아요.';
-    cAct = lvl.upTxt + ' · ' + lvl.dnTxt;
+    cAct = (tdir === 'up') ? lvl.waitTxt : (tdir === 'down' ? (lvl.dnTxt + ' · ' + lvl.upTxt) : buyDipAct);
   }
   // 결론 박스 색은 앞 아이콘·방향과 똑같이: 🟢 매수 유리=초록(same) · 🔴 하락·매도 우세=빨강(short) · 🟡 대기·관망·엇갈림=호박색(clash) · 그 외=중립(wait)
   const cCls = (cMain.indexOf('🟢') === 0) ? 'same' : ((cMain.indexOf('🔴') === 0) ? 'short' : ((cMain.indexOf('🟡') === 0) ? 'clash' : 'wait'));
@@ -8168,8 +8157,7 @@ function chPanel(){
       const czHint = _corezoneStatusHtml(A, mode, { id: 'ch-corezone-status' });
       sumEl.innerHTML = '<div class="ch-read-t">🧭 한 줄 요약 <span style="font-weight:600;color:var(--quiet);font-size:12px">(' + modeNm + ' 기준 · ' + (CH_TFLABEL[CH.tf] || CH.tf) + ')</span></div>' +
         '<div>' + (txt ? mdFormat(txt) : '요약 정보가 없어요.') + '</div>' +
-        czHint +
-        '<div style="margin-top:8px"><button class="chip" style="min-height:36px;padding:8px 14px;font-size:13px;font-weight:800" onclick="chartGoAnalyze()">📱 종목 분석 화면으로 보기 →</button></div>';
+        czHint;
     }
   }
   const inf = _chEl('ch-info-card');
@@ -8189,7 +8177,7 @@ function chPanel(){
       const patRows = showP.slice(0, 6).map(p => {
         const bcls = p.bias === 'bull' ? 'ch-up' : (p.bias === 'bear' ? 'ch-dn' : 'ch-neu');
         const btx = p.bias === 'bull' ? '강세' : (p.bias === 'bear' ? '약세' : '중립');
-        return '<div class="ch-row"><div><b>📐 ' + (p.name || '') + '</b> <span class="ch-row-sub" style="display:inline">— ' + (p.easy || p.desc || '') + '</span> <span class="ch-tag">' + (p.tf || '') + '</span>' + (p.harmonic ? ' <span class="ch-tag">하모닉</span>' : '') + ' <span class="' + bcls + '" style="font-weight:800">' + btx + '</span></div></div>';
+        return '<div class="ch-row"><div><b>📐 ' + (p.name || '') + '</b> <span class="ch-row-sub" style="display:inline">' + _escHtml(p.easy || p.desc || '') + '</span> <span class="ch-tag">' + (p.tf || '') + '</span>' + (p.harmonic ? ' <span class="ch-tag">하모닉</span>' : '') + ' <span class="' + bcls + '" style="font-weight:800">' + btx + '</span></div></div>';
       }).join('') || '<div class="ch-row-sub">지금 잡히는 차트 모양이 없어요.</div>';
       const patCnt = showP.length;
       const patRep = patCnt ? String(showP[0].name || '').replace(/^[^0-9A-Za-z\uAC00-\uD7A3]+/, '').trim() : '';
@@ -8219,161 +8207,32 @@ function chPanel(){
   }
   chRenderSupply();
 }
-// ── 📊 차트 탭 주문 버튼 (2026-12-28): 타점 프로 차트처럼 1줄 2개 ─────────────────────────
-//    🎯 매수 타점 걸기 ⭐ 추천 (1·2차 타점 중 추천 자리) · ⚡ 지금 가격으로 사기 (현재가)
-//    누르면 확인 창(금액 고르기) → 종목 화면 ⚡ 반자동 주문과 같은 모의매매 연습장 주문(hyodo_paper_v1)으로 걸린다
-let _chOrdKind = '';
-let _chOrdCtxKey = '';
-let _chOrdPrefetchKey = '';
-function _chOrdMode(A){
-  const m = _chMode();
-  if(A && A.modes && !A.modes[m] && A.modes.day) return 'day';
-  return m;
-}
-function _chOrdTfLabel(mode){
-  return (CH_TFLABEL[CH.tf] || CH.tf || '') + '(' + _chModeName(mode || _chMode()) + ')';
-}
-function _chOrdRecOpt(A, mode){
-  const m = (A && A.modes && (A.modes[mode] || A.modes.swing_long || A.modes.long || A.modes.day)) || {};
-  const r = m.rec || {};
-  const raw = String((A && A.recommended_entry) || r.buy || '').toLowerCase();
-  if(/^(buy2|t2|entry2|2)$/.test(raw)) return 't2';
-  return 't1';
-}
-function _chOrdPick(A, mode, opt){
-  const tiers = _semiOrderTiers(mode, opt, A || {});
-  const t0 = tiers[0] || {};
-  const recOpt = _chOrdRecOpt(A, mode);
-  const isRec = (opt !== 'now') && (opt === recOpt) && !!(A && A.modes && (A.modes[mode] || {}).rec);
-  const label = (opt === 'now') ? '현재가' : ((opt === 't2') ? '2차 타점' : '1차 타점');
-  return { opt: opt, tiers: tiers, price: Number(t0.price) || 0, label: label, isRec: isRec };
-}
-function _chOrdMsg(html, color){
-  const box = _chEl('chOrderMsg');
-  if(!box) return;
-  box.className = 'ch-omsg';
-  box.style.color = color || '';
-  box.innerHTML = html;
-}
+// ── 🛒 차트 탭 주문 버튼 (2026-12-29): 버튼 1개 — 종목 화면으로 넘어가 ⚡ 반자동 주문 패널로 바로 내려간다 ──
+//    (차트 안 매수 타점 걸기 · 지금 가격으로 사기 · 확인창은 없앰 → 주문은 종목 화면 ⚡ 반자동 주문 한 곳에서만)
 function _chRenderOrderBar(){
   const bar = _chEl('chartOrderBar');
   if(!bar) return;
   const A = _chA();
-  const mode = _chOrdMode(A);
-  const key = String(CH.q || '').toUpperCase() + '|' + CH.tf + '|' + mode;
-  if(_chOrdCtxKey && _chOrdCtxKey !== key){
-    _chOrdKind = '';
-    const mBox = _chEl('chOrderMsg');
-    if(mBox){ mBox.innerHTML = ''; mBox.style.color = ''; mBox.className = ''; }
-  }
-  _chOrdCtxKey = key;
-  const lastClose = (CH.rows && CH.rows.length) ? Number(CH.rows[CH.rows.length - 1][4]) : 0;
-  const cur = Number((A && A.price_display) || lastClose || 0);
-  const recOpt = _chOrdRecOpt(A, mode);
-  const pick = _chOrdPick(A, mode, recOpt);
-  const hasRec = !!(A && A.modes && (A.modes[mode] || {}).rec && pick.price > 0);
-  const canZone = !!(A && pick.price > 0);
-  const canNow = cur > 0;
-  let note;
-  if(!A) note = '선택 타점: 차트 분석을 불러오는 중이에요...';
-  else if(!canZone) note = '선택 타점: 아직 타점이 없어요 · ' + _chOrdTfLabel(mode) + ' 기준';
-  else note = '선택 타점: ' + (hasRec ? '⭐ 추천 · ' : '') + pick.label + ' (' + fmtHoldPrice(pick.price, CH.cur) + ') · ' + _chOrdTfLabel(mode) + ' 기준';
+  const mode = _chMode();
+  const nm = _escHtml(CH.name || CH.q || '종목');
   bar.innerHTML =
-    '<div class="ch-obtns">' +
-      '<button type="button" class="ch-obtn" id="chBtnZone" onclick="chartOrderTap(\'zone\')"' + (canZone ? '' : ' disabled') + '>🎯 매수 타점 걸기' + (hasRec ? ' <span class="ch-recb">⭐ 추천</span>' : '') + '</button>' +
-      '<button type="button" class="ch-obtn ghost" id="chBtnNow" onclick="chartOrderTap(\'now\')"' + (canNow ? '' : ' disabled') + '>⚡ 지금 가격으로 사기</button>' +
-    '</div>' +
-    '<div class="ch-obnote" id="chOrderNote">' + note + '</div>';
-  if(A && canZone && _chOrdPrefetchKey !== key){
-    _chOrdPrefetchKey = key;
-    try{ _riskGetRows(CH.q, _riskTfForMode(mode), 0).catch(function(){}); _riskGetEvents().catch(function(){}); }catch(_){}
-  }
+    '<button type="button" class="ch-obtn ch-obgo-one" id="chBtnGoOrder" onclick="chartGoOrder()">🛒 이 종목 주문하러 가기 (종목 화면 →)</button>' +
+    '<div class="ch-obnote" id="chOrderNote">' + (A ? ('누르면 종목 화면 <strong>' + nm + '</strong>의 ⚡ 반자동 주문으로 바로 내려가요 · ' + _chModeName(mode) + ' 기준') : '차트를 불러오는 중이에요...') + '</div>';
 }
-function _chOrdConfirmHtml(kind){
-  const A = _chA();
-  const mode = _chOrdMode(A);
-  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
-  const pick = _chOrdPick(A, mode, opt);
-  const alloc = computeBuyAlloc(mode, opt, A);
-  const seedMan = getUserSeedMan();
-  const cfg = loadBuyCfg();
-  const semi = loadSemiOrder();
-  const recTpSl = hyodoRecommendTpSl(A || lastData, mode, CH.q);
-  const tpMode = (semi.tp && TP_MODES.some(x => x.id === semi.tp)) ? semi.tp : recTpSl.tp;
-  const slMode = (semi.sl && STOP_MODES.some(x => x.id === semi.sl)) ? semi.sl : recTpSl.sl;
-  const amtBtns = [30, 50, 100, 200].map(m => {
-    const on = Math.abs(Number(alloc) - m * 10000) < 1;
-    return '<button type="button" class="chip' + (on ? ' active' : '') + '" style="font-size:13px;padding:7px 10px;min-height:38px;font-weight:800" onclick="chartOrderAmt(' + m + ')">' + m + '만</button>';
-  }).join('');
-  const title = (kind === 'now') ? '⚡ 지금 가격으로 사기 확인' : '🎯 매수 타점 걸기 확인';
-  return '<div class="ch-oconfirm" id="chOrderConfirm">' +
-    '<div class="ch-oconfirm-h">' + title + ' · ' + _escHtml(CH.name || CH.q) + ' <span style="font-weight:700;color:var(--quiet);font-size:12px">' + _chOrdTfLabel(mode) + ' 기준</span></div>' +
-    '<div class="ch-oconfirm-row"><span class="k">' + ((kind === 'now') ? '현재가' : '선택 타점') + '</span><span class="v">' + ((kind === 'now') ? '현재가' : ((pick.isRec ? '⭐ 추천 · ' : '') + pick.label)) + '</span><b>' + fmtHoldPrice(pick.price, CH.cur) + '</b></div>' +
-    '<div class="ch-oconfirm-row"><span class="k">투자 금액</span><span class="v">' + fmtMan(alloc) + '</span><span style="color:var(--quiet)">(내 시드 ' + seedMan.toLocaleString() + '만 원' + (cfg.pct > 0 ? ' · ' + cfg.pct + '%' : ' · 직접') + ')</span></div>' +
-    '<div class="ch-oconfirm-row" style="gap:5px">' + amtBtns + '</div>' +
-    '<div class="ch-oconfirm-row"><span class="k">익절 · 손절</span><span class="v">' + SEMI_TP_LABELS[tpMode] + ' · ' + SEMI_SL_LABELS[slMode] + '</span><span style="color:var(--quiet)">(' + _semiModeLabel(mode) + ' 기본)</span></div>' +
-    '<div class="ch-oconfirm-btns"><button type="button" class="ch-obgo" onclick="chartOrderGo(\'' + kind + '\')">🎮 모의 주문 걸기</button><button type="button" class="ch-obcancel" onclick="chartOrderCancel()">취소</button></div>' +
-    '<div style="font-size:11.5px;color:var(--quiet);margin-top:6px;line-height:1.45">종목 화면 ⚡ 반자동 주문과 같은 모의매매 연습장 주문이에요 · 오라클 서버 연결 후 실전 주문으로 바뀌어요</div>' +
-  '</div>';
+let _pendingOrderScroll = false;
+function _scrollToSemiOrderPanel(){
+  if(!_pendingOrderScroll) return;
+  _pendingOrderScroll = false;
+  const go = function(){
+    const el = (typeof document !== 'undefined') ? document.getElementById('semi-order-panel') : null;
+    if(el && el.scrollIntoView){ try{ el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true; }catch(_){} }
+    return false;
+  };
+  if(!go()){ try{ setTimeout(go, 120); }catch(_){} }
 }
-function chartOrderTap(kind){
-  const A = _chA();
-  if(!A){ _chOrdMsg('차트 분석을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.', 'var(--amber)'); return; }
-  const mode = _chOrdMode(A);
-  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
-  const pick = _chOrdPick(A, mode, opt);
-  if(!(pick.price > 0)){ _chOrdMsg('타점 가격을 불러오지 못했어요. 🔄 새로고침 후 다시 눌러 주세요.', 'var(--amber)'); return; }
-  _chOrdKind = kind;
-  const box = _chEl('chOrderMsg');
-  if(box){ box.style.color = ''; box.className = ''; box.innerHTML = _chOrdConfirmHtml(kind); }
-  if(box && box.scrollIntoView){ try{ box.scrollIntoView({ block: 'nearest' }); }catch(_){} }
-}
-function chartOrderAmt(m){
-  saveBuyCfg({ pct: 0, custom: m });
-  const box = _chEl('chOrderMsg');
-  if(box && _chOrdKind){ box.style.color = ''; box.className = ''; box.innerHTML = _chOrdConfirmHtml(_chOrdKind); }
-}
-function chartOrderCancel(){
-  _chOrdKind = '';
-  const box = _chEl('chOrderMsg');
-  if(box){ box.innerHTML = ''; box.style.color = ''; box.className = ''; }
-}
-function _chSaveSemiEntryChoice(q, mode, opt){
-  try{
-    const semi = loadSemiOrder();
-    semi.entry = ['t1','t2','split'].includes(opt) ? opt : 't1';
-    localStorage.setItem(SEMI_ORDER_KEY, JSON.stringify(semi));
-    localStorage.setItem(SEMI_ENTRY_SCOPE_KEY, JSON.stringify({ for: String(q || '').trim().toUpperCase() + '|' + (mode || 'day') }));
-  }catch(_){}
-}
-function chartOrderGo(kind, force){
-  const A = _chA();
-  const q = String(CH.q || '').trim();
-  if(!A || !q) return;
-  const mode = _chOrdMode(A);
-  const opt = (kind === 'now') ? 'now' : _chOrdRecOpt(A, mode);
-  _chOrdKind = kind;
-  _chSaveSemiEntryChoice(q, mode, opt);
-  const box = _chEl('chOrderMsg');
-  if(!box) return;
-  if(box){ box.style.color = ''; box.innerHTML = ''; }
-  // 종목 화면 placeSemiPaperOrder 가 차트 데이터(CH.analysis · CH.q · 차트 모드)로 돌도록 잠시 바꿔 끼운다
-  const sD = lastData, sQ = currentQuery, sM = currentMode;
-  const sMsg = _semiMsgElOverride, sRetry = _semiRiskRetryCall;
-  lastData = A; currentQuery = q; currentMode = mode;
-  _semiMsgElOverride = box;
-  _semiRiskRetryCall = "chartOrderGo('" + kind + "', true)";
-  try{ placeSemiPaperOrder(!!force); }
-  finally{
-    lastData = sD; currentQuery = sQ; currentMode = sM;
-    _semiMsgElOverride = sMsg; _semiRiskRetryCall = sRetry;
-  }
-  const html = box.innerHTML || '';
-  box.className = 'ch-omsg';
-  if(html.indexOf('ch-risk-warn') < 0 && (html.indexOf('완료') >= 0 || html.indexOf('체결') >= 0)){
-    box.innerHTML = html + '<div class="ch-oblinks"><button type="button" onclick="switchCat(\'paper\')">🎮 모의매매 연습장 보러 가기</button><button type="button" onclick="chartGoAnalyze()">📱 종목 화면 반자동 주문에서 보기</button></div>';
-    _chOrdKind = '';
-  }
+function chartGoOrder(){
+  _pendingOrderScroll = true;
+  chartGoAnalyze();
 }
 function chApplyRows(){
   const m = (CH.mult && isFinite(CH.mult) && CH.mult > 0) ? CH.mult : 1;
@@ -8532,7 +8391,7 @@ function _chLiveNextClose(now){
   }
   return NaN;
 }
-// ── 🔮 상단 라이브 바: 예상 캔들 · 예정 변동폭(%) · 상승/하락 확률 (2026-12-29) ──
+// ── 🔮 상단 라이브 바: 예상 캔들 · 예정 변동폭(%) · 확률 큰 쪽 하나 (2026-12-29) ──
 function _chLiveCandleName(o, h, l, c){
   const rg = h - l;
   if(!(rg > 0)) return '도지(팽팽)';
@@ -8629,7 +8488,7 @@ function chLiveTick(){
     const cName = _chLiveCandleName(open, Number(last[2]), Number(last[3]), close);
     const atrPct = atr / close * 100;
     const ud = _chLiveUpDown(cs, ind);
-    elR.textContent = '예상 캔들 ' + cName + ' · 예정 ±' + atrPct.toFixed(2) + '% · 상승 ' + ud.up + '% / 하락 ' + ud.down + '%';
+    elR.textContent = '예상 캔들 ' + cName + ' · 예정 ±' + atrPct.toFixed(2) + '% · ' + (ud.up === ud.down ? ('팽팽 ' + ud.up + '%') : (ud.up > ud.down ? ('상승 ' + ud.up + '%') : ('하락 ' + ud.down + '%')));
     elR.style.color = ud.up >= 55 ? '#00D084' : (ud.up <= 45 ? '#FF4D6D' : '#E6ECF5');
   } else {
     elR.textContent = '-';

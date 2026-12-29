@@ -3504,11 +3504,47 @@ def _harmonic_from_pivs(sub, pivs, mult=1.0, unit="", tol=0.10):
            for lbl, p in zip("XABCD", (X, A, B, C, D))]
     dir_txt = "상승" if bull else "하락"
     prz_txt = f"{_fmt_hp(prz[0], unit)}~{_fmt_hp(prz[1], unit)}"
+    # 2026-12-29 어른 눈높이 설명: 현재가와 이 구간을 비교해 ① 아직 안 온 자리 / 지금 구간 안 / 이미 지나간 자리 ② 그곳에서 위로 꺾일 자리(매수 기대)인지 아래로 꺾일 자리(하락 주의)인지 함께 적는다
+    try:
+        cur_px = float(sub[-1]["c"]) if sub else 0.0
+    except Exception:
+        cur_px = 0.0
+    try:
+        d_idx = int(D.get("i", len(sub) - 1))
+    except Exception:
+        d_idx = len(sub) - 1
+    since = max(0, (len(sub) - 1) - d_idx)
+    lo_p, hi_p = float(prz[0]), float(prz[1])
+    if bull:
+        if cur_px > hi_p:
+            pos_txt = "아직 안 온 자리"
+            easy_txt = f"{pos_txt} — {prz_txt}까지 내려오면 다시 위로 꺾여 오를 자리 (매수 기대)"
+        elif cur_px >= lo_p:
+            pos_txt = "지금 구간 안"
+            easy_txt = f"{pos_txt} — {prz_txt} 부근에서 위로 꺾여 오르는지 지켜보세요 (매수 기대)"
+        else:
+            pos_txt = "이미 지나간 자리"
+            easy_txt = f"{pos_txt} — {prz_txt} 구간 아래로 내려왔어요 · 반등이 나왔는지 확인 필요"
+    else:
+        if cur_px < lo_p:
+            pos_txt = "아직 안 온 자리"
+            easy_txt = f"{pos_txt} — {prz_txt}까지 올라가면 다시 아래로 꺾여 내릴 자리 (하락 주의)"
+        elif cur_px <= hi_p:
+            pos_txt = "지금 구간 안"
+            easy_txt = f"{pos_txt} — {prz_txt} 부근에서 아래로 꺾여 내리는지 지켜보세요 (하락 주의)"
+        else:
+            pos_txt = "이미 지나간 자리"
+            easy_txt = f"{pos_txt} — {prz_txt} 구간 위로 올라갔어요 · 꺾였는지 확인 필요"
+    if since > 3:
+        easy_txt += f" · D 자리 지나온 뒤 {since}봉째"
     return [{
-        "name": f"{emoji} {kname} 반전 자리",
+        "name": f"{emoji} {kname} 모양",
         "bias": "bull" if bull else "bear",
-        "desc": f"{emoji} {kname} {dir_txt} 반전 자리 · 반전 구간 {prz_txt}",
-        "easy": f"{dir_txt} 반전 구간 {prz_txt}",
+        "desc": f"{emoji} {kname} — {easy_txt}",
+        "easy": easy_txt,
+        "pos_text": pos_txt,
+        "zone_text": prz_txt,
+        "since_d": since,
         "harmonic": key,
         "points": pts,
         "prz": prz,

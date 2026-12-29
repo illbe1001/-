@@ -4590,32 +4590,65 @@ function _holdWaveDirDetail(d, mode){
   const pulseTxt = pv === 1 ? '💓 맥박선 초록(상승)' : (pv === -1 ? '💓 맥박선 빨강(하락)' : (pv === 0 ? '💓 맥박선 회색(중립)' : '💓 맥박선 확인 중'));
   return { dir: dir, detail: '🌊 ' + (dir.tfLbl || '지금 모드') + ' 파동: ' + waveTxt + ' · ' + pulseTxt };
 }
-function holdWaveConclusionHtml(d, isGain, mode, idSuffix){
-  const s = _holdWaveDirDetail(d, mode);
-  const dir = s.dir;
-  let icon = '⏳', msg = '손실 구간 · 파동·맥박은 아직 방향을 정하지 않았어요 — 손절선 지키며 지켜보고, 지지선 확인 전 물타기는 신중히!';
-  let bg = 'var(--amber-bg)', color = 'var(--amber)', border = 'rgba(217,119,6,.45)';
-  if(dir.down){
-    icon = '📉';
-    msg = isGain
-      ? '수익 구간이지만 파동·맥박이 하락 쪽이에요 — 반등 시 절반 이상 먼저 챙기고, 아래 지지선 확인 전 물타기 금지!'
-      : '파동·맥박이 하락 쪽이에요 — 반등 시 본절·소폭 손실 정리하거나 아래 지지선 확인 전 물타기 금지!';
-    bg = 'var(--red-bg)'; color = 'var(--red)'; border = 'rgba(225,29,72,.45)';
-  } else if(isGain && dir.up){
-    icon = '🟢';
-    msg = '수익 구간 + 상승 흐름 유지 — 절반 익절 후 본절 손절로 지켜보세요.';
-    bg = 'var(--green-bg)'; color = 'var(--green)'; border = 'rgba(5,150,105,.45)';
-  } else if(!isGain && dir.up){
-    icon = '📈';
-    msg = '손실 구간이지만 파동·맥박이 살아나고 있어요 — 손절선 지키며 조금 더 지켜보거나 반등 때 정리하세요.';
-    bg = 'var(--green-bg)'; color = 'var(--green)'; border = 'rgba(5,150,105,.45)';
-  } else if(isGain){
-    icon = '🟡';
-    msg = '수익 구간 · 파동·맥박은 아직 방향을 정하지 않았어요 — 절반 익절 후 본절 손절로 지켜보세요.';
+function holdVerdictInfo(d, isGain, pct, curP, tp1, mode){
+  const dir = _holdWaveDirDetail(d, mode).dir;
+  const pctTxt = '(' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%' + ')';
+  const hitTp = tp1 > 0 && curP > 0 && curP >= tp1;
+  let icon = '⏳', text = '방향 기다리는 중 · 손절선만 지키세요', tone = 'amber';
+  if(isGain && hitTp){ icon = '🟢'; tone = 'green'; text = '목표가 달성! 지금 수익 챙기세요'; }
+  else if(isGain && dir.up){ icon = '🟢'; tone = 'green'; text = '수익 중 · 흐름 좋아요'; }
+  else if(isGain && dir.down){ icon = '📉'; tone = 'red'; text = '흐름 약해요 · 반등 때 정리 검토'; }
+  else if(isGain){ icon = '🟢'; tone = 'green'; text = '수익 중 · 방향 기다리는 중'; }
+  else if(dir.down){ icon = '📉'; tone = 'red'; text = '흐름 약해요 · 반등 때 정리 검토'; }
+  else if(dir.up){ icon = '📈'; tone = 'green'; text = '흐름 살아나요 · 반등 기다려요'; }
+  const tf = dir.tfLbl || (mode === 'day' ? '15분봉' : (mode === 'long' ? '월봉' : '일봉'));
+  const waveTxt = dir.waveUp ? '상승' : (dir.waveDown ? '하락' : '횡보');
+  const pulseTxt = dir.pulse === 1 ? '초록' : (dir.pulse === -1 ? '빨강' : (dir.pulse === 0 ? '회색' : '확인 중'));
+  return { icon: icon, tone: tone, text: text, pctTxt: pctTxt, hitTp: hitTp,
+    sub: tf + ' · 파동 ' + waveTxt + ' · 맥박 ' + pulseTxt,
+    dataDir: dir.down ? 'down' : (dir.up ? 'up' : 'flat'), dir: dir };
+}
+// 맨 위 결론 배지 — 짧고 굵은 한 줄 + 보조 줄(시간봉 · 파동 · 맥박) · 2026-12-29
+function holdWaveConclusionHtml(d, isGain, mode, idSuffix, pct, curP, tp1){
+  const v = holdVerdictInfo(d, isGain, Number(pct) || 0, Number(curP) || 0, Number(tp1) || 0, mode);
+  const bg = v.tone === 'green' ? 'var(--green-bg)' : (v.tone === 'red' ? 'var(--red-bg)' : 'var(--amber-bg)');
+  const color = v.tone === 'green' ? 'var(--green)' : (v.tone === 'red' ? 'var(--red)' : 'var(--amber)');
+  const border = v.tone === 'green' ? 'rgba(5,150,105,.45)' : (v.tone === 'red' ? 'rgba(225,29,72,.45)' : 'rgba(217,119,6,.45)');
+  return '<div id="hold-wave-conclusion' + (idSuffix ? '-' + idSuffix : '') + '" data-wave-dir="' + v.dataDir + '" data-verdict-tone="' + v.tone + '" style="margin:0 0 10px;padding:12px 13px;border-radius:13px;background:' + bg + ';border:1.5px solid ' + border + ';color:' + color + ';font-size:17px;font-weight:900;line-height:1.4">'
+    + v.icon + ' ' + v.text + ' <span style="font-size:15px">' + v.pctTxt + '</span>'
+    + '<div style="margin-top:4px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.4">' + v.sub + '</div></div>';
+}
+// 가운데 큰 숫자 타일 2칸 — 🎯 팔 가격(익절) · 🛡️ 지킬 가격(손절) · 손실 때만 🪜 물타기 자리 1칸 · 2026-12-29
+function holdBigTilesHtml(o){
+  const cur = o.cur || 'KRW';
+  const tp1 = Number(o.tp1) || 0, stop = Number(o.stop) || 0, curP = Number(o.curP) || 0;
+  const hitTp = tp1 > 0 && curP > 0 && curP >= tp1;
+  const split = o.tpMode !== 'tp1_all';
+  const sellBig = hitTp ? '1차 목표 돌파!' : (tp1 > 0 ? fmtHoldPrice(tp1, cur) : '-');
+  const sellGuide = hitTp ? (split ? '절반 챙기고 나머지 지켜보기' : '지금 수익 챙기기') : (split ? '절반 챙기고 나머지 지켜보기' : '이 가격 오면 수익 챙기기');
+  const breached = !!o.isBreached;
+  const keepBig = stop > 0 ? fmtHoldPrice(stop, cur) : '-';
+  const keepGuide = breached ? '이미 깨졌어요 · 정리 확인' : (o.isRaised ? '수익 보호선 · 깨지면 챙겨 정리' : '이 가격 깨지면 정리하기');
+  const sfx = o.idSuffix ? ('-' + o.idSuffix) : '';
+  const tile = (id, label, big, guide, color) => `<div id="hold-tile-${id}${sfx}" style="padding:12px 10px;border-radius:14px;background:var(--card);border:1.5px solid rgba(128,128,128,.28);text-align:center;min-width:0">
+      <div style="font-size:12.5px;font-weight:800;color:var(--quiet)">${label}</div>
+      <div style="font-size:18px;font-weight:900;margin:5px 0 3px;line-height:1.2;color:${color};overflow-wrap:anywhere">${big}</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--quiet);line-height:1.35">${guide}</div>
+    </div>`;
+  let html = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+    ${tile('sell', '🎯 팔 가격 (익절)', sellBig, sellGuide, 'var(--green)')}
+    ${tile('keep', '🛡️ 지킬 가격 (손절)', keepBig, keepGuide, 'var(--red)')}
+  </div>`;
+  if(!o.isGain){
+    const dca = Number(o.dca) || 0;
+    let wBig = '지금은 물타기 비추천', wGuide = '반등 기다리기', wColor = 'var(--quiet)';
+    if(!o.dirDown && dca > 0){
+      wBig = fmtHoldPrice(dca, cur); wColor = 'var(--text)';
+      wGuide = o.nearBuy ? '지금 가격 근처 · 조금씩 나눠서' : '이 가격까지 내려오면 나눠서';
+    }
+    html += `<div style="margin-top:8px">${tile('dca', '🪜 물타기 자리', wBig, wGuide, wColor)}</div>`;
   }
-  return '<div id="hold-wave-conclusion' + (idSuffix ? '-' + idSuffix : '') + '" data-wave-dir="' + (dir.down ? 'down' : (dir.up ? 'up' : 'flat')) + '" style="margin:0 0 10px;padding:12px 13px;border-radius:13px;background:' + bg + ';border:1.5px solid ' + border + ';color:' + color + ';font-size:16.5px;font-weight:900;line-height:1.45">'
-    + icon + ' ' + msg
-    + '<div style="margin-top:5px;font-size:12.5px;font-weight:700;color:var(--quiet);line-height:1.4">' + s.detail + '</div></div>';
+  return html;
 }
 
 // 📡 보유 실시간 대응 모드 — ⚡ 단타 · 🌊 스윙(일봉) · 🏦 장기 (기본 🌊 스윙, 종목별 hold_meta_*.respMode 기억) · 2026-12-29
@@ -4631,7 +4664,9 @@ function holdRespModeInfo(id){ return HOLD_RESP_MODES.find(m => m.id === normHol
 function getHoldRespMode(q){
   let m = null;
   try{ m = getLockedMeta(q); }catch(_){}
-  return normHoldRespMode(m && m.respMode);
+  if(m && m.respMode) return normHoldRespMode(m.respMode);
+  if(m && m.locked){ const lk = _holdLockedMode(m); if(lk) return lk; } // 고정 타점 종목은 고정 당시 모드부터
+  return HOLD_RESP_DEFAULT;
 }
 function setHoldRespMode(q, mode, ev){
   if(ev && ev.stopPropagation) ev.stopPropagation();
@@ -4670,38 +4705,90 @@ function holdModeRespNums(d, mode, curP, cur){
   }
   return { mode: mk, tp: tp, stop: stop, dca: dca, dca2: dca2, dcaNote: dcaNote };
 }
-function holdModeRespBoxHtml(d, isGain, curP, cur, item, idx){
+// ⭐ 추천 시간봉 — 지금 종목 상황(평단 대비 손익 + 모드별 파동·맥박·수급/ADX)으로 가장 알맞은 대응 시간봉에 배지 (2026-12-29)
+function _holdRespFlowType(d, mk){
+  const fl = (d && d.flow && d.flow[mk]) || {};
+  return String(fl.type || '');
+}
+function _holdRespScoreMode(d, mk, pct){
+  const dir = _paperHoldDir(d, mk);
+  const ft = _holdRespFlowType(d, mk);
+  let s = 0;
+  if(dir.up) s += 2; else if(dir.down) s -= 2;
+  if(ft === 'bull') s += 1; else if(ft === 'bear') s -= 1;
+  if(mk !== 'day'){
+    const adx = (((d && d.flow && d.flow[mk]) || {}).adx) || {};
+    if(adx.type === 'bull') s += 0.5; else if(adx.type === 'bear') s -= 0.5;
+  }
+  if(pct >= 0){
+    if(mk === 'day') s += (pct < 8 ? 0.8 : 0);
+    else if(mk === 'swing') s += 0.4;
+    else s += (pct >= 15 && dir.waveUp ? 0.8 : 0);
+  } else {
+    const loss = -pct;
+    if(mk === 'day') s += (loss <= 5 ? 0.8 : (loss > 12 ? -0.6 : 0));
+    else if(mk === 'swing') s += (loss > 3 && loss <= 20 ? 0.8 : 0.2);
+    else s += (loss >= 18 ? 0.8 : (dir.waveUp ? 0.8 : 0));
+  }
+  return s;
+}
+function holdRespReasonText(d, mk, pct){
+  const dir = _paperHoldDir(d, mk);
+  const tf = dir.tfLbl || (mk === 'day' ? '15분봉' : (mk === 'swing' ? '일봉' : '월봉'));
+  const waveTxt = dir.waveUp ? '상승' : (dir.waveDown ? '하락' : '횡보');
+  const pulseTxt = dir.pulse === 1 ? ' · 맥박 초록' : (dir.pulse === -1 ? ' · 맥박 빨강' : '');
+  const pctTxt = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
+  if(mk === 'day'){
+    if(dir.down) return `${tf} 파동 하락${pulseTxt} · ${pctTxt} — 반등 때 짧게 정리하기 좋은 자리예요`;
+    if(dir.up) return `${tf} 파동 상승${pulseTxt} · ${pctTxt} — 단기 급변에 짧게 챙기기 좋은 자리예요`;
+    return `${tf} 파동 횡보 · ${pctTxt} — 짧게 손절·익절 거리를 가까이 두는 자리예요`;
+  }
+  if(mk === 'long'){
+    return `${tf} 파동 ${waveTxt}${pulseTxt} · ${pctTxt} — 큰 추세 ${waveTxt === '상승' ? '바닥·상승 흐름이라 길게 보유할 자리예요' : '흐름은 길게 지켜보는 자리예요'}`;
+  }
+  return `${tf} 파동 ${waveTxt}${pulseTxt} · ${pctTxt} — 며칠~몇 주 흐름으로 대응하기 좋은 자리예요`;
+}
+function holdRespRecommend(d, pct){
+  const p0 = Number(pct) || 0;
+  const scores = {};
+  HOLD_RESP_MODES.forEach(m => { scores[m.id] = _holdRespScoreMode(d, m.id, p0); });
+  let best = 'swing', bestS = -Infinity;
+  ['swing', 'day', 'long'].forEach(id => { if(scores[id] > bestS){ bestS = scores[id]; best = id; } });
+  return { mode: best, score: bestS, scores: scores, why: holdRespReasonText(d, best, p0) };
+}
+function _holdLockedMode(item){
+  const m = item && item.mode;
+  if(m === 'scalp' || m === 'day' || m === 'day_fast') return 'day';
+  if(m === 'long' || m === 'swing_long') return 'long';
+  if(m === 'swing') return 'swing';
+  return '';
+}
+function holdModeRespBoxHtml(d, isGain, curP, cur, item, idx, pct, ev){
   const respMode = getHoldRespMode(item.query);
   const info = holdRespModeInfo(respMode);
   const nums = holdModeRespNums(d, respMode, curP, cur);
+  const lockedSame = !!(item.locked && _holdLockedMode(item) === respMode);
+  const tp1Resp = (lockedSame && Number(item.lockedTp1) > 0) ? Number(item.lockedTp1) : nums.tp;
+  const stopResp = (lockedSame && Number(item.lockedStop) > 0) ? Number(item.lockedStop) : nums.stop;
+  const effStopResp = (lockedSame && ev && ev.isRaised) ? ev.effectiveStop : stopResp;
+  const raisedResp = !!(lockedSame && ev && ev.isRaised);
+  const breachedResp = !!(lockedSame && ev && ev.isBreached);
+  const tpModeResp = normTpMode(lockedSame ? item.tpMode : null, getDefaultTpModeFor(lockedSame ? _holdLockedMode(item) : respMode));
+  const rec = holdRespRecommend(d, pct);
+  const recInfo = holdRespModeInfo(rec.mode);
   const q = String(item.query || '').replace(/'/g, "\\'");
-  const chips = HOLD_RESP_MODES.map(m => `<button type="button" class="chip ${m.id === respMode ? 'active' : ''}" data-hold-resp-mode="${m.id}" style="font-size:12.5px;padding:7px 10px;min-height:38px;font-weight:800" onclick="setHoldRespMode('${q}', '${m.id}', event)">${m.label}</button>`).join('');
-  const pctTxt = v => (curP > 0 && v > 0) ? `현재가 대비 ${v - curP >= 0 ? '+' : ''}${(((v - curP) / curP) * 100).toFixed(1)}%` : '';
-  const dcaMain = nums.dca > 0 ? (nums.dcaNote ? nums.dcaNote + ' ' : '') + fmtHoldPrice(nums.dca, cur) : '-';
-  const dcaSub = nums.dca2 > 0 ? '2차 ' + fmtHoldPrice(nums.dca2, cur) : (respMode === 'day' ? '단타는 손절이 먼저' : '한 번에 말고 나눠서');
-  return `<div id="hold-resp-${idx}" data-resp-mode="${respMode}" data-resp-name="${_escHtml(info.name)}" onclick="event.stopPropagation()" style="margin-top:2px;padding:10px 11px;border-radius:12px;background:var(--fill)">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+  const recBadge = m => (rec.mode === m.id) ? '<span data-resp-rec-badge="1" style="font-size:10px;font-weight:900;padding:2px 5px;border-radius:999px;background:#FBBF24;color:#111214;margin-left:3px;white-space:nowrap">⭐추천</span>' : '';
+  const chips = HOLD_RESP_MODES.map(m => `<button type="button" class="chip ${m.id === respMode ? 'active' : ''}" data-hold-resp-mode="${m.id}" data-recommended="${rec.mode === m.id ? '1' : '0'}" style="font-size:12.5px;padding:7px 10px;min-height:38px;font-weight:800" onclick="setHoldRespMode('${q}', '${m.id}', event)">${m.label}${recBadge(m)}</button>`).join('');
+  const dirDown = _paperHoldDir(d, respMode).down;
+  const nearBuy = nums.dca > 0 && curP > 0 && Math.abs(nums.dca - curP) / curP <= 0.025;
+  return `<div id="hold-resp-${idx}" data-resp-mode="${respMode}" data-resp-name="${_escHtml(info.name)}" data-resp-rec="${rec.mode}" onclick="event.stopPropagation()" style="margin-top:2px;padding:10px 11px;border-radius:12px;background:var(--fill)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px">
           <span style="font-size:12.5px;font-weight:900">📡 실시간 대응 <span style="color:var(--quiet);font-weight:700">· ${_escHtml(info.name)}</span></span>
           <div style="display:flex;flex-wrap:wrap;gap:5px">${chips}</div>
         </div>
-        ${holdWaveConclusionHtml(d, isGain, respMode, 'h' + idx)}
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
-          <div style="padding:8px 9px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);min-width:0">
-            <div style="font-size:11.5px;color:var(--quiet);font-weight:700">🎯 익절가</div>
-            <div style="font-size:13px;font-weight:900;margin-top:2px;color:var(--green);line-height:1.25;overflow-wrap:anywhere">${nums.tp > 0 ? fmtHoldPrice(nums.tp, cur) : '-'}</div>
-            <div style="font-size:11px;font-weight:700;color:var(--quiet);line-height:1.3">${pctTxt(nums.tp)}</div>
-          </div>
-          <div style="padding:8px 9px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);min-width:0">
-            <div style="font-size:11.5px;color:var(--quiet);font-weight:700">💧 물타기 참고</div>
-            <div style="font-size:13px;font-weight:900;margin-top:2px;line-height:1.25;overflow-wrap:anywhere">${dcaMain}</div>
-            <div style="font-size:11px;font-weight:700;color:var(--quiet);line-height:1.3">${dcaSub}</div>
-          </div>
-          <div style="padding:8px 9px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);min-width:0">
-            <div style="font-size:11.5px;color:var(--quiet);font-weight:700">🛡️ 손절가</div>
-            <div style="font-size:13px;font-weight:900;margin-top:2px;color:var(--red);line-height:1.25;overflow-wrap:anywhere">${nums.stop > 0 ? fmtHoldPrice(nums.stop, cur) : '-'}</div>
-            <div style="font-size:11px;font-weight:700;color:var(--quiet);line-height:1.3">${pctTxt(nums.stop)}</div>
-          </div>
-        </div>
+        <div id="hold-resp-rec-${idx}" data-resp-rec="${rec.mode}" style="font-size:11.5px;font-weight:800;color:var(--amber);margin:0 0 8px;line-height:1.4">⭐ 추천 ${_escHtml(recInfo.label)} — ${_escHtml(rec.why)}</div>
+        ${holdWaveConclusionHtml(d, isGain, respMode, 'h' + idx, pct, curP, tp1Resp)}
+        ${holdBigTilesHtml({ cur: cur, curP: curP, isGain: isGain, tp1: tp1Resp, tpMode: tpModeResp, stop: effStopResp, isRaised: raisedResp, isBreached: breachedResp, dca: nums.dca, nearBuy: nearBuy, dirDown: dirDown, idSuffix: String(idx) })}
       </div>`;
 }
 
@@ -4798,31 +4885,18 @@ async function renderHoldingsView(){
     const qtyUnit = _holdQtyUnit(item.kind);
     holdCardCtx[idx] = { q: item.query, name: d.name || item.name || item.query, avg: Number(item.avg || 0), cur, kind: item.kind || d.kind || '' };
     const sw = (d.modes && (d.modes[item.mode] || d.modes.long || d.modes.swing_long)?.zones) || {};
-    const dy = (d.modes && d.modes.day && d.modes.day.zones) || {};
     const liveTp1 = sw.tp1 || sw.sc1 || null;
     const liveTp2 = sw.tp2 || sw.sc2 || null;
-    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (liveTp1 || dy.tp || curP * 1.12);
+    const tp1 = (item.locked && item.lockedTp1) ? item.lockedTp1 : (liveTp1 || curP * 1.12);
     const tp2 = (item.locked && item.lockedTp2) ? item.lockedTp2 : (liveTp2 || curP * 1.25);
     const hasHigherBullTp = !!(item.locked && !(item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast') && liveTp1 && ((liveTp1 > tp1 * 1.08) || (liveTp2 && tp2 && liveTp2 > tp2 * 1.08)));
-    const stopP = (item.locked && item.lockedStop) ? item.lockedStop : (sw.stop || curP * 0.85);
     const ev = evaluateHoldingStop(item, d, curP);
     persistHoldTrail(item.query, ev);
-    const stopMode = ev.stopMode, tpMode = ev.tpMode;
-    const stInfo = stopModeInfo(stopMode), tpInfo = tpModeInfo(tpMode);
-    const holdRec = hyodoRecommendTpSl(d, item.mode || currentMode);
-    const effStop = ev.effectiveStop;
-    const raisedPct = ev.isRaised ? ((ev.raisedStop - ev.baseStop) / ev.baseStop) * 100 : 0;
-    const protectHtml = ev.isRaised
-      ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--green-bg);border:1px solid rgba(16,185,129,.4);font-size:13px;font-weight:800;color:var(--green);line-height:1.4">🛡️ 수익 보호선(올라간 손절가): ${fmtHoldPrice(ev.raisedStop, cur)}<span style="color:var(--text);font-weight:700"> · 기본 손절가보다 ${raisedPct>=0?'+':''}${raisedPct.toFixed(1)}% 올라옴 · ${ev.reason}</span></div>`
-      : '';
-    const breachHtml = ev.isBreached
-      ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--red-bg);border:1px solid rgba(225,29,72,.45);font-size:13.5px;font-weight:900;color:var(--red)">⚠️ 보호선 이탈 · 수익 챙기고 정리 확인</div>`
-      : '';
-    const hitTxt = ev.isBreached ? '보호선·손절선 이탈' : (ev.tp2 > 0 && curP >= ev.tp2 ? '2차 목표가 도달' : (ev.tp1 > 0 && curP >= ev.tp1 ? '1차 목표가 도달' : ''));
-    const isTpReached = !ev.isBreached && ((ev.tp2 > 0 && curP >= ev.tp2) || (ev.tp1 > 0 && curP >= ev.tp1));
-    const hitBanner = hitTxt
-      ? `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:var(--amber-bg);font-size:13px;font-weight:800;line-height:1.45">🎯 ${hitTxt}! 지금 가격에서 <strong>⚡ 반자동 매도 완료</strong>로 📒 매매일지에 남길 수 있어요.<br><button class="chip" style="margin-top:6px;font-weight:800" onclick="openHoldSellForm(${idx}, '${item.query}', event)">✅ 매도 완료 · 일지에 남기기</button></div>`
-      : '';
+    const respMode = getHoldRespMode(item.query);
+    const respNums0 = holdModeRespNums(d, respMode, curP, cur);
+    const lockedSame0 = !!(item.locked && _holdLockedMode(item) === respMode);
+    const respTp1 = (lockedSame0 && Number(item.lockedTp1) > 0) ? Number(item.lockedTp1) : respNums0.tp;
+    const isTpReached = !ev.isBreached && respTp1 > 0 && curP >= respTp1;
     const sellJournalHtml = `
       <div style="margin-top:10px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -4831,33 +4905,8 @@ async function renderHoldingsView(){
         </div>
         <div id="hold-journal-form-${idx}" class="hidden" style="margin-top:8px"></div>
       </div>`;
-    const stopModeChips = STOP_MODES.map(m => `<button type="button" class="chip ${m.id===stopMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingStopMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}${_recBadge(m.id === holdRec.sl, '11px')}</button>`).join('');
-    const tpModeChips = TP_MODES.map(m => `<button type="button" class="chip ${m.id===tpMode?'active':''}" style="font-size:12.5px;padding:8px 11px;min-height:40px;font-weight:800;white-space:normal;line-height:1.25" onclick="setHoldingTpMode('${item.query}','${m.id}', event)">${m.icon} ${m.short}${_recBadge(m.id === holdRec.tp, '11px')}</button>`).join('');
-    const tpModeLine = tpMode === 'split'
-      ? `1차 ${fmtHoldPrice(ev.tp1, cur)}에서 절반 챙기고, 나머지는 2차 ${fmtHoldPrice(ev.tp2, cur)}·3·4차 목표가에서 나눠 익절해요.`
-      : `1차 목표가 ${fmtHoldPrice(ev.tp1, cur)}에 닿으면 100% 전량 정리해요. (2차 목표는 참고용)`;
-    const stopStateLine = ev.isRaised
-      ? `<strong style="color:var(--green)">🛡️ 수익 보호선: ${fmtHoldPrice(ev.raisedStop, cur)}</strong> <span style="color:var(--quiet)">(기본 손절 ${fmtHoldPrice(ev.baseStop, cur)} → +${raisedPct.toFixed(1)}% · ${ev.reason})</span>`
-      : `기본 손절가 <strong>${fmtHoldPrice(ev.baseStop, cur)}</strong> 그대로${stopMode==='fixed'?'':(stopMode==='near_tp'?` · 목표가(${fmtHoldPrice(ev.tp1, cur)})의 75% 넘으면 본전·약익절 잠금으로 올라가요`:` · 1차 목표가(${fmtHoldPrice(ev.tp1, cur)}) 또는 +3% 도달 시 본전 자리로 올라가요`)}`;
-    const stopTpHtml = `
-      <div style="margin-bottom:9px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
-        <div style="font-size:13px;font-weight:800;margin-bottom:6px">🛡️ 손절선 방식 <span style="font-weight:600;color:var(--quiet)">· 지금: ${stInfo.icon} ${stInfo.name}</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${stopModeChips}</div>
-        <div style="font-size:12px;color:var(--quiet);margin-top:6px;line-height:1.45">${stInfo.desc}</div>
-        <div style="font-size:13px;margin-top:7px;line-height:1.45">${stopStateLine}</div>
-        ${ev.isBreached ? `<div style="margin-top:6px;font-size:13.5px;font-weight:900;color:var(--red)">⚠️ 보호선 이탈 · 수익 챙기고 정리 확인</div>` : ''}
-      </div>
-      <div style="margin-bottom:9px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
-        <div style="font-size:13px;font-weight:800;margin-bottom:6px">✂️ 익절 방식 <span style="font-weight:600;color:var(--quiet)">· 지금: ${tpInfo.icon} ${tpInfo.name}</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${tpModeChips}</div>
-        <div style="font-size:12px;color:var(--quiet);margin-top:6px;line-height:1.45">${tpModeLine}</div>
-      </div>
-      <div style="margin-bottom:9px;padding:7px 10px;border-radius:10px;background:var(--fill);font-size:12px;color:var(--text);line-height:1.45">${_escHtml(holdRec.why)}</div>`;
     const modeEmoji = item.mode === 'scalp' ? '⚡' : (item.mode === 'day_fast' ? '⚡' : (item.mode === 'day' ? '🔥' : '🌊'));
     const lockedTag = item.locked ? `<span class="badge b-warn" style="margin-left:4px;font-size:11px">${modeEmoji} ${item.modeLabel || ''} · ${item.lockedAt || ''} 고정</span>` : '';
-    const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
-    const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
-    const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
     const isShortLocked = !!(item.locked && (item.mode === 'scalp' || item.mode === 'day' || item.mode === 'day_fast'));
     const ovHoldMsg = isShortLocked && item.lockedTs
       ? (((item.mode === 'scalp' || item.mode === 'day_fast') && Date.now() - item.lockedTs >= 2 * 3600000)
@@ -4865,64 +4914,13 @@ async function renderHoldingsView(){
           : ((item.mode === 'day' && Date.now() - item.lockedTs >= 24 * 3600000)
               ? '⏰ 하루 지남 · 오래 들고 있어요 (정리 확인)' : ''))
       : '';
-    const ovHoldHtml = ovHoldMsg ? `<div style="font-size:12px;font-weight:800;color:var(--amber);margin-top:4px">${ovHoldMsg}</div>` : '';
-    const overTp1Pct = tp1 > 0 ? ((curP - tp1) / tp1) * 100 : 0;
-    const tpReachTip = tpMode === 'tp1_all' ? `🎯 1차 목표가 도달 (${fmtHoldPrice(tp1, cur)}) · 100% 전량 익절 자리` : `🎯 익절가 도달 (${fmtHoldPrice(tp1, cur)})`;
-    const tip = item.locked
-      ? (curP >= tp1 * 1.03
-          ? `🚀 익절가 돌파 (+${overTp1Pct.toFixed(1)}% 초과 · ${tpMode==='tp1_all'?'전량 익절 자리':'트레일링 챙기기'})`
-          : (curP >= tp1 ? tpReachTip : (curP >= tp1 * 0.97 ? `🟡 익절가 거의 다 옴 (${fmtHoldPrice(tp1, cur)}) · ${tpMode==='tp1_all'?'전량 정리 준비':'절반 먼저 챙기기'}` : (curP <= effStop ? `🚨 ${ev.isRaised?'보호선':'손절선'} 이탈 (${fmtHoldPrice(effStop, cur)})` : `📌 익절 ${fmtHoldPrice(tp1, cur)} · ${ev.isRaised?'보호선':'손절'} ${fmtHoldPrice(effStop, cur)}`))))
-      : (isGain
-        ? (tp2 && curP >= tp2
-            ? `🔥 2차 목표가 도달! (전량 익절·챙길 자리)`
-            : (curP >= tp1 * 1.03
-                ? `🚀 1차 익절가 돌파 (+${overTp1Pct.toFixed(1)}% 초과 · 트레일링 추천)`
-                : (curP >= tp1 ? `🟡 1차 목표가 위 · ${tpMode==='tp1_all'?'100% 전량 익절 자리':'절반 익절 자리'}` : (curP >= tp1 * 0.97 ? `🟡 목표가 거의 다 옴 · ${tpMode==='tp1_all'?'전량 정리 준비':'절반 먼저 챙기기'}` : `🟢 1차 익절 목표 ${fmtHoldRange(tp1, cur)}`))))
-        : `💧 물타기 기준 ${fmtHoldRange(nextBuy, cur)}`);
-
-    let detailHtml = '';
-    if(isShortLocked){
-      detailHtml = `
-        <div class="row-list" style="margin-top:4px">
-          <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(item.lockedEntryText || fmtHoldPrice(item.avg, cur))}</span></div>
-          <div class="row-item"><span class="row-l">손절가</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(item.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
-          <div class="row-item"><span class="row-l">익절가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(item.lockedTargetText || fmtHoldPrice(tp1, cur))}</span></div>
-        </div>${ovHoldHtml}`;
-    } else {
-      if(item.locked){
-        detailHtml += `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:13px">📌 <strong>진입 시점 고정 타점 (${item.modeLabel || ''} · ${item.lockedAt || ''})</strong><br>고정 손절가: <strong style="color:var(--red)">${fmtHoldPrice(stopP, cur)}</strong> · 고정 익절가: <strong style="color:var(--green)">${fmtHoldPrice(tp1, cur)}${item.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</strong></div>`;
-        if(hasHigherBullTp){
-          detailHtml += `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🚀 <strong>불장·새 목표가 열림!</strong> (1차 ${fmtHoldPrice(liveTp1, cur)}${liveTp2 ? ' / 2차 ' + fmtHoldPrice(liveTp2, cur) : ''})</span><button type="button" onclick="upgradeHoldingTargets('${item.query}', ${liveTp1}, ${liveTp2 || 0})" style="padding:6px 10px;border-radius:8px;border:none;background:var(--green);color:#fff;font-weight:800;font-size:12px;cursor:pointer">새 목표가로 올리기</button></div>`;
-        }
-      }
-      if(isGain){
-        const t1Lbl = tpMode === 'tp1_all' ? '1차 목표가(전량 익절)' : '1차 목표가(절반 익절)';
-        const t1Desc = tpMode === 'tp1_all' ? '여기 오면 욕심내지 말고 100% 전량 정리하세요.' : '여기 오면 욕심내지 말고 절반 먼저 수익 챙기세요.';
-        const t2Lbl = tpMode === 'tp1_all' ? '2차 목표가(참고)' : '2차 목표가(나머지 익절)';
-        detailHtml += `
-          <div style="margin-bottom:6px">🟡 <strong>${t1Lbl}:</strong> ${fmtHoldRange(tp1, cur)}<br><span style="color:var(--quiet)">${t1Desc}</span></div>
-          <div style="margin-bottom:6px">🟢 <strong>${t2Lbl}:</strong> ${fmtHoldRange(tp2, cur)}<br><span style="color:var(--quiet)">큰 파동이 더 뻗을 때 나머지 물량으로 챙기는 자리예요.</span></div>
-          <div>🛡️ <strong>${ev.isRaised ? '수익 보호선' : '본전 지키기 선'}:</strong> ${fmtHoldPrice(ev.isRaised ? ev.raisedStop : item.avg, cur)}<br><span style="color:var(--quiet)">${ev.isRaised ? '한 번 올라간 보호선은 다시 내려가지 않아요.' : '최소 내 평단가 아래로만 안 내려오게 지키면 손해가 없어요.'}</span></div>
-        `;
-      } else {
-        const dcaTxt = nearBuy
-          ? `지금 가격이 <strong>${fmtHoldRange(nearBuy, cur)}</strong> 매수존 근처예요. 한 번에 다 넣지 말고 남은 현금의 일부만 나눠 물타기해 평단을 낮춰 보세요.`
-          : `지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldRange(nextBuy, cur)}</strong> 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
-        let cutTxt = '';
-        if(pct >= -5 && (d.verdict.tone === 'bear' || d.is_down)){
-          cutTxt = `아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 줄 때 <strong>짧게 손절한 뒤 아래 매수존(${fmtHoldRange(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
-        } else if(curP >= stopP){
-          cutTxt = `이미 단기 손절폭은 지나고 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 위라 지금 던지기보다 <strong>아래 매수존에서 물타서 평단을 낮춘 뒤 반등 때 본전·수익 탈출</strong>하는 게 유리해요.`;
-        } else {
-          cutTxt = `최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래로 내려와 있어 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
-        }
-        detailHtml += `
-          <div style="margin-bottom:6px">💧 <strong>어디서 물탈지:</strong> ${dcaTxt}</div>
-          <div style="margin-bottom:6px">✂️ <strong>짧은 손절 vs 버티기:</strong> ${cutTxt}</div>
-          <div>🎯 <strong>반등·탈출 목표가:</strong> 1차 ${fmtHoldRange(tp1, cur)} · 2차 ${fmtHoldRange(tp2, cur)}</div>
-        `;
-      }
-    }
+    const ovHoldHtml = ovHoldMsg ? `<div style="font-size:12px;font-weight:800;color:var(--amber);margin-bottom:6px">${ovHoldMsg}</div>` : '';
+    const lockedInfoHtml = item.locked
+      ? `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:6px;line-height:1.45">📌 ${_escHtml(item.modeLabel || '')} 고정 타점 (${_escHtml(item.lockedAt || '')}) · 진입 ${fmtHoldPrice(item.avg, cur)}${item.lockedStop ? ' · 손절 ' + fmtHoldPrice(item.lockedStop, cur) : ''}${item.lockedTp1 ? ' · 익절 ' + fmtHoldPrice(item.lockedTp1, cur) : ''}</div>`
+      : '';
+    const bullUpgradeHtml = (item.locked && hasHigherBullTp)
+      ? `<div style="margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🚀 <strong>새 목표가 열림</strong> (1차 ${fmtHoldPrice(liveTp1, cur)}${liveTp2 ? ' / 2차 ' + fmtHoldPrice(liveTp2, cur) : ''})</span><button type="button" onclick="upgradeHoldingTargets('${item.query}', ${liveTp1}, ${liveTp2 || 0})" style="padding:6px 10px;border-radius:8px;border:none;background:var(--green);color:#fff;font-weight:800;font-size:12px;cursor:pointer">새 목표가로 올리기</button></div>`
+      : '';
 
     const amtQtyHtml = `
       <div style="margin-top:10px;padding:10px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
@@ -4947,9 +4945,6 @@ async function renderHoldingsView(){
           <div style="font-size:16px;font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px">${_holdFocusQuery === item.query ? '<span class="badge b-bull" style="font-size:11px">방금 저장</span>' : ''}<span>${d.name}</span>${lockedTag}<span style="font-size:12px;color:var(--quiet);font-weight:600">▾ 자세히</span></div>
           <div style="font-size:13px;color:var(--quiet);margin-top:3px">${isShortLocked ? '진입' : '내 평단'} ${fmtHoldPrice(item.avg, cur)} · 현재 ${fmtHoldPrice(curP, cur)} <small>(수수료 ${(feeR*100).toFixed(2)}% 반영)</small>${amtInfo.qty > 0 ? ` · ${_roundHoldQty(amtInfo.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${qtyUnit}` : ''}</div>
           ${amtInfo.investAmt > 0 ? `<div style="font-size:12.5px;color:var(--quiet);margin-top:2px">투자금 ${fmtMoneyPlain(amtInfo.investAmt, cur)}</div>` : ''}
-          <div style="font-size:13px;margin-top:4px;font-weight:700">${tip}</div>
-          ${protectHtml}
-          ${breachHtml}
         </div>
         <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
           <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}%</span>
@@ -4958,12 +4953,11 @@ async function renderHoldingsView(){
           <button class="chip" style="padding:4px 8px;font-size:12px" onclick="removeHolding('${item.query}', event)">삭제</button>
         </div>
       </div>
-      ${holdModeRespBoxHtml(d, isGain, curP, cur, item, idx)}
+      ${holdModeRespBoxHtml(d, isGain, curP, cur, item, idx, pct, ev)}
       <div id="hold-det-${idx}" class="hidden" style="padding-top:10px;border-top:1px solid rgba(128,128,128,.16);font-size:13.5px;line-height:1.55" onclick="event.stopPropagation()">
-        ${isShortLocked ? '' : `<div style="margin-bottom:6px;font-weight:700;color:var(--quiet)">큰 흐름: ${d.verdict.title}</div><div style="margin-bottom:8px;font-weight:700">${getWaveOutlook(d, isGain)}</div>`}
-        ${hitBanner}
-        ${stopTpHtml}
-        ${detailHtml}
+        ${lockedInfoHtml}
+        ${ovHoldHtml}
+        ${bullUpgradeHtml}
         ${amtQtyHtml}
         ${sellJournalHtml}
         <button class="chip" style="margin-top:10px;width:100%;text-align:center;font-weight:800" onclick="openFromHold('${item.query}','${d.kind}')">전체 타점·지표 화면 보러가기 →</button>
@@ -5987,106 +5981,42 @@ function renderHoldingResult(avg){
   const feeR = getFeeRate(lastData.kind, cur);
   const pct = (((curP - avg) / avg) - feeR) * 100;
   const isGain = pct >= 0;
-  const waveConclusionHtml = holdWaveConclusionHtml(lastData, isGain, currentMode);
-  const journalLinkHtml = `<div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="chip" id="hold-journal-link" onclick="event.stopPropagation();openJournalFromHolding()" style="font-weight:800;font-size:12.5px;padding:7px 11px;min-height:38px">📒 매매일지에서 보기 →</button></div>`;
   const lm = getLockedMeta(currentQuery);
   const amtInfo = holdAmountInfo({ avg, investAmt: lm && lm.investAmt, qty: lm && lm.qty });
   const evalPnl = holdCalcPnl(amtInfo.investAmt, avg, curP, feeR, cur);
   const amtLine = amtInfo.investAmt > 0
-    ? `<div style="font-size:12.5px;color:var(--quiet);margin:-2px 0 8px;line-height:1.45">💰 투자 ${fmtMoneyPlain(amtInfo.investAmt, cur)} · ${_roundHoldQty(amtInfo.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${_holdQtyUnit(lastData.kind)} · <strong style="color:${evalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">평가손익 ${fmtHoldMoney(evalPnl, cur)}</strong></div>`
+    ? `<div style="font-size:12.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45">💰 투자 ${fmtMoneyPlain(amtInfo.investAmt, cur)} · ${_roundHoldQty(amtInfo.qty).toLocaleString(undefined, {maximumFractionDigits: 6})}${_holdQtyUnit(lastData.kind)} · <strong style="color:${evalPnl >= 0 ? 'var(--green)' : 'var(--red)'}">평가손익 ${fmtHoldMoney(evalPnl, cur)}</strong></div>`
     : '';
-  const sw = (lastData.modes && lastData.modes.swing_long && lastData.modes.swing_long.zones) || {};
-  const dy = (lastData.modes && lastData.modes.day && lastData.modes.day.zones) || {};
-  const tp1 = (lm && lm.locked && lm.lockedTp1) ? lm.lockedTp1 : (sw.tp1 || sw.sc1 || dy.tp || curP * 1.12);
-  const tp2 = (lm && lm.locked && lm.lockedTp2) ? lm.lockedTp2 : (sw.tp2 || sw.sc2 || curP * 1.25);
-  const stopP = (lm && lm.locked && lm.lockedStop) ? lm.lockedStop : (sw.stop || curP * 0.85);
-  const lockedBar = (lm && lm.locked)
-    ? `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:6px">📌 <strong>${lm.modeLabel} (${lm.lockedAt || ''}) 고정 타점</strong> · 손절 ${fmtHoldPrice(stopP, cur)} · 익절 ${fmtHoldPrice(tp1, cur)}${lm.lockedTp2 ? ' / 2차 ' + fmtHoldPrice(tp2, cur) : ''}</div>`
-    : '';
-  const buys = [sw.buy1, sw.buy2, sw.buy3].filter(x => x && x > 0).sort((a,b) => b - a);
-  const nextBuy = buys.find(b => b < curP * 0.985) || buys[buys.length - 1] || curP * 0.90;
-  const nearBuy = buys.find(b => Math.abs(b - curP) / curP <= 0.025);
-
-  const isShortLocked = !!(lm && lm.locked && (lm.mode === 'scalp' || lm.mode === 'day' || lm.mode === 'day_fast'));
+  const respMode = normHoldRespMode(currentMode);
+  const modeNums = holdModeRespNums(lastData, respMode, curP, cur);
+  const modeZones = holdModeZones(lastData, respMode);
+  const isLocked = !!(lm && lm.locked);
+  const isShortLocked = !!(isLocked && (lm.mode === 'scalp' || lm.mode === 'day' || lm.mode === 'day_fast'));
   const evalItem = lm ? { ...lm, avg: Number(lm.avg) || avg } : { query: currentQuery, name: lastData.name, avg, currency: cur, kind: lastData.kind, mode: currentMode };
   const stopEval = evaluateHoldingStop(evalItem, lastData, curP);
   if(lm) persistHoldTrail(currentQuery, stopEval);
   holdDataCache[currentQuery] = { ts: Date.now(), data: lastData };
-  const stopTpSummaryHtml = `
-      <div style="margin:8px 0;padding:9px 11px;border-radius:12px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-size:13px;line-height:1.5">
-        🛡️ 손절선 방식: <strong>${stopModeInfo(stopEval.stopMode).icon} ${stopModeInfo(stopEval.stopMode).name}</strong> · ✂️ 익절 방식: <strong>${tpModeInfo(stopEval.tpMode).icon} ${tpModeInfo(stopEval.tpMode).name}</strong><br>
-        ${stopEval.isRaised ? `<strong style="color:var(--green)">🛡️ 수익 보호선(올라간 손절가): ${fmtHoldPrice(stopEval.raisedStop, cur)}</strong> <span style="color:var(--quiet)">(기본 손절 ${fmtHoldPrice(stopEval.baseStop, cur)} · ${stopEval.reason})</span>` : `기본 손절가 <strong>${fmtHoldPrice(stopEval.baseStop, cur)}</strong> 그대로 · ${stopModeInfo(stopEval.stopMode).short}`}
-        ${stopEval.isBreached ? `<div style="margin-top:5px;font-size:13.5px;font-weight:900;color:var(--red)">⚠️ 보호선 이탈 · 수익 챙기고 정리 확인</div>` : ''}
-      </div>`;
-  if(isShortLocked){
-    box.innerHTML = `
-      <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
-        ${waveConclusionHtml}
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span style="font-size:14px;font-weight:800">📌 ${lm.modeLabel} 고정 타점 (${lm.lockedAt || ''})</span>
-          <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
-        </div>
-        ${amtLine}
-        <div class="row-list">
-          <div class="row-item"><span class="row-l">진입가</span><span class="row-r" style="color:var(--red)">${fmtValHtml(lm.lockedEntryText || fmtHoldPrice(avg, cur))}</span></div>
-          <div class="row-item"><span class="row-l">손절가(기본)</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(lm.lockedStopText || fmtHoldPrice(stopP, cur))}</span></div>
-          <div class="row-item"><span class="row-l">익절가</span><span class="row-r" style="color:var(--green)">${fmtValHtml(lm.lockedTargetText || fmtHoldPrice(tp1, cur))}</span></div>
-        </div>
-        ${stopTpSummaryHtml}
-        ${journalLinkHtml}
-      </div>`;
-    return;
-  }
-
-  let action1 = '', action2 = '';
-  if(isGain){
-    const overTp1Pct = tp1 > 0 ? ((curP - tp1) / tp1) * 100 : 0;
-    const tpm = stopEval.tpMode;
-    if(tp2 && curP >= tp2){
-      action1 = `🔥 <strong>2차 목표가(${fmtHoldRange(tp2, cur)})까지 도달했어요!</strong> 목표 수익권이니 욕심내지 말고 ${tpm==='tp1_all' ? '전량 익절로 마무리하세요.' : '나머지 물량도 익절 챙기세요.'}`;
-    } else if(curP >= tp1 * 1.03){
-      action1 = `🚀 <strong>1차 목표가(${fmtHoldRange(tp1, cur)})를 +${overTp1Pct.toFixed(1)}% 초과 돌파했어요!</strong> 이미 익절권보다 훨씬 더 올랐으니, 최소 1차 목표가 아래로 내려오면 정리하는 트레일링 기준으로 수익을 지키세요.`;
-    } else if(curP >= tp1){
-      action1 = tpm === 'tp1_all'
-        ? `🎯 <strong>지금 1차 목표가(${fmtHoldRange(tp1, cur)}) 위예요!</strong> 1차에 전량 익절 선택 중이니 욕심내지 말고 <strong>100% 전량 정리</strong>하세요.`
-        : `🟡 <strong>지금 1차 목표가(${fmtHoldRange(tp1, cur)}) 위예요!</strong> 수익 챙길 자리니 <strong>절반 정도 먼저 익절</strong>하고, 나머지는 <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>까지 들고 가보세요.`;
-    } else if(curP >= tp1 * 0.97){
-      action1 = `🟡 <strong>1차 목표가(${fmtHoldRange(tp1, cur)}) 거의 다 왔어요!</strong> ${tpm==='tp1_all' ? '여기서 100% 전량 정리할 준비를 하세요.' : '여기서 절반 먼저 수익 챙기시고, 나머지는 <strong>2차 목표가(' + fmtHoldRange(tp2, cur) + ')</strong>까지 들고 가 보세요.'}`;
-    } else {
-      action1 = tpm === 'tp1_all'
-        ? `🟢 <strong>목표가까지 여유 있어요.</strong> <strong>1차 목표가(${fmtHoldRange(tp1, cur)})</strong>에 닿으면 100% 전량 익절로 정리하세요.`
-        : `🟢 <strong>목표가까지 여유 있어요.</strong> <strong>1차 목표가(${fmtHoldRange(tp1, cur)})</strong>에서 절반 익절, <strong>2차 목표가(${fmtHoldRange(tp2, cur)})</strong>에서 나머지 익절을 목표로 잡아보세요.`;
-    }
-    action2 = stopEval.isRaised
-      ? `🛡️ <strong>수익 보호선 ${fmtHoldPrice(stopEval.raisedStop, cur)}:</strong> 현재가가 이 선 아래로 내려오면 수익 챙기고 정리를 확인하세요. (${stopEval.reason})`
-      : `🛡️ <strong>본전 지키기:</strong> 최소 내 평단가(<strong>${fmtHoldPrice(avg, cur)}</strong>)가 다시 깨지지 않게만 챙기면 손해 보지 않아요.`;
-  } else {
-    if(nearBuy){
-      action1 = `💧 <strong>물타기 자리:</strong> 지금 가격이 매수존(<strong>${fmtHoldPrice(nearBuy, cur)}</strong>) 근처예요. 한 번에 다 넣지 말고 <strong>남은 현금의 일부만 나눠 물타기</strong>해 평단을 낮출 수 있어요.`;
-    } else {
-      action1 = `💧 <strong>물타기 자리:</strong> 지금 바로 추격 물타기하지 말고, 아래 <strong>${fmtHoldPrice(nextBuy, cur)}</strong> 부근 매수존까지 내려올 때 기다렸다 나눠 타세요.`;
-    }
-    if(pct >= -5 && (lastData.verdict.tone === 'bear' || lastData.is_down)){
-      action2 = `✂️ <strong>짧은 손절 vs 버티기:</strong> 아직 손실이 작고(<strong>${pct.toFixed(1)}%</strong>) 큰 흐름이 약해서, 반등 시 <strong>짧게 손절 후 아래 매수존(${fmtHoldPrice(nextBuy, cur)})에서 다시 잡는 편</strong>이 유리할 수 있어요.`;
-    } else if(curP >= stopP){
-      action2 = `⏳ <strong>짧은 손절 vs 버티기:</strong> 이미 단기 손절폭은 지나고 최종 지지선(${fmtHoldPrice(stopP, cur)}) 위라 지금 던지기보다 <strong>아래 매수존(${fmtHoldPrice(nextBuy, cur)})에서 물타서 평단을 낮춘 뒤 반등 탈출</strong>이 유리해요.`;
-    } else {
-      action2 = `⚠️ <strong>비중 축소 권장:</strong> 최종 지지선(<strong>${fmtHoldPrice(stopP, cur)}</strong>) 아래라 무리한 물타기는 피하고, 반등 줄 때 비중을 줄여 현금을 챙기는 쪽을 추천해요.`;
-    }
-  }
-
+  const tp1 = isLocked && Number(lm.lockedTp1) > 0 ? Number(lm.lockedTp1) : (modeNums.tp || curP * 1.12);
+  const tp2 = isLocked && Number(lm.lockedTp2) > 0 ? Number(lm.lockedTp2) : ((Number(modeZones.tp2) || Number(modeZones.sc2) || 0) || curP * 1.25);
+  const stopP = isLocked && Number(lm.lockedStop) > 0 ? Number(lm.lockedStop) : (modeNums.stop || curP * 0.85);
+  const effStop = (isLocked && stopEval.isRaised) ? stopEval.raisedStop : stopP;
+  const tpm = isLocked ? normTpMode(lm.tpMode, getDefaultTpModeFor(lm.mode)) : getDefaultTpModeFor(respMode);
+  const nearBuy = modeNums.dca > 0 && curP > 0 && Math.abs(modeNums.dca - curP) / curP <= 0.025;
+  const dirDown = _paperHoldDir(lastData, respMode).down;
+  const lockedBar = isLocked
+    ? `<div style="font-size:12.5px;color:var(--quiet);margin-bottom:8px">📌 <strong>${_escHtml(lm.modeLabel || '')} (${_escHtml(lm.lockedAt || '')}) 고정 타점</strong></div>`
+    : '';
+  const journalLinkHtml = `<div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="chip" id="hold-journal-link" onclick="event.stopPropagation();openJournalFromHolding()" style="font-weight:800;font-size:12.5px;padding:7px 11px;min-height:38px">📒 매매일지에서 보기 →</button></div>`;
   box.innerHTML = `
     <div style="padding:12px 14px;border-radius:14px;background:var(--fill)">
-      ${waveConclusionHtml}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px">
         <span style="font-size:14px;font-weight:800">내 평단 ${fmtHoldPrice(avg, cur)}</span>
         <span class="badge ${isGain?'b-bull':'b-bear'}">${isGain?'+':''}${pct.toFixed(2)}% ${isGain?'수익 중':'손실 중'}</span>
       </div>
       ${amtLine}
       ${lockedBar}
-      ${stopTpSummaryHtml}
-      <div style="font-size:13.5px;line-height:1.5;margin-bottom:6px">${action1}</div>
-      <div style="font-size:13.5px;line-height:1.5">${action2}</div>
+      ${holdWaveConclusionHtml(lastData, isGain, respMode, '', pct, curP, tp1)}
+      ${holdBigTilesHtml({ cur: cur, curP: curP, isGain: isGain, tp1: tp1, tpMode: tpm, stop: effStop, isRaised: !!(isLocked && stopEval.isRaised), isBreached: !!(isLocked && stopEval.isBreached), dca: modeNums.dca, nearBuy: nearBuy, dirDown: dirDown, idSuffix: '' })}
       ${journalLinkHtml}
     </div>`;
 }

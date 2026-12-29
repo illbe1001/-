@@ -9261,7 +9261,8 @@ function timingWatchBoxHtml(){
     ${_timingStatusBoxHtml(lastData, currentMode)}`;
 }
 function loadAlertLog(){
-  try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
+  // 2026-12-29: 🟨 핵심존 알림은 효도타점에서 제거 — 예전에 쌓인 핵심존 알림 기록은 목록에서 숨긴다 (데이터는 지우지 않음)
+  try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a.filter(it => it && it.kind !== 'corezone' && !it.corezone) : []; }catch(_){ return []; }
 }
 // 🔔 헤더 알림 버튼 상태 — 알림 화면이면 켜짐(active) · 알림 켜 둔 종목 수를 배지로 표시
 function _hdrAlertsOnCount(){

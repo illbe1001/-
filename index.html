@@ -111,17 +111,17 @@ body{
 /* 🔔 헤더 알림 버튼 (2026-12-28) — 📈 효도타점 오른쪽 · ☀️/🌙 테마 버튼 바로 왼쪽 */
 /* 🔍 헤더 — 어른용 기본 글씨 확대 + '가+ 크게' 토글 (2026-12-29): 390px 한 줄에 ↻ · 🔔 알림 · 🌙 어둡게 · 가+ 크게 가 들어가게 촘촘히 */
 .hdr-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;padding:0 2px}
-.hdr-title{font-size:calc(var(--fs)*19.5px);font-weight:900;letter-spacing:-.3px;white-space:nowrap}
-.hdr-right{display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto}
-.hdr-bigfont-btn{margin:0;min-height:36px;padding:6px 8px;font-size:calc(var(--fs)*14px);font-weight:800;line-height:1;flex-shrink:0;white-space:nowrap}
+.hdr-title{font-size:19.5px;font-weight:900;letter-spacing:-.3px;white-space:nowrap}
+.hdr-right{display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto;flex-wrap:nowrap}
+.hdr-bigfont-btn{margin:0;min-height:36px;padding:6px 5px;font-size:14px;font-weight:800;line-height:1;flex-shrink:0;white-space:nowrap}
 .hdr-bigfont-btn.active{background:var(--key);color:var(--on-key)}
-.hdr-alert-btn{position:relative;display:inline-flex;align-items:center;gap:2px;font-weight:800;min-height:36px;padding:6px 7px;font-size:calc(var(--fs)*14px);line-height:1;flex-shrink:0;white-space:nowrap}
+.hdr-alert-btn{position:relative;display:inline-flex;align-items:center;gap:2px;font-weight:800;min-height:36px;padding:6px 5px;font-size:14px;line-height:1;flex-shrink:0;white-space:nowrap}
 .hdr-alert-btn.active{background:var(--key);color:var(--on-key)}
-.hdr-alert-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;margin-left:3px;border-radius:999px;background:var(--red);color:#fff;font-size:calc(var(--fs)*14px);font-weight:900;line-height:1}
+.hdr-alert-badge{position:absolute;top:-4px;right:-3px;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 4px;margin:0;border-radius:999px;background:var(--red);color:#fff;font-size:14px;font-weight:900;line-height:1;box-shadow:0 0 0 2px var(--ground)}
 .hdr-alert-badge.hidden{display:none}
-.hdr-theme-btn{margin:0;min-height:36px;padding:6px 7px;font-size:calc(var(--fs)*14px);line-height:1;flex-shrink:0;white-space:nowrap}
+.hdr-theme-btn{margin:0;min-height:36px;padding:6px 5px;font-size:14px;line-height:1;flex-shrink:0;white-space:nowrap}
 /* ↻ 헤더 새로고침 버튼 (2026-12-29) — 🔔 알림 왼쪽 · 타점 프로와 같은 ↻ 아이콘 · 누르면 보고 있는 화면 그대로 새로고침 */
-.hdr-refresh-btn{margin:0;width:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:calc(var(--fs)*19.5px);font-weight:900;line-height:1;flex-shrink:0}
+.hdr-refresh-btn{margin:0;width:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:19.5px;font-weight:900;line-height:1;flex-shrink:0}
 .hdr-refresh-btn.spin{animation:hdr-spin .6s linear}
 @keyframes hdr-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 .hdr-refresh-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9998;background:#111827;color:#fff;padding:9px 16px;border-radius:999px;font:800 calc(var(--fs)*16px)/1 Pretendard,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .18s ease;white-space:nowrap}
@@ -146,7 +146,7 @@ body{
 .krw-equiv{font-size:calc(var(--fs)*15px);font-weight:600;color:var(--quiet);letter-spacing:-.01em;white-space:nowrap}
 .hero .krw-equiv{color:rgba(255,255,255,.72);font-size:calc(var(--fs)*16.5px);margin-left:8px;vertical-align:middle}
 .val-note{font-weight:600;opacity:.75}
-.val-note-usd{font-size:.72em;opacity:.6;letter-spacing:-.01em}
+.val-note-usd{font-size:.85em;opacity:.6;letter-spacing:-.01em}
 .timing-mode-chips{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .timing-mode-chip{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border-radius:999px;cursor:pointer;font:800 calc(var(--fs)*16.5px)/1.2 Pretendard,sans-serif;border:1.5px solid rgba(148,163,184,.45);background:var(--fill);color:var(--quiet)}
 .timing-mode-chip.on{border-color:var(--green);background:var(--green);color:var(--on-key);box-shadow:0 2px 8px rgba(0,0,0,.14)}
@@ -431,11 +431,17 @@ body{
 body.big-font{--fs:1.18}
 body.big-font .chip,body.big-font .cat-btn,body.big-font .mode-btn,body.big-font .day-fast-btn,body.big-font .hsel,body.big-font .j-input,body.big-font .search-input,body.big-font .btn-primary{min-height:46px}
 body.big-font .chip,body.big-font .cat-btn{padding-top:12px;padding-bottom:12px}
+/* 큰 글씨 모드에서는 4칸 카테고리 버튼이 넘치지 않게 2칸으로 */
+body.big-font .cat-row-4{grid-template-columns:repeat(2,1fr)}
+small{font-size:.9em}
 @media (max-width:430px){
   .wrap{padding-left:10px;padding-right:10px}
   .cat-bar{padding:6px}
   .cat-row-4,.cat-row-3,.cat-row-2,.cat-row-1{gap:5px}
-  .cat-btn{padding-left:1px;padding-right:1px;letter-spacing:-.3px}
+  .cat-btn{font-size:calc(var(--fs)*14.5px);padding-left:1px;padding-right:1px;letter-spacing:-.3px}
+}
+@media (max-width:365px){
+  .cat-btn{font-size:calc(var(--fs)*14px);letter-spacing:-.5px}
 }
 </style>
 </head>

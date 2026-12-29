@@ -433,6 +433,7 @@ body.big-font .chip,body.big-font .cat-btn,body.big-font .mode-btn,body.big-font
 body.big-font .chip,body.big-font .cat-btn{padding-top:12px;padding-bottom:12px}
 /* 큰 글씨 모드에서는 4칸 카테고리 버튼이 넘치지 않게 2칸으로 */
 body.big-font .cat-row-4{grid-template-columns:repeat(2,1fr)}
+body.big-font .journal-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 small{font-size:.9em}
 @media (max-width:430px){
   .wrap{padding-left:10px;padding-right:10px}
@@ -2475,9 +2476,9 @@ function renderWaveRow(title, w){
   }).join('');
   return `
     <div class="row-item" style="flex-direction:column;align-items:stretch;gap:8px;padding:13px 15px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 8px">
         <span style="font-size:calc(var(--fs)*17px);font-weight:800;color:var(--text);white-space:nowrap">${title}</span>
-        <span class="badge ${bClass(w.bias)}" style="flex-shrink:0">${w.phase}${w.wave_num ? ` · ${w.wave_num}` : ''}</span>
+        <span class="badge ${bClass(w.bias)}" style="flex-shrink:1;white-space:normal;line-height:1.25;text-align:right">${w.phase}${w.wave_num ? ` · ${w.wave_num}` : ''}</span>
       </div>
       <div style="font-size:calc(var(--fs)*16px);color:var(--quiet);display:flex;flex-direction:column;gap:3px;padding-top:2px;border-top:1px solid rgba(255,255,255,.06)">
         ${lines}

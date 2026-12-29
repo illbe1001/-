@@ -821,6 +821,7 @@ async function headerRefresh(){
     _hdrRestoreOpenDetails(openDetails);
   };
   _hdrRefreshSpin();
+  _hdrRefreshToast('↻ 새로고침했어요');
   try{ _lvSaveView(); }catch(_){}
   try{
     if(cat === 'coins' || cat === 'kr_stocks' || cat === 'us_stocks' || cat === 'favs'){
@@ -849,7 +850,6 @@ async function headerRefresh(){
   keepScroll();
   try{ setTimeout(keepScroll, 80); }catch(_){}
   try{ setTimeout(keepScroll, 450); }catch(_){}
-  _hdrRefreshToast('↻ 새로고침했어요');
   try{ _lvSaveView(); }catch(_){}
   _hdrRefreshBusy = false;
   return true;

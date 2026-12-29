@@ -624,13 +624,6 @@ body{
           <span style="font-size:14.5px;font-weight:800;color:var(--quiet);flex-shrink:0">만 원</span>
           <button type="button" id="paper-seed-apply" class="chip" onclick="applyPaperBalanceInput()" style="font-size:15px;font-weight:900;padding:10px 16px;min-height:48px;flex-shrink:0;background:var(--key);color:var(--on-key);border:0">적용</button>
         </div>
-        <div id="paper-seed-quick" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
-          <button type="button" class="chip" data-paper-seed-quick="100" onclick="applyPaperBalance(100)">100만</button>
-          <button type="button" class="chip" data-paper-seed-quick="300" onclick="applyPaperBalance(300)">300만</button>
-          <button type="button" class="chip" data-paper-seed-quick="500" onclick="applyPaperBalance(500)">500만</button>
-          <button type="button" class="chip" data-paper-seed-quick="1000" onclick="applyPaperBalance(1000)">1,000만</button>
-          <button type="button" class="chip" data-paper-seed-quick="2000" onclick="applyPaperBalance(2000)">2,000만</button>
-        </div>
         <div id="paper-seed-msg" style="font-size:12.5px;color:var(--quiet);margin-top:8px;line-height:1.5">원하는 시작 금액을 <strong>만 원</strong> 단위로 넣고 [적용]을 누르세요. 예) 500 = 500만 원 · 바꾸면 모의매매 기록(보유·대기·청산)은 새로 시작해요.</div>
       </div>
       <div id="paper-practice-box"></div>
@@ -3958,13 +3951,6 @@ function getUserSeedMan(){
   try{ const v = parseFloat(localStorage.getItem(HOLD_USER_SEED_KEY)); if(v && v > 0) return v; }catch(_){}
   return HOLD_SEED_DEFAULT_MAN;
 }
-function applyPaperSeed(){
-  const seed = Math.round(getUserSeedMan() * 10000);
-  try{ localStorage.setItem(PAPER_SEED_KEY, String(seed)); }catch(_){}
-  savePaperState({ seed, cash: seed, pending: [], open: [], closed: [], missed: [] });
-  if(typeof notifyAlert === 'function') notifyAlert('💰 모의매매 시드 변경', `내 시드(${getUserSeedMan().toLocaleString()}만 원)로 새로 시작해요. 연습 기록은 초기화됐어요.`);
-  renderHoldingsView();
-}
 function setUserSeedMan(v){
   const n = Math.round(parseFloat(String(v).replace(/,/g, '').trim()));
   if(!n || n <= 0) return;
@@ -4783,10 +4769,6 @@ function renderHoldSettingsBox(){
   if(!box) return;
   const seedMan = getUserSeedMan();
   const seedWon = Math.round(seedMan * 10000);
-  const st = loadPaperState();
-  const paperSeed = Number(st.seed || 0);
-  const paperSeedMan = paperSeed / 10000;
-  const mismatch = Math.abs(paperSeed - getPaperSeedWon()) > 0.5;
   box.innerHTML = `
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -4799,10 +4781,6 @@ function renderHoldSettingsBox(){
           <span style="font-size:13.5px;font-weight:700;color:var(--quiet)">만 원</span>
         </div>
       </div>
-      ${mismatch ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--amber-bg);font-size:12.5px;line-height:1.45">
-        모의매매 연습장 시드가 <strong>${paperSeedMan.toLocaleString(undefined, { maximumFractionDigits: 1 })}만 원</strong>(으)로 되어 있어요.
-        <button class="chip" style="font-size:12px;padding:6px 10px;min-height:36px;margin-left:4px;font-weight:800" onclick="applyPaperSeed()">내 시드(${seedMan.toLocaleString()}만 원)로 맞추기 · 기록 초기화</button>
-      </div>` : ''}
     </div>
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -5258,10 +5236,12 @@ function _paperRaiseStop(pos, cur, d){
   return { stop, why, stopMode: stm, peak, changed: stop !== baseStop || peak !== prevPeak };
 }
 // ── ⏳ 대기 주문 자동 취소 · 시간 경과 점검 규칙 (2026-12-28) ─────────────────
-// ① 목표가 먼저 도달 → 추격 금지 즉시 자동 취소  ② 파동·손절선 이탈 → 즉시 자동 취소 (둘 다 조용히 사유만 기록)
+// ① 목표가 먼저 도달 → 추격 금지 즉시 자동 취소  ② 실제 손절선 가격 이탈 → 즉시 자동 취소 (둘 다 조용히 사유만 기록)
+// ②-b 파동·추세가 약해지거나 반대로 꺾여도 자동 취소하지 않음 → 대기 유지 + 주의 안내 배지만 (2026-12-29)
 // ③ 모드별 점검 주기(단타 1h · 스윙 12h · 장기 48h)가 지나면 파동·이평선·수급을 대조해 유지/취소 추천 배지
 const PAPER_CANCEL_TP_FIRST = '🎯 목표가 먼저 도달 · 추격 방지 자동 취소';
-const PAPER_CANCEL_WAVE_BREAK = '🌊 파동·손절선 이탈 자동 취소';
+const PAPER_CANCEL_STOP_BREAK = '🛑 손절선 가격 이탈 자동 취소';
+const PAPER_WAVE_WARN = '🌊 파동 약화 주의 · 대기 유지 (자동 취소 안 함)';
 function _paperCheckHours(mode){
   if(mode === 'swing') return 12;
   if(mode === 'long' || mode === 'swing_long') return 48;
@@ -5301,10 +5281,8 @@ function _paperAgeEval(d, mode){
   const keep = strong >= weak;
   return { keep: keep, basis: keep ? '파동·수급 유지' : '거래량/추세 약화' };
 }
-function _paperPendingBreakReason(pd, d){
+function _paperPendingWaveWarn(pd, d){
   if(!d) return '';
-  const cur = Number(d.price_display || 0);
-  if(cur > 0 && pd.stop && cur <= Number(pd.stop)) return PAPER_CANCEL_WAVE_BREAK;
   const mk = _paperModeKey(pd.mode);
   const isFast = (mk === 'day_fast');
   const wkey = (mk === 'day' || isFast) ? 'm15' : (mk === 'swing' ? 'daily' : 'monthly');
@@ -5312,7 +5290,7 @@ function _paperPendingBreakReason(pd, d){
   const verdictTone = (d.verdict || {}).tone || '';
   const sumKey = (mk === 'day' || isFast) ? (isFast ? 'summary_fast_day' : 'summary_short') : (mk === 'swing' ? 'summary_swing' : 'summary_long');
   const sm = ((d.easy_signals || {})[sumKey]) || {};
-  if(wave.bias === 'bear' || verdictTone === 'bear' || sm.type === 'bear') return PAPER_CANCEL_WAVE_BREAK;
+  if(wave.bias === 'bear' || verdictTone === 'bear' || sm.type === 'bear') return PAPER_WAVE_WARN;
   return '';
 }
 function _paperPushMissed(st, pd, reason){
@@ -5359,12 +5337,19 @@ async function syncPaperPracticePrices(qMap){
       changed = true;
       continue;
     }
-    // ② 파동·손절선 이탈 — 예정 손절선이 먼저 깨지거나 파동·추세가 반대로 꺾이면 즉시 자동 취소 (시간 상관없음 · 조용히 사유 기록)
-    if(d && _paperPendingBreakReason(pd, d)){
-      _paperPushMissed(st, pd, PAPER_CANCEL_WAVE_BREAK);
-      if(_alertOn('orders')){ try{ notifyAlert(`⏭️ 대기 주문 자동 취소 · ${pd.name}`, PAPER_CANCEL_WAVE_BREAK); }catch(_){} }
+    // ② 실제 손절선 가격 이탈 — 예정 손절선이 먼저 깨지면 즉시 자동 취소 (시간 상관없음 · 조용히 사유 기록)
+    if(cur > 0 && pd.stop && cur <= Number(pd.stop)){
+      _paperPushMissed(st, pd, PAPER_CANCEL_STOP_BREAK);
+      if(_alertOn('orders')){ try{ notifyAlert(`⏭️ 대기 주문 자동 취소 · ${pd.name}`, PAPER_CANCEL_STOP_BREAK); }catch(_){} }
       changed = true;
       continue;
+    }
+    // ②-b 파동·추세가 약해지거나 반대로 꺾임 — 취소하지 않고 대기 유지 + 주의 안내 배지만
+    if(d){
+      const _waveWarn = _paperPendingWaveWarn(pd, d);
+      if(_waveWarn){
+        if(!pd.waveWarn || pd.waveWarn.text !== _waveWarn){ pd.waveWarn = { text: _waveWarn, at: _paperTime(), ts: Date.now() }; changed = true; }
+      } else if(pd.waveWarn){ delete pd.waveWarn; changed = true; }
     }
     if(cur > 0 && cur <= pd.targetEntry && st.cash >= pd.alloc){
       // 🛡️ 급락·급등·경제지표·과열·지지선 아래 마감이면 자동 체결 보류 (대기 유지 + 사유 저장)
@@ -5632,6 +5617,7 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
             <div style="font-size:12.5px;color:var(--quiet)">목표 매수가 ${fmtHoldPrice(p.targetEntry, p.currency)} 이하 닿으면 ${fmtMan(p.alloc)} 자동매수</div>
             <div style="font-size:12.5px;color:var(--quiet)">익절 ${tpModeInfo(normTpMode(p.tpMode, p.tp2 ? 'split' : 'tp1_all')).icon} ${tpModeInfo(normTpMode(p.tpMode, p.tp2 ? 'split' : 'tp1_all')).short} · 손절 ${stopModeInfo(normSlMode(p.stopMode, getDefaultStopModeFor(p.mode))).icon} ${stopModeInfo(normSlMode(p.stopMode, getDefaultStopModeFor(p.mode))).short}</div>
             ${p.riskHold && p.riskHold.reasons && p.riskHold.reasons.length && (Date.now() - Number(p.riskHold.ts || 0) < 30*60000) ? `<div style="font-size:12px;color:var(--amber);font-weight:800;line-height:1.4;margin-top:2px">⏸️ 자동 체결 보류 (${_escHtml(p.riskHold.at || '')}) — ${_escHtml(p.riskHold.reasons.map(r => _riskEasyReason(r)).join(' · '))}</div>` : ''}
+            ${p.waveWarn && p.waveWarn.text ? `<div data-paper-wavewarn="1" style="font-size:12px;color:var(--amber);font-weight:800;line-height:1.4;margin-top:2px">${_escHtml(p.waveWarn.text)}${p.waveWarn.at ? ` (${_escHtml(p.waveWarn.at)})` : ''}</div>` : ''}
             ${p.ageCheck && p.ageCheck.text ? `<div data-paper-age="${_escHtml(p.ageCheck.level || '')}" style="font-size:12px;font-weight:800;line-height:1.4;margin-top:3px;color:${p.ageCheck.level === 'cancel' ? 'var(--amber)' : 'var(--green)'}">${_escHtml(p.ageCheck.text)}</div>` : ''}
           </div>
           <button class="chip" data-paper-cancel="${p.id}" style="${p.ageCheck && p.ageCheck.level === 'cancel' ? 'background:var(--amber);color:#111214;font-weight:900' : ''}" onclick="cancelPaperPending(${p.id})">${p.ageCheck && p.ageCheck.level === 'cancel' ? '❌ 취소' : '예약취소'}</button>

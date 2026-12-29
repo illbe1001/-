@@ -120,6 +120,7 @@ body{
 @keyframes hdr-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 .hdr-refresh-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9998;background:#111827;color:#fff;padding:9px 16px;border-radius:999px;font:800 13px/1 Pretendard,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .18s ease;white-space:nowrap}
 .hdr-refresh-toast.show{opacity:1}
+#journal-reset-btn.armed{background:var(--red);color:#fff}
 
 .hero{
   background:#14181F url(_platform/backdrops/a2.jpg) center/cover;
@@ -653,6 +654,7 @@ body{
         <h3 class="sec-title" style="margin:0">📒 하루 매매일지</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="chip" onclick="toggleJournalForm()">✍️ 수동 기록 추가</button>
+          <button id="journal-reset-btn" class="chip" onclick="resetTradeJournal()">🗑️ 매매일지 초기화</button>
         </div>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">실제 계좌에서 한 매매만 모아 보여줘요 — <strong>[🤖 자동]</strong> 자동매매 · <strong>[⚡ 반자동]</strong> 내 보유 매도 완료 · <strong>[✍️ 수동]</strong> 직접 기록. 모의매매 청산 기록은 <strong>🎮 모의매매</strong> 탭의 <strong>📒 모의매매 일지</strong>에 따로 있어요.</div>
@@ -3657,6 +3659,7 @@ const JOURNAL_TAG_INFO = {
 let journalFilter = 'all';
 let journalDate = _paperDateKey();
 let journalSynced = false;
+let _journalSyncSkipOnce = false;
 
 function _escHtml(s){ return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function loadTradeJournal(){
@@ -3684,6 +3687,7 @@ async function postTradeJournalEntries(entries){
   }catch(_){}
 }
 async function syncTradeJournalFromServer(){
+  if(_journalSyncSkipOnce){ _journalSyncSkipOnce = false; return; }
   try{
     const js = await fetch('api/trade-journal').then(r => r.json());
     if(!js || !js.ok || !js.data) return;
@@ -3715,6 +3719,48 @@ async function deleteTradeJournalEntry(id){
   try{
     await fetch('api/trade-journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete_id: id }) });
   }catch(_){}
+}
+// 🗑️ 매매일지 초기화 (2026-12-29) — 두 번 눌러 확인 (첫 클릭 후 4초 안에 한 번 더 누르면 실행) · 이 폰 + 서버(api/trade-journal) 기록을 함께 비운다
+let _journalResetArmUntil = 0;
+let _journalResetTimer = null;
+function _journalResetDisarm(){
+  _journalResetArmUntil = 0;
+  if(_journalResetTimer){ try{ clearTimeout(_journalResetTimer); }catch(_){} _journalResetTimer = null; }
+  try{
+    const b = document.getElementById('journal-reset-btn');
+    if(b){ b.textContent = '🗑️ 매매일지 초기화'; b.classList.remove('armed'); b.disabled = false; }
+  }catch(_){}
+}
+async function resetTradeJournal(){
+  const now = Date.now();
+  const btn = document.getElementById('journal-reset-btn');
+  if(!(_journalResetArmUntil > now)){
+    _journalResetArmUntil = now + 4000;
+    try{ if(btn){ btn.textContent = '⚠️ 한 번 더 누르면 매매일지 전체가 지워져요'; btn.classList.add('armed'); } }catch(_){}
+    try{ _hdrRefreshToast('⚠️ 한 번 더 누르면 매매일지 전체가 지워져요'); }catch(_){}
+    if(_journalResetTimer){ try{ clearTimeout(_journalResetTimer); }catch(_){} }
+    _journalResetTimer = setTimeout(function(){ try{ _journalResetDisarm(); }catch(_){} }, 4000);
+    return false;
+  }
+  _journalResetArmUntil = 0;
+  if(_journalResetTimer){ try{ clearTimeout(_journalResetTimer); }catch(_){} _journalResetTimer = null; }
+  try{ if(btn) btn.disabled = true; }catch(_){}
+  // ① 이 폰에 저장된 매매일지 비우기
+  saveTradeJournal({ version: 1, entries: [] });
+  try{ journalSynced = false; }catch(_){}
+  // ② 서버 매매일지도 빈 목록으로 저장 (전체 교체)
+  let serverOk = false;
+  try{
+    const res = await fetch('api/trade-journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entries: [] }) });
+    const js = await res.json();
+    if(js && js.ok){ journalSynced = true; serverOk = true; }
+  }catch(_){}
+  // 서버 비우기가 실패했으면 아래 renderJournalTab() 의 서버 동기화가 예전 기록을 다시 채우지 않게 이번 한 번 건넌다
+  if(!serverOk) _journalSyncSkipOnce = true;
+  _journalResetDisarm();
+  try{ renderJournalTab(); }catch(_){}
+  try{ _hdrRefreshToast(serverOk ? '🗑️ 매매일지를 비웠어요' : '🗑️ 이 폰 매매일지를 비웠어요 · 서버 기록은 아직 남아 있어요'); }catch(_){}
+  return serverOk;
 }
 function addTradeJournalEntry(entry){
   if(!entry) return null;

@@ -503,7 +503,7 @@ body{
         <div class="ch-live" id="ch-live-bar">
           <div class="ch-live-cell"><div class="ch-live-k" id="ch-live-left-k">⏳ 봉 마감까지</div><div class="ch-live-v" id="ch-live-left">-</div></div>
           <div class="ch-live-cell"><div class="ch-live-k" id="ch-live-chg-k">시가 대비</div><div class="ch-live-v" id="ch-live-chg">-</div></div>
-          <div class="ch-live-cell ch-live-full"><div class="ch-live-k" id="ch-live-range-k">🔮 이번 봉 예상 (예상 캔들 · 예정 변동폭 · 확률 큰 쪽)</div><div class="ch-live-v" id="ch-live-range">-</div></div>
+          <div class="ch-live-cell ch-live-full"><div class="ch-live-k" id="ch-live-range-k">🔮 이번 봉 예상 (예상 캔들 · 확률 큰 쪽)</div><div class="ch-live-v" id="ch-live-range">-</div></div>
         </div>
         <div class="ch-wrap" id="ch-wrap">
           <canvas id="ch-main"></canvas>
@@ -565,7 +565,7 @@ body{
         <div><b style="color:#64748B">31. CVD (누적 매수·매도 차이)</b> — 실제 체결된 매수와 매도의 차이를 쌓은 선. 선이 올라가면 매수 힘이 더 세다는 뜻이에요.</div>
         <div><b style="color:var(--text)">32. 한국주식 큰손 수급 (🎯 수급 핵심 요약 카드 안)</b><br>카드 맨 위에 <b style="color:var(--text)">큰 추세 · 수급 추세 · 추세 강도 · 합친 결론</b>이 한눈에 나와요. 외국인·기관·개인이 그날 얼마나 샀는지(순매수)와 외국인 보유율은 <b style="color:var(--text)">📊 수급 자세히 보기</b>를 누르면 펼쳐지고, 그 안 <b style="color:var(--text)">📊 최근 6일 일별 수급 표 보기</b>를 누르면 하루하루 숫자를 펼쳐 볼 수 있어요.</div>
         <div><b style="color:var(--text)">33. 차트 조작법</b><br>화면을 좌우로 끌면 지난 봉을 볼 수 있고(최대 500봉), 손가락/마우스로 누르면 그 봉의 시가·고가·저가·종가를 위에 보여줘요. −/+/최신 버튼으로 봉 개수를 줄이거나 늘려요(기본 60봉).</div>
-        <div><b style="color:var(--text)">34. 상단 라이브 바</b><br>차트 맨 위 띠에는 <b style="color:var(--text)">지금 봉 마감까지 남은 시간</b>·<b style="color:var(--text)">시가 대비 %</b>·<b style="color:var(--text)">이번 봉 예상(예상 캔들 · 예정 ±변동폭% · 확률 큰 쪽 하나)</b>가 실시간으로 나와요.<br>• <b style="color:var(--text)">예상 캔들</b> = 지금 만들어지는 중인 봉의 생김새(망치형 · 역망치형 · 꽉찬 양봉 · 꽉찬 음봉 · 도지(팽팽) 등)를 미리 보여줘요<br>• <b style="color:var(--text)">예정 ±%</b> = 이 시간봉에서 평소 흔들리는 폭(ATR) ÷ 현재가 × 100<br>• <b style="color:var(--text)">확률 큰 쪽</b> = 지금 봉 모양 + 추세(맥박선·슈퍼트렌드) + 모멘텀(RSI·CCI·MACD·Stoch·MFI) + 수급(OBV·CVD) + 종합 점수를 합쳐 상승·하락 확률(합계 100%)을 계산해 <b style="color:var(--text)">더 큰 쪽 하나만</b> 표시해요 (예: 상승 61% · 하락이 크면 하락 61% · 정확히 반반이면 팽팽 50%)</div>
+        <div><b style="color:var(--text)">34. 상단 라이브 바</b><br>차트 맨 위 띠에는 <b style="color:var(--text)">지금 봉 마감까지 남은 시간</b>·<b style="color:var(--text)">시가 대비 %</b>·<b style="color:var(--text)">이번 봉 예상(예상 캔들 · 확률 큰 쪽 하나)</b>가 실시간으로 나와요.<br>• <b style="color:var(--text)">예상 캔들</b> = 지금 만들어지는 중인 봉의 생김새(망치형 · 역망치형 · 꽉찬 양봉 · 꽉찬 음봉 · 도지(팽팽) 등)를 미리 보여줘요<br>• <b style="color:var(--text)">확률 큰 쪽</b> = 지금 봉 모양 + 추세(맥박선·슈퍼트렌드) + 모멘텀(RSI·CCI·MACD·Stoch·MFI) + 수급(OBV·CVD) + 종합 점수를 합쳐 상승·하락 확률(합계 100%)을 계산해 <b style="color:var(--text)">더 큰 쪽 하나만</b> 표시해요 (예: 상승 61% · 하락이 크면 하락 61% · 정확히 반반이면 팽팽 50%)</div>
       </div>
     </details>
   </div>
@@ -8277,7 +8277,7 @@ function chartIdxFromX(clientX){
   });
 })();
 
-// ── ⏳ 차트 봉 마감 카운트다운 · 시가 대비 % · 이번 봉 예상(캔들·예정%·확률) (2026-12-28, 12-29 개편) ──
+// ── ⏳ 차트 봉 마감 카운트다운 · 시가 대비 % · 이번 봉 예상(예상 캔들·확률) (2026-12-28, 12-29 개편) ──
 function _chEtParts(ms){
   try{
     const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -8391,7 +8391,7 @@ function _chLiveNextClose(now){
   }
   return NaN;
 }
-// ── 🔮 상단 라이브 바: 예상 캔들 · 예정 변동폭(%) · 확률 큰 쪽 하나 (2026-12-29) ──
+// ── 🔮 상단 라이브 바: 예상 캔들 · 확률 큰 쪽 하나 (2026-12-29) ──
 function _chLiveCandleName(o, h, l, c){
   const rg = h - l;
   if(!(rg > 0)) return '도지(팽팽)';
@@ -8483,12 +8483,10 @@ function chLiveTick(){
   const chgPct = open > 0 ? ((close - open) / open) * 100 : 0;
   elC.textContent = (chgPct > 0 ? '+' : '') + chgPct.toFixed(2) + '%';
   elC.style.color = chgPct > 0.0001 ? '#00D084' : (chgPct < -0.0001 ? '#FF4D6D' : '#93A1B8');
-  const atr = ind.atr ? ind.atr[cs.length - 1] : null;
-  if(atr !== null && atr !== undefined && isFinite(atr) && atr > 0 && close > 0){
+  if(close > 0 && isFinite(close)){
     const cName = _chLiveCandleName(open, Number(last[2]), Number(last[3]), close);
-    const atrPct = atr / close * 100;
     const ud = _chLiveUpDown(cs, ind);
-    elR.textContent = '예상 캔들 ' + cName + ' · 예정 ±' + atrPct.toFixed(2) + '% · ' + (ud.up === ud.down ? ('팽팽 ' + ud.up + '%') : (ud.up > ud.down ? ('상승 ' + ud.up + '%') : ('하락 ' + ud.down + '%')));
+    elR.textContent = '예상 캔들 ' + cName + ' · ' + (ud.up === ud.down ? ('팽팽 ' + ud.up + '%') : (ud.up > ud.down ? ('상승 ' + ud.up + '%') : ('하락 ' + ud.down + '%')));
     elR.style.color = ud.up >= 55 ? '#00D084' : (ud.up <= 45 ? '#FF4D6D' : '#E6ECF5');
   } else {
     elR.textContent = '-';

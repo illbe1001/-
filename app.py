@@ -3535,7 +3535,8 @@ def _harmonic_from_pivs(sub, pivs, mult=1.0, unit="", tol=0.10):
         else:
             pos_txt = "이미 지나간 자리"
             easy_txt = f"{pos_txt} — {prz_txt} 구간 위로 올라갔어요 · 꺾였는지 확인 필요"
-    if since > 3:
+    # 2026-12-29: '아직 안 온 자리 / 지금 구간 안'에 'D 자리 지나온 뒤 N봉째'가 붙던 모순 수정 — 실제로 '이미 지나간 자리'일 때만 붙인다
+    if pos_txt == "이미 지나간 자리" and since > 3:
         easy_txt += f" · D 자리 지나온 뒤 {since}봉째"
     return [{
         "name": f"{emoji} {kname} 모양",

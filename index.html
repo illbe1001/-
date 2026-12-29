@@ -114,6 +114,12 @@ body{
 .hdr-alert-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:3px;border-radius:999px;background:var(--red);color:#fff;font-size:10px;font-weight:900;line-height:1}
 .hdr-alert-badge.hidden{display:none}
 .hdr-theme-btn{margin:0;min-height:34px;padding:6px 10px;font-size:12.5px;line-height:1;flex-shrink:0}
+/* ↻ 헤더 새로고침 버튼 (2026-12-29) — 🔔 알림 왼쪽 · 타점 프로와 같은 ↻ 아이콘 · 누르면 보고 있는 화면 그대로 새로고침 */
+.hdr-refresh-btn{margin:0;width:34px;min-height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;line-height:1;flex-shrink:0}
+.hdr-refresh-btn.spin{animation:hdr-spin .6s linear}
+@keyframes hdr-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.hdr-refresh-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9998;background:#111827;color:#fff;padding:9px 16px;border-radius:999px;font:800 13px/1 Pretendard,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;opacity:0;transition:opacity .18s ease;white-space:nowrap}
+.hdr-refresh-toast.show{opacity:1}
 
 .hero{
   background:#14181F url(_platform/backdrops/a2.jpg) center/cover;
@@ -122,7 +128,10 @@ body{
 .hero-name{font-size:17px;font-weight:700;color:rgba(255,255,255,.88);margin-bottom:6px}
 .hero-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 10px;margin-bottom:6px}
 .hero-head .hero-name{flex:1 1 150px;min-width:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;line-height:1.3;overflow-wrap:anywhere}
-.hero-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}
+/* ☆ 즐겨찾기 — 가격 카드(.hero) 바깥 위쪽 오른쪽 정렬 (2026-12-29) */
+.hero-fav-row{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:0 0 6px}
+.hero-fav-row .fav-btn{border-color:rgba(128,128,128,.38);background:var(--fill);color:var(--text)}
+.hero-fav-row .fav-btn.on{background:#FBBF24;color:#111214;border-color:#FBBF24}
 .hero-badges{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .hero-badges .risk-badge{margin-left:0;white-space:normal;max-width:100%;line-height:1.3}
 .hero-price{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
@@ -418,6 +427,7 @@ body{
   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding:0 2px">
     <span style="font-size:17px;font-weight:900;letter-spacing:-.3px;white-space:nowrap">📈 효도타점</span>
     <div class="hdr-right">
+      <button id="hdr-refresh-btn" class="chip hdr-refresh-btn" onclick="headerRefresh()" aria-label="새로고침" title="보고 있는 화면 그대로 새로고침">↻</button>
       <button id="hdr-alert-btn" class="chip hdr-alert-btn" onclick="switchCat('alerts')" aria-label="알림 설정 열기" aria-pressed="false">🔔 알림<span id="hdr-alert-badge" class="hdr-alert-badge hidden"></span></button>
       <button id="theme-btn" class="chip hdr-theme-btn" onclick="toggleTheme()">🌙 어둡게</button>
     </div>
@@ -464,7 +474,6 @@ body{
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <h3 class="sec-title" id="picks-title" style="margin:0">오늘의 추천 종목</h3>
-        <button class="chip" onclick="loadPicks(true)">새로고침</button>
       </div>
       <div class="mode-tabs" style="margin-bottom:12px">
         <button class="mode-btn active" id="pk-coins" onclick="switchPickSub('coins')">코인</button>
@@ -485,7 +494,6 @@ body{
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
         <h3 class="sec-title" style="margin:0">📊 차트</h3>
-        <button class="chip" onclick="chartLoad(true)">🔄 새로고침</button>
       </div>
       <div id="ch-subtitle" class="ch-sym-row"></div>
       <div class="ch-bar" id="ch-tf-strip"></div>
@@ -575,7 +583,6 @@ body{
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <h3 class="sec-title" style="margin:0">💼 내 보유 종목 모아보기</h3>
-        <button class="chip" onclick="renderHoldingsView()">🔄 새로고침</button>
       </div>
       <div id="fee-cfg-box" style="margin-bottom:10px"></div>
       <div id="hold-settings-box"></div>
@@ -631,7 +638,6 @@ body{
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">📒 모의매매 일지</h3>
-        <button class="chip" onclick="renderPaperJournal()">🔄 새로고침</button>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">모의매매 연습장에서 <strong>청산된 거래만</strong> 날짜별로 모아 보여줘요. 매수가 → 청산가·청산 사유·승률·총 손익을 한눈에 복기해 보세요.</div>
       <div id="paper-journal-body"></div>
@@ -647,7 +653,6 @@ body{
         <h3 class="sec-title" style="margin:0">📒 하루 매매일지</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="chip" onclick="toggleJournalForm()">✍️ 수동 기록 추가</button>
-          <button class="chip" onclick="renderJournalTab()">🔄 새로고침</button>
         </div>
       </div>
       <div style="font-size:12.5px;color:var(--quiet);margin-bottom:10px;line-height:1.45">실제 계좌에서 한 매매만 모아 보여줘요 — <strong>[🤖 자동]</strong> 자동매매 · <strong>[⚡ 반자동]</strong> 내 보유 매도 완료 · <strong>[✍️ 수동]</strong> 직접 기록. 모의매매 청산 기록은 <strong>🎮 모의매매</strong> 탭의 <strong>📒 모의매매 일지</strong>에 따로 있어요.</div>
@@ -764,6 +769,92 @@ function _lvSaveView(){
 }
 function _lvLoadView(){
   try{ const raw = localStorage.getItem(LAST_VIEW_KEY); if(!raw) return null; const v = JSON.parse(raw); return (v && typeof v === 'object') ? v : null; }catch(_){ return null; }
+}
+// ↻ 헤더 새로고침 (2026-12-29) — 페이지를 다시 열지 않고 지금 보고 있는 화면·종목·모드·스크롤 그대로 최신 데이터만 다시 불러온다
+let _hdrRefreshBusy = false;
+let _hdrRefreshToastTimer = null;
+let _hdrRefreshSpinTimer = null;
+function _hdrRefreshSpin(){
+  try{
+    const b = document.getElementById('hdr-refresh-btn');
+    if(!b) return;
+    b.classList.remove('spin');
+    try{ void b.offsetWidth; }catch(_){}
+    b.classList.add('spin');
+    clearTimeout(_hdrRefreshSpinTimer);
+    _hdrRefreshSpinTimer = setTimeout(function(){ try{ b.classList.remove('spin'); }catch(_){} }, 700);
+  }catch(_){}
+}
+function _hdrRefreshToast(msg){
+  try{
+    let el = document.getElementById('hdr-refresh-toast');
+    if(!el){
+      el = document.createElement('div');
+      el.id = 'hdr-refresh-toast';
+      if(typeof el.setAttribute === 'function') el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = 'hdr-refresh-toast show';
+    clearTimeout(_hdrRefreshToastTimer);
+    _hdrRefreshToastTimer = setTimeout(function(){ try{ el.className = 'hdr-refresh-toast'; }catch(_){} }, 1600);
+  }catch(_){}
+}
+function _hdrOpenDetailsList(){
+  try{ return document.querySelectorAll('#body details, #view-chart details, #view-holds details, #view-paper details, #view-journal details, #view-alerts details'); }catch(_){ return []; }
+}
+function _hdrCaptureOpenDetails(){
+  const out = [];
+  try{ const list = _hdrOpenDetailsList(); for(let i = 0; i < list.length; i++){ if(list[i].open) out.push(i); } }catch(_){}
+  return out;
+}
+function _hdrRestoreOpenDetails(openIdx){
+  try{ const list = _hdrOpenDetailsList(); for(let i = 0; i < openIdx.length; i++){ const el = list[openIdx[i]]; if(el) el.open = true; } }catch(_){}
+}
+async function headerRefresh(){
+  if(_hdrRefreshBusy) return false;
+  _hdrRefreshBusy = true;
+  const cat = currentCat;
+  const q = currentQuery || 'BTC';
+  const scY = (typeof window !== 'undefined' && isFinite(window.scrollY)) ? (Number(window.scrollY) || 0) : 0;
+  const openDetails = _hdrCaptureOpenDetails();
+  const keepScroll = function(){
+    try{ if(typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, scY); }catch(_){}
+    _hdrRestoreOpenDetails(openDetails);
+  };
+  _hdrRefreshSpin();
+  try{ _lvSaveView(); }catch(_){}
+  try{
+    if(cat === 'coins' || cat === 'kr_stocks' || cat === 'us_stocks' || cat === 'favs'){
+      if(cat === 'favs' && loadFavs().length === 0) renderChips();
+      else await runAnalyze(q, true);
+    } else if(cat === 'scalp' || cat === 'swing' || cat === 'long_picks'){
+      await loadPicks(true);
+    } else if(cat === 'chart'){
+      await chartLoad(true);
+    } else if(cat === 'holds'){
+      await renderHoldingsView();
+    } else if(cat === 'paper'){
+      renderPaperSeedBox();
+      await renderPaperPractice(true);
+      renderPaperJournal();
+    } else if(cat === 'journal'){
+      renderJournalTab();
+      await syncTradeJournalFromServer();
+    } else if(cat === 'alerts'){
+      await renderAlertsView();
+      try{ updateHeaderAlertUI(); }catch(_){}
+    } else if(cat === 'auto'){
+      renderAutoTab();
+    }
+  }catch(e){}
+  keepScroll();
+  try{ setTimeout(keepScroll, 80); }catch(_){}
+  try{ setTimeout(keepScroll, 450); }catch(_){}
+  _hdrRefreshToast('↻ 새로고침했어요');
+  try{ _lvSaveView(); }catch(_){}
+  _hdrRefreshBusy = false;
+  return true;
 }
 const LOCAL_SEARCH_POOL = [
   {query:'BTC',label:'비트코인 (BTC)',tag:'코인'},{query:'ETH',label:'이더리움 (ETH)',tag:'코인'},
@@ -3088,13 +3179,12 @@ function renderResult(d){
     ${mktWarnHtml}
     ${mcapBoxHtml}
     ${kimchiBoxHtml}
+    <div class="hero-fav-row">
+      <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
+    </div>
     <div class="hero">
       <div class="hero-head">
         <div class="hero-name">${d.name}${exBadgeHtml}</div>
-        <div class="hero-actions">
-          <button class="fav-btn" onclick="runAnalyze(currentQuery)" title="지금 새로고침">🔄 새로고침</button>
-          <button id="hero-fav-btn" class="fav-btn ${favOn?'on':''}" onclick="toggleFav()">${favOn?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button>
-        </div>
         ${(kimchiBadgeHero || mcapBadgeHero) ? `<div class="hero-badges">${kimchiBadgeHero}${mcapBadgeHero}</div>` : ''}
       </div>
       <div class="hero-price" id="hero-live-price">${priceTxt}<span class="chg-pill ${up?'chg-up':'chg-dn'}">${up?'+':''}${d.chg_pct}%</span></div>

@@ -345,7 +345,7 @@ body{
 .ch-sym-chg.up{background:var(--green-bg);color:var(--green)}
 .ch-sym-chg.dn{background:var(--red-bg);color:var(--red)}
 .ch-dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
-/* 🎯 한눈에 보는 차트 요약 (2026-12-29): 🧭 한 줄 요약 + 🎯 수급 핵심 요약 두 카드를 1개 카드로 통합 — 결론 박스 안에 쉬운 말 문단·행동 한 줄·🟨 핵심존 1줄 */
+/* 🎯 한눈에 보는 차트 요약 (2026-12-29): 🧭 한 줄 요약 + 🎯 수급 핵심 요약 두 카드를 1개 카드로 통합 — 결론 박스 안에 쉬운 말 문단·행동 한 줄(가격 괄호 없음) */
 /* 카드 큰 제목과 같은 17px/800/1.35 (2026-12-28) */
 .ch-read-t{font-size:17px;font-weight:800;line-height:1.35;margin-bottom:4px}
 /* 🛒 차트 탭 주문 버튼 — 2026-12-29: 버튼 1개(종목 화면 주문으로 이동) · 차트 안 주문 확인창은 없앰 */
@@ -403,8 +403,6 @@ body{
 .ch-sup-concl.wait{background:var(--fill);border-color:rgba(128,128,128,.25)}
 .ch-sup-main{font-size:13.5px;font-weight:700;line-height:1.55}
 .ch-sup-main strong{font-weight:900}
-.ch-sup-cz{margin-top:6px;font-size:12.5px;font-weight:800;line-height:1.45;color:var(--amber)}
-.ch-sup-cz.cz-conf{color:var(--green)}
 .ch-sup-act{display:inline-block;margin-top:7px;padding:5px 9px;border-radius:9px;background:rgba(128,128,128,.14);border:1px solid rgba(128,128,128,.28);font-size:12.5px;font-weight:800;line-height:1.45;color:var(--text)}
 .ch-sup-more{margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.16)}
 .ch-sup-more>summary{font-size:13.5px;font-weight:800;cursor:pointer;list-style:none}
@@ -664,10 +662,6 @@ body{
         <label class="row-item" style="cursor:pointer">
           <span class="row-l">🎯 타점 도달<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">1·2·3차 타점 구간에 들어왔을 때</small></span>
           <input type="checkbox" id="al-zone" data-alert-kind="zone" onchange="saveAlertPref()" style="width:20px;height:20px" />
-        </label>
-        <label class="row-item" style="cursor:pointer">
-          <span class="row-l">🟨 핵심존 + 💓 맥박선<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">VAH 위 안착 봉 마감 확정 (돌파 임박은 알림 없음)</small></span>
-          <input type="checkbox" id="al-core" data-alert-kind="core" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
           <span class="row-l">🕯️ 바닥 확인<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">타점 안에서 바닥을 잡고 돌리는 캔들 마감</small></span>
@@ -2723,8 +2717,7 @@ function _anSupModeData(d, mkey){
     const wpTxt = (wp === 'above_mid' || wp === 'above_high' || wp === 'above') ? '샀던 자리 위' : (wp === 'between' ? '샀던 자리 안' : ((wp === 'below_low' || wp === 'below') ? '샀던 자리 아래' : ''));
     if(obvTxt) bits.push('🐋 ' + obvTxt + (wpTxt ? ' (' + wpTxt + ')' : ''));
     else if(wpTxt) bits.push('🐋 ' + wpTxt);
-    const va = flow.vp_area || null;
-    if(va && va.pos) bits.push('🟨 돈 몰린 구간 ' + (va.pos === 'above' ? '위' : (va.pos === 'below' ? '아래' : '안')));
+    // 2026-12-29 스티어링: 종목 화면에서 🟨 핵심존(돈 몰린 구간) 텍스트 안내 제거 (차트 노란 박스 그림만 유지)
     const mom = flow.momentum || null;
     if(mom && mom.score != null && isFinite(Number(mom.score))){
       const mv = Number(mom.score);
@@ -2869,8 +2862,7 @@ function _sumBlocksHtml(es, d){
   }).join('');
   // 🕯️ 현재 모드 타점 안에서 거래량 실린 반등 캔들이 마감됐으면 결론 아래 1줄 상태 표시
   const rbCur = _reboundInfo(d, currentMode);
-  const czCur = _corezoneStatusHtml(d, currentMode, { id: 'corezone-summary-status' });
-  return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '') + czCur;
+  return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:13.5px;font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '');
 }
 // 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 (큰 손 봉 줄은 아일비 지시로 제거 — 데이터·상세 지표에는 유지)
 function _planFlowNoteHtml(m){
@@ -3198,7 +3190,7 @@ function renderResult(d){
   renderPlanBox();
   initHoldingBox();
   drawScenarioChart(d.chart, ((d.modes || {})[currentMode] || (d.modes || {}).day || {}).zones, (d.modes || {})[currentMode] || (d.modes || {}).day);
-  // 🔔 알림은 종목 화면을 보는 것만으로 울리지 않는다 — 🔔 알림 켠 종목 + 대기·보유 주문 종목만 4종 규칙으로 감시 (2026-12-28 정리)
+  // 🔔 알림은 종목 화면을 보는 것만으로 울리지 않는다 — 🔔 알림 켠 종목 + 대기·보유 주문 종목만 3종 규칙으로 감시 (2026-12-29 핵심존 알림 제거)
   try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
 }
 
@@ -7909,13 +7901,14 @@ function chSupplyLevelInfo(ind, cs){
   const vp = ind && ind.vpArea;
   if(rP === null && vp && vp.vah != null && isFinite(+vp.vah) && (lp === null || +vp.vah > lp)) rP = +vp.vah;
   if(sP === null && vp && vp.val != null && isFinite(+vp.val) && (lp === null || +vp.val < lp)) sP = +vp.val;
-  const rTxt = chSupplyLvlPrice(rP), sTxt = chSupplyLvlPrice(sP);
-  const upTxt = rTxt ? ('위 저항선(' + rTxt + ') 부근 익절/저항 주의') : '위 저항선 부근 익절/저항 주의';
-  const dnTxt = sTxt ? ('추가 하락 주의 · 아래 지지선(' + sTxt + ') 지지 확인 후 매수') : '추가 하락 주의 · 아래 지지선 지지 확인 후 매수';
-  const supTxt = sTxt ? ('아래 지지선(' + sTxt + ') 부근 눌림 매수') : '아래 지지선 부근 눌림 매수';
+  // 2026-12-29 아일비 요청: 위 문단의 타점 가격과 겹쳐 어른들이 헷갈리지 않게 행동 칩에는 지지선·저항선 가격 괄호를 넣지 않는다
+  const upTxt = '위 저항선 부근 익절/저항 주의';
+  const dnTxt = '추가 하락 주의 · 아래 지지선 지지 확인 후 매수';
+  const supTxt = '아래 지지선 부근 눌림 매수';
   const waitTxt = supTxt + ' 대기';
   // 2026-12-29 스티어링: 매도 우세·대기/엇갈림일 때는 위 저항선(익절) 문구를 빼고 지지 확인 후 매수 한 줄만 깔끔하게
-  const guardTxt = sTxt ? ('아래 지지선(' + sTxt + ') 부근 지지 확인 후 매수') : '아래 지지선 부근 지지 확인 후 매수';
+  const guardTxt = '아래 지지선 부근 지지 확인 후 매수';
+  const rTxt = chSupplyLvlPrice(rP), sTxt = chSupplyLvlPrice(sP);
   return {rP: rP, sP: sP, rTxt: rTxt, sTxt: sTxt, upTxt: upTxt, dnTxt: dnTxt, supTxt: supTxt, waitTxt: waitTxt, guardTxt: guardTxt};
 }
 // 🎯 수급 핵심 요약 맨 위 — 큰 추세 · 수급 추세 · 최종 강도 + 합친 결론 (부모님도 이해하는 쉬운 한글)
@@ -7923,7 +7916,8 @@ function chSupplyLevelInfo(ind, cs){
 //    아래 결론 박스 — 🟢 매수 유리만 초록 · 🔴 하락·매도 우세=빨강 · 🟡 대기·관망·엇갈림=호박색
 //    결론 아래 행동 줄은 현물 눌림 매수 기준: 아래 지지선 부근 눌림 매수 · 위 저항선 부근 익절/저항 주의 · 추가 하락 주의(지지 확인 후 매수)
 //    2026-12-29 스티어링: 수급 매도 우세·대기/엇갈림일 때는 위 저항선(익절) 문구를 빼고 '아래 지지선 부근 지지 확인 후 매수' 한 줄만 남긴다 (신규 매수 관점 깔끔하게 · 익절은 보유 화면에서)
-//    2026-12-29 통합: 별도 🧭 한 줄 요약 카드를 없애고 🧭 한 줄 요약(쉬운 말 문단)을 이 카드 결론 박스로 녹였다 — arguments[2] = { easyRaw, easyHtml, czLine, czState }
+//    2026-12-29 통합: 별도 🧭 한 줄 요약 카드를 없애고 🧭 한 줄 요약(쉬운 말 문단)을 이 카드 결론 박스로 녹였다 — arguments[2] = { easyRaw, easyHtml }
+//    2026-12-29: 결론 박스 안 🟨 핵심존 상태 설명 줄(#ch-corezone-status)은 지운다 (차트 노란 박스 그림은 유지 · 2026-12-29 스티어링으로 종목 화면 핵심존 안내·알림도 제거)
 // 결론 박스 색 — 쉬운 말 요약 첫 아이콘 기준(🟢 초록 same · 🔴 빨강 short · 🟡 노랑 clash · 그 외 wait) (2026-12-29 통합 · 이모지는 2글자라 startsWith)
 function _chToneCls(txt){
   const t = String(txt || '');
@@ -7979,8 +7973,6 @@ function chSupplySummaryHtml(sc, isKr){
   const ex = arguments[2] || {};
   const easyHtml = ex.easyHtml || '';
   const easyRaw = String(ex.easyRaw || '').trim();
-  const czLine = ex.czLine || '';
-  const czState = ex.czState || '';
   const mainHtml = easyHtml || cMain;
   // 결론 박스 색은 앞 아이콘·방향과 똑같이: 🟢 매수 유리=초록(same) · 🔴 하락·매도 우세=빨강(short) · 🟡 대기·관망·엇갈림=호박색(clash) · 그 외=중립(wait)
   //  · 통합 후에는 쉬운 말 요약 첫 아이콘(🟢/🔴/🟡)을 우선 쓰고, 없으면 수급 결론(cMain) 아이콘을 쓴다 (이모지는 2글자라 startsWith로 비교)
@@ -7999,7 +7991,6 @@ function chSupplySummaryHtml(sc, isKr){
     '</div>' +
     '<div class="ch-sup-concl ' + cCls + '" id="ch-sup-concl"><div class="ch-sup-main" id="ch-sup-main">' + mainHtml + '</div>' +
       (cAct ? '<div class="ch-sup-act" id="ch-sup-act">' + cAct + '</div>' : '') +
-      (czLine ? '<div class="ch-sup-cz' + (czState === 'confirmed' ? ' cz-conf' : '') + '" id="ch-corezone-status" data-corezone="' + czState + '">' + czLine + '</div>' : '') +
     '</div>';
 }
 function chRenderSupply(){
@@ -8012,13 +8003,12 @@ function chRenderSupply(){
   const tfNm = CH_TFLABEL[CH.tf] || CH.tf || '';
   // 🎯 한눈에 보는 차트 요약 부제 — 기준 봉 · 출처 (2026-12-29 통합)
   const metaLead = modeNm + ' 기준' + (tfNm ? ' · ' + tfNm : '');
-  // 🧭 한 줄 요약(쉬운 말 문단) + 🟨 핵심존 안내 1줄을 이 카드 결론 박스로 녹인다 (2026-12-29 통합)
+  // 🧭 한 줄 요약(쉬운 말 문단)을 이 카드 결론 박스로 녹인다 (2026-12-29 통합 · 결론 박스 안 🟨 핵심존 설명 줄은 2026-12-29 제거)
   const sum = A ? _sumForMode(A, mode) : null;
   const easyRaw = sum ? (sum.text || sum.title || sum.desc || '') : '';
-  const czInfo = A ? _corezoneInfo(A, mode) : null;
-  const extra = { easyRaw: easyRaw, easyHtml: (easyRaw ? mdFormat(easyRaw) : ''), czLine: (czInfo ? _corezoneEasyLine(czInfo, A) : ''), czState: (czInfo && czInfo.state) || '' };
+  const extra = { easyRaw: easyRaw, easyHtml: (easyRaw ? mdFormat(easyRaw) : '') };
   // 수급을 아직 불러오는 동안에도 🧭 한 줄 요약(쉬운 말)은 먼저 보여 준다 (예전 별도 카드와 같은 수준)
-  const easyOnly = extra.easyHtml ? ('<div class="ch-sup-concl ' + _chToneCls(extra.easyRaw) + '" id="ch-sup-concl"><div class="ch-sup-main" id="ch-sup-main">' + extra.easyHtml + '</div>' + (extra.czLine ? '<div class="ch-sup-cz' + (extra.czState === 'confirmed' ? ' cz-conf' : '') + '" id="ch-corezone-status" data-corezone="' + extra.czState + '">' + extra.czLine + '</div>' : '') + '</div>') : '';
+  const easyOnly = extra.easyHtml ? ('<div class="ch-sup-concl ' + _chToneCls(extra.easyRaw) + '" id="ch-sup-concl"><div class="ch-sup-main" id="ch-sup-main">' + extra.easyHtml + '</div></div>') : '';
   const row = (lbl, val, tone) => '<div class="ch-row"><b>' + lbl + '</b> <span class="' + (tone > 0 ? 'ch-up' : (tone < 0 ? 'ch-dn' : 'ch-neu')) + '" style="font-weight:800">' + val + '</span></div>';
   const head = (emoji, title, badge, badgeCls, desc, rows) =>
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
@@ -8932,27 +8922,26 @@ function _tgLinkFormHtml(){
     </div>`;
 }
 
-// 🔔 앱 내 알림 설정 — 타점 프로와 같은 딱 4종 (기본 모두 ON)
-//   1) zone 🎯 타점 도달 · 2) core 🟨 핵심존 + 💓 맥박선 · 3) rebound 🕯️ 반등 캔들 · 4) orders ⚡ 내 주문·보유
+// 🔔 앱 내 알림 설정 — 딱 3종 (기본 모두 ON · 2026-12-29 🟨 핵심존 알림은 아일비 요청으로 제거)
+//   1) zone 🎯 타점 도달 · 2) rebound 🕯️ 반등 캔들 · 3) orders ⚡ 내 주문·보유
 function loadAlertPref(){
   try{
     const raw = localStorage.getItem('parents_alert_pref');
     if(raw){
       const p = JSON.parse(raw) || {};
-      return { zone: p.zone !== false, core: p.core !== false, rebound: p.rebound !== false, orders: p.orders !== false };
+      return { zone: p.zone !== false, rebound: p.rebound !== false, orders: p.orders !== false };
     }
   }catch(_){}
-  return { zone: true, core: true, rebound: true, orders: true };
+  return { zone: true, rebound: true, orders: true };
 }
 function _alertOn(kind){
   try{ return !!loadAlertPref()[kind]; }catch(_){ return true; }
 }
 function saveAlertPref(){
   const z = document.getElementById('al-zone')?.checked ?? true;
-  const c = document.getElementById('al-core')?.checked ?? true;
   const r = document.getElementById('al-rebound')?.checked ?? true;
   const o = document.getElementById('al-orders')?.checked ?? true;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ zone: z, core: c, rebound: r, orders: o })); }catch(_){}
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ zone: z, rebound: r, orders: o })); }catch(_){}
 }
 
 function _parseEventMinutes(ev){
@@ -9068,63 +9057,9 @@ function _reboundInfo(d, mk){
   const rb = m && m.rebound;
   return (rb && rb.hit) ? rb : null;
 }
-// ── 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 신호 (2026-12-28) ─────────────────
-//   백엔드 modes[mk].corezone = { state:'confirmed'|'imminent'|'none', vah, val, poc, close, tf, t, pulse, dist_pct ... }
-//   · confirmed: 직전 마감 봉이 VAH 위 몸통 안착 + 💓 맥박선 초록(상승) → '매수 돌파 확정' (알림은 확정만!)
-//   · imminent : 아직 VAH ±1% 안(돌파 직전) → 화면에 '돌파 임박' 안내만
-function _corezoneInfo(d, mk){
-  const k = _timingNormMode(mk);
-  const ms = (d && d.modes) || {};
-  const m = ms[k] || ms.swing_long || ms.long || ms.day || null;
-  const cz = m && m.corezone;
-  if(!cz) return null;
-  if(cz.state === 'confirmed' || cz.hit === true) return Object.assign({}, cz, { state: 'confirmed' });
-  if(cz.state === 'imminent' || cz.state === 'breakdown' || cz.state === 'breakdown_imminent' || cz.state === 'breakdown_confirmed') return cz;
-  return null;
-}
-function _corezoneStatusText(cz, d){
-  const cur = (d && d.currency) || 'KRW';
-  const vahTxt = fmtHoldPrice(Number(cz.vah || 0), cur);
-  if(cz.state === 'confirmed'){
-    return '🟨💓 핵심존 돌파 확정! ' + _escHtml(cz.tf || '') + ' 봉이 VAH(' + _escHtml(vahTxt) + ') 위에 몸통 안착 + 💓 맥박선 초록(상승) — 매수 돌파 확정이에요.';
-  }
-  const dp = Number(cz.dist_pct);
-  const distTxt = (isFinite(dp) && dp > 0) ? ('까지 ' + dp.toFixed(1) + '% 남았어요') : ' 위에서 움직이고 있어요';
-  return '🟨 핵심존 돌파 임박! VAH(' + _escHtml(vahTxt) + ')' + distTxt + ' — 봉 마감 때 VAH 위 몸통 안착 + 💓 맥박선 초록이면 매수 돌파 확정으로 알려드려요.';
-}
-// 🎯 한눈에 보는 차트 요약 — 🟨 핵심존 안내 1줄을 어른들 말로 (VAH/VAL 같은 영어 약자 대신 '노란 박스 위쪽/아래쪽', 2026-12-29 통합)
-//  · 돌파: confirmed(노란 박스 위쪽 위에 몸통 안착 + 맥박선 초록) · imminent(노란 박스 위쪽까지 N% 남음)
-//  · 이탈: breakdown_confirmed / breakdown_imminent (백엔드가 아직 안 보내도 오면 바로 어른 말로 보여 준다)
-function _corezoneEasyLine(cz, d){
-  if(!cz) return '';
-  const cur = (d && d.currency) || 'KRW';
-  const vahTxt = _escHtml(fmtHoldPrice(Number(cz.vah || 0), cur));
-  const hasVal = (cz.val !== null && cz.val !== undefined && isFinite(+cz.val));
-  const valTxt = hasVal ? _escHtml(fmtHoldPrice(Number(cz.val || 0), cur)) : vahTxt;
-  if(cz.state === 'confirmed'){
-    return '🟨💓 노란 박스 위쪽(' + vahTxt + ')에 몸통이 안착하고 💓 맥박선이 초록(상승) — 매수 돌파 확정이에요.';
-  }
-  if(cz.state === 'breakdown_confirmed'){
-    return '🟨📉 노란 박스 아래쪽(' + valTxt + ') 아래로 몸통이 빠졌어요 — 이탈 확정이니 사지 말고 기다려요.';
-  }
-  if(cz.state === 'breakdown' || cz.state === 'breakdown_imminent'){
-    const cp = Number(cz.cur || 0), vp = Number(cz.val || 0);
-    const dv = (cp > 0 && vp > 0) ? ((cp - vp) / vp * 100) : NaN;
-    const distB = (isFinite(dv) && dv > 0) ? ('까지 ' + dv.toFixed(1) + '% 남았어요') : ' 아래에 있어요';
-    return '🟨 노란 박스 아래쪽(' + valTxt + ')' + distB + ' — 봉 마감 때 아래쪽으로 몸통이 빠지면 이탈 확정이에요.';
-  }
-  const dp = Number(cz.dist_pct);
-  const distTxt = (isFinite(dp) && dp > 0) ? ('까지 ' + dp.toFixed(1) + '% 남았어요') : ' 위에서 움직이고 있어요';
-  return '🟨 노란 박스 위쪽(' + vahTxt + ')' + distTxt + ' — 봉 마감 때 위쪽에 몸통 안착 + 💓 맥박선 초록이면 돌파 확정이에요.';
-}
-function _corezoneStatusHtml(d, mk, opts){
-  const cz = _corezoneInfo(d, mk);
-  if(!cz) return '';
-  const conf = (cz.state === 'confirmed');
-  const id = (opts && opts.id) || 'corezone-now-status';
-  const st = 'margin-top:6px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid ' + (conf ? 'rgba(0,208,132,.55)' : 'rgba(250,204,21,.55)') + ';font-size:13.5px;font-weight:800;line-height:1.5;color:' + (conf ? 'var(--green)' : 'var(--amber)');
-  return `<div id="${id}" data-corezone="${cz.state}" data-corezone-vah="${Number(cz.vah || 0)}" style="${st}">${_corezoneStatusText(cz, d)}</div>`;
-}
+// ── 2026-12-29 아일비 요청: 🟨 핵심존 상태 안내·알림(_corezoneInfo · _corezoneStatusText · _corezoneStatusHtml · 핵심존 돌파 알림)은 효도타점 화면에서 제거 ──
+//   차트 캔버스의 노란 박스 그림(핵심존 VAL~VAH · POC)만 그대로 두고, 텍스트 안내·알림은 쓰지 않는다.
+//   (보유 중 '파동·맥박 하락 전환' 정리 알림은 백엔드 modes[mk].corezone.pulse 값을 그대로 읽어 쓴다)
 // 🔔 종목별 알림 모드 키 — 저장은 기존 q|mode 형식 유지(여러 모드 = 여러 키), 칩은 3종(단타·스윙·장기)으로 묶는다
 function _timingChipMode(mode){
   const m = _timingNormMode(mode);
@@ -9322,9 +9257,8 @@ function timingWatchBoxHtml(){
     '<div class="timing-chip-cap">이 종목에서 받을 모드를 골라요 (여러 개 가능 · 기본은 지금 보는 모드)</div>') : '';
   return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:13px 10px;margin:0 0 8px;border-radius:14px;cursor:pointer;font:900 16px Pretendard,sans-serif;line-height:1.3;border:2px solid ${bd};background:${bg};color:${col};box-shadow:${on ? '0 2px 10px rgba(0,0,0,.18)' : 'none'}">${label}</button>
     ${chips}
-    <div id="timing-watch-guide" style="font-size:11.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 핵심존+맥박선 확정 · 바닥 확인 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>
-    ${_timingStatusBoxHtml(lastData, currentMode)}
-    ${_corezoneStatusHtml(lastData, currentMode, { id: 'corezone-now-status' })}`;
+    <div id="timing-watch-guide" style="font-size:11.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 바닥 확인 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>
+    ${_timingStatusBoxHtml(lastData, currentMode)}`;
 }
 function loadAlertLog(){
   try{ const a = JSON.parse(localStorage.getItem(ALERT_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
@@ -9471,9 +9405,7 @@ function _timingCheckOne(d, mode, pd, q){
   const pref = loadAlertPref();
   const sig = _timingSignalInfo(d, mk);
   const rb = pref.rebound ? _reboundInfo(d, mk) : null;
-  const cz = _corezoneInfo(d, mk);
-  const czConfirmed = !!(pref.core && cz && cz.state === 'confirmed');
-  if(!sig.ok && !rb && !czConfirmed) return null;
+  if(!sig.ok && !rb) return null;
   const cands = _timingCandidates(d, mk, pd);
   const fired = loadTimingFired();
   const now = Date.now();
@@ -9507,30 +9439,6 @@ function _timingCheckOne(d, mode, pd, q){
     }
   }
   if(out) return out;   // 반등 캔들 알림을 이번에 쐈으면 같은 순간 중복 알림은 쉰다
-  // 🟨 핵심존(VAH 안착) + 💓 맥박선 봉 마감 확정 → 알림 (확정일 때만 · '돌파 임박'은 알림 없음)
-  if(czConfirmed){
-    const ckey = _timingWatchKey(qq, mk) + '|corezone|' + Number(cz.vah || 0).toFixed(4) + '|' + String(cz.t || '') + '|' + String(cz.tf || '');
-    const clast = Number(fired[ckey] || 0);
-    if(!clast || (now - clast) >= TIMING_COOLDOWN_MS){
-      const cTitle = '🔔 [' + (d.name || qq) + '] 🟨 핵심존 돌파 확정! VAH 위 안착 + 💓 맥박선 초록';
-      const cparts = [];
-      if(cz.tf) cparts.push(String(cz.tf) + ' 마감');
-      cparts.push('몸통 ' + fmtHoldPrice(Number(cz.close || 0), ccy) + '이 VAH ' + fmtHoldPrice(Number(cz.vah || 0), ccy) + ' 위에 안착');
-      cparts.push('💓 맥박선 초록(상승)');
-      cparts.push(_timingModeName(mk) + ' 기준');
-      const cBody = cparts.join(' · ');
-      const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'corezone', ts: now,
-        at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
-        title: cTitle, body: cBody, query: qq, name: d.name || '', mode: mk, label: '핵심존 VAH 돌파',
-        price: cur, target: Number(cz.vah || 0) || null, currency: ccy, why: '핵심존 돌파 확정', corezone: true };
-      fired[ckey] = now;
-      try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
-      try{ pushAlertLog(evt); }catch(_){}
-      try{ notifyAlert(cTitle, cBody); }catch(_){}
-      out = evt;
-    }
-  }
-  if(out) return out;
   // 🎯 타점 도달 (타점 안 + 상승 신호)
   if(!pref.zone || !sig.ok || !cands.length) return null;
   for(const c of cands){
@@ -9666,7 +9574,7 @@ async function renderAlertsView(){
   try{ renderTelegramLinkBox(); }catch(_){}
   try{ updateHeaderAlertUI(); }catch(_){}
   const pref = loadAlertPref();
-  [['zone', 'al-zone'], ['core', 'al-core'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
+  [['zone', 'al-zone'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
     const el = document.getElementById(pair[1]);
     if(el) el.checked = !!pref[pair[0]];
   });
@@ -9845,7 +9753,7 @@ function toggleTheme(){
       else syncPaperPracticePrices();
       if(isJournalVisible) renderTradeJournal();
       else if(isAutoVisible) renderAutoSettingsBox();
-      // 🔔 알림 4종만 — 타점 도달 · 핵심존+맥박선 · 반등 캔들(타이밍 감시) + 내 주문·보유(보유 종목 익절·손절)
+      // 🔔 알림 3종만 — 타점 도달 · 반등 캔들(타이밍 감시) + 내 주문·보유(보유 종목 익절·손절) · 핵심존 알림은 2026-12-29 제거
       try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
       if(bgTick % 2 === 0) checkHoldingAlertsBg();
     }
@@ -9954,7 +9862,7 @@ function _paperHoldAlertOne(pos, d, nowMs){
 
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();
-  if(!pref.orders) return;   // ⚡ 내 주문·보유 알림 체크 (4종 중 하나)
+  if(!pref.orders) return;   // ⚡ 내 주문·보유 알림 체크 (3종 중 하나)
   const holds = getAllHoldings();
   if(!holds.length) return;
   const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);

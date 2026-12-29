@@ -4781,17 +4781,6 @@ function renderHoldSettingsBox(){
           <span style="font-size:13.5px;font-weight:700;color:var(--quiet)">만 원</span>
         </div>
       </div>
-    </div>
-    <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="font-size:14px;font-weight:800">🛡️ 새로 담는 종목 기본 손절·익절</div>
-      </div>
-      <div style="font-size:12.5px;color:var(--quiet);margin-top:6px;line-height:1.5">
-        🔥단타: <strong>${stopModeInfo(getDefaultStopModeFor('day')).icon} ${stopModeInfo(getDefaultStopModeFor('day')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('day')).icon} ${tpModeInfo(getDefaultTpModeFor('day')).short}</strong><br>
-        🌊스윙·🏔️장기: <strong>${stopModeInfo(getDefaultStopModeFor('swing')).icon} ${stopModeInfo(getDefaultStopModeFor('swing')).short}</strong> · <strong>${tpModeInfo(getDefaultTpModeFor('swing')).icon} ${tpModeInfo(getDefaultTpModeFor('swing')).short}</strong><br>
-        새로 담는 종목에 위 방식이 기본으로 들어가요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 종목마다 익절·손절 방식을 바꿀 수 있어요.
-      </div>
-      ${lastData ? `<div style="font-size:12.5px;color:var(--text);margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);line-height:1.5">⭐ <strong>지금 보고 있는 종목(${_escHtml(lastData.name || currentQuery)}) 장세 추천</strong><br>${_escHtml(hyodoRecommendTpSl(lastData, 'day').why)}<br>${_escHtml(hyodoRecommendTpSl(lastData, (currentMode === 'long' || currentMode === 'swing_long') ? 'long' : 'swing').why)}</div>` : ''}
     </div>`;
 }
 

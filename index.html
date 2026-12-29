@@ -681,10 +681,6 @@ body{
           <input type="checkbox" id="al-zone" data-alert-kind="zone" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
         <label class="row-item" style="cursor:pointer">
-          <span class="row-l">🕯️ 바닥 확인<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">타점 안에서 바닥을 잡고 돌리는 캔들 마감</small></span>
-          <input type="checkbox" id="al-rebound" data-alert-kind="rebound" onchange="saveAlertPref()" style="width:20px;height:20px" />
-        </label>
-        <label class="row-item" style="cursor:pointer">
           <span class="row-l">⚡ 내 주문·보유<br><small style="font-size:11.5px;color:var(--quiet);font-weight:600">체결 · 익절/손절 · 대기 자동 취소 · 파동·맥박 하락 전환 정리 · 횡보 길어짐(본절)</small></span>
           <input type="checkbox" id="al-orders" data-alert-kind="orders" onchange="saveAlertPref()" style="width:20px;height:20px" />
         </label>
@@ -3292,7 +3288,7 @@ function renderResult(d){
   renderPlanBox();
   initHoldingBox();
   drawScenarioChart(d.chart, ((d.modes || {})[currentMode] || (d.modes || {}).day || {}).zones, (d.modes || {})[currentMode] || (d.modes || {}).day);
-  // 🔔 알림은 종목 화면을 보는 것만으로 울리지 않는다 — 🔔 알림 켠 종목 + 대기·보유 주문 종목만 3종 규칙으로 감시 (2026-12-29 핵심존 알림 제거)
+  // 🔔 알림은 종목 화면을 보는 것만으로 울리지 않는다 — 🔔 알림 켠 종목 + 대기·보유 주문 종목만 2종 규칙(타점 도달·내 주문·보유)으로 감시 (2026-12-29 핵심존·바닥 확인 알림 제거)
   try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
 }
 
@@ -9083,26 +9079,25 @@ function _tgLinkFormHtml(){
     </div>`;
 }
 
-// 🔔 앱 내 알림 설정 — 딱 3종 (기본 모두 ON · 2026-12-29 🟨 핵심존 알림은 아일비 요청으로 제거)
-//   1) zone 🎯 타점 도달 · 2) rebound 🕯️ 반등 캔들 · 3) orders ⚡ 내 주문·보유
+// 🔔 앱 내 알림 설정 — 딱 2종 (기본 모두 ON · 2026-12-29 아일비 요청으로 🟨 핵심존 → 🕯️ 바닥 확인 알림 차례로 제거)
+//   1) zone 🎯 타점 도달 · 2) orders ⚡ 내 주문·보유
 function loadAlertPref(){
   try{
     const raw = localStorage.getItem('parents_alert_pref');
     if(raw){
       const p = JSON.parse(raw) || {};
-      return { zone: p.zone !== false, rebound: p.rebound !== false, orders: p.orders !== false };
+      return { zone: p.zone !== false, orders: p.orders !== false };
     }
   }catch(_){}
-  return { zone: true, rebound: true, orders: true };
+  return { zone: true, orders: true };
 }
 function _alertOn(kind){
   try{ return !!loadAlertPref()[kind]; }catch(_){ return true; }
 }
 function saveAlertPref(){
   const z = document.getElementById('al-zone')?.checked ?? true;
-  const r = document.getElementById('al-rebound')?.checked ?? true;
   const o = document.getElementById('al-orders')?.checked ?? true;
-  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ zone: z, rebound: r, orders: o })); }catch(_){}
+  try{ localStorage.setItem('parents_alert_pref', JSON.stringify({ zone: z, orders: o })); }catch(_){}
 }
 
 function _parseEventMinutes(ev){
@@ -9418,7 +9413,7 @@ function timingWatchBoxHtml(){
     '<div class="timing-chip-cap">이 종목에서 받을 모드를 골라요 (여러 개 가능 · 기본은 지금 보는 모드)</div>') : '';
   return `<button type="button" id="timing-watch-btn" aria-pressed="${on ? 'true' : 'false'}" data-timing-watch="${on ? 'on' : 'off'}" onclick="toggleTimingWatch()" style="appearance:none;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:13px 10px;margin:0 0 8px;border-radius:14px;cursor:pointer;font:900 16px Pretendard,sans-serif;line-height:1.3;border:2px solid ${bd};background:${bg};color:${col};box-shadow:${on ? '0 2px 10px rgba(0,0,0,.18)' : 'none'}">${label}</button>
     ${chips}
-    <div id="timing-watch-guide" style="font-size:11.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달 · 바닥 확인 캔들 마감을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>
+    <div id="timing-watch-guide" style="font-size:11.5px;color:var(--quiet);margin:0 0 8px;line-height:1.45;text-align:center">켜 두면 이 종목(${mnm}) 타점 도달을 알려드려요 · 대기 주문 종목은 자동으로 감시해요</div>
     ${_timingStatusBoxHtml(lastData, currentMode)}`;
 }
 function loadAlertLog(){
@@ -9566,8 +9561,7 @@ function _timingCheckOne(d, mode, pd, q){
   const mk = _timingNormMode(mode);
   const pref = loadAlertPref();
   const sig = _timingSignalInfo(d, mk);
-  const rb = pref.rebound ? _reboundInfo(d, mk) : null;
-  if(!sig.ok && !rb) return null;
+  if(!sig.ok) return null;
   const cands = _timingCandidates(d, mk, pd);
   const fired = loadTimingFired();
   const now = Date.now();
@@ -9575,32 +9569,6 @@ function _timingCheckOne(d, mode, pd, q){
   const ccy = d.currency || 'KRW';
   const curTxt = fmtHoldPrice(cur, ccy);
   let out = null;
-  // 🕯️ 타점 안 + 거래량 실린 반등 캔들 마감 → 진입 타이밍 알림 발화 (상승 신호가 아직 없어도)
-  if(rb){
-    const rkey = _timingWatchKey(qq, mk) + '|rebound|' + (rb.label || '1차 타점') + '|' + String(rb.t || '') + '|' + String(rb.tf || '');
-    const rlast = Number(fired[rkey] || 0);
-    if(!rlast || (now - rlast) >= TIMING_COOLDOWN_MS){
-      const rTitle = '🔔 [' + (d.name || qq) + '] 지금 ' + (rb.label || '1차 타점') + ' 안 + 바닥 확인 캔들!';
-      const bparts = [];
-      bparts.push((rb.kind_txt || '바닥 확인 캔들') + ' 마감');
-      if(rb.vol_ratio != null) bparts.push('거래량 평균 ' + Number(rb.vol_ratio).toFixed(1) + '배');
-      if(rb.tf) bparts.push(String(rb.tf) + ' 기준');
-      const zp = Number(rb.zone_price || 0);
-      if(zp > 0) bparts.push('타점 ' + fmtHoldPrice(zp, ccy));
-      bparts.push(_timingModeName(mk) + ' 기준');
-      const rBody = bparts.join(' · ');
-      const evt = { id: 'tm_' + now + '_' + Math.floor(Math.random() * 1000), kind: 'timing', ts: now,
-        at: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
-        title: rTitle, body: rBody, query: qq, name: d.name || '', mode: mk, label: rb.label || '1차 타점',
-        price: cur, target: zp || null, currency: ccy, why: rb.kind_txt || '바닥 확인 캔들', rebound: true };
-      fired[rkey] = now;
-      try{ localStorage.setItem(TIMING_FIRED_KEY, JSON.stringify(fired)); }catch(_){}
-      try{ pushAlertLog(evt); }catch(_){}
-      try{ notifyAlert(rTitle, rBody); }catch(_){}
-      out = evt;
-    }
-  }
-  if(out) return out;   // 반등 캔들 알림을 이번에 쐈으면 같은 순간 중복 알림은 쉰다
   // 🎯 타점 도달 (타점 안 + 상승 신호)
   if(!pref.zone || !sig.ok || !cands.length) return null;
   for(const c of cands){
@@ -9736,7 +9704,7 @@ async function renderAlertsView(){
   try{ renderTelegramLinkBox(); }catch(_){}
   try{ updateHeaderAlertUI(); }catch(_){}
   const pref = loadAlertPref();
-  [['zone', 'al-zone'], ['rebound', 'al-rebound'], ['orders', 'al-orders']].forEach(pair => {
+  [['zone', 'al-zone'], ['orders', 'al-orders']].forEach(pair => {
     const el = document.getElementById(pair[1]);
     if(el) el.checked = !!pref[pair[0]];
   });
@@ -9915,7 +9883,7 @@ function toggleTheme(){
       else syncPaperPracticePrices();
       if(isJournalVisible) renderTradeJournal();
       else if(isAutoVisible) renderAutoSettingsBox();
-      // 🔔 알림 3종만 — 타점 도달 · 반등 캔들(타이밍 감시) + 내 주문·보유(보유 종목 익절·손절) · 핵심존 알림은 2026-12-29 제거
+      // 🔔 알림 2종만 — 🎯 타점 도달(타이밍 감시) + ⚡ 내 주문·보유(보유 종목 익절·손절) · 🟨 핵심존·🕯️ 바닥 확인 알림은 2026-12-29 제거
       try{ checkTimingEntryAlerts().catch(() => {}); }catch(_){}
       if(bgTick % 2 === 0) checkHoldingAlertsBg();
     }
@@ -10024,7 +9992,7 @@ function _paperHoldAlertOne(pos, d, nowMs){
 
 async function checkHoldingAlertsBg(){
   const pref = loadAlertPref();
-  if(!pref.orders) return;   // ⚡ 내 주문·보유 알림 체크 (3종 중 하나)
+  if(!pref.orders) return;   // ⚡ 내 주문·보유 알림 체크 (2종 중 하나)
   const holds = getAllHoldings();
   if(!holds.length) return;
   const nkey = 'notified_hold_' + new Date().toISOString().slice(0,13);

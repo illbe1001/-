@@ -8167,7 +8167,7 @@ function chPanel(){
   const inf = _chEl('ch-info-card');
   if(inf){
     if(!A){
-      inf.innerHTML = '<div style="font-size:13px;color:var(--quiet)">추세선·차트 모양·타점 정보를 불러오는 중이에요...</div>';
+      inf.innerHTML = '<div style="font-size:13px;color:var(--quiet)">추세선·차트 모양 정보를 불러오는 중이에요...</div>';
     } else {
       const tlNode = (A.trendlines || {})[mode] || {};
       const tlRows = ['up', 'down'].map(k => {

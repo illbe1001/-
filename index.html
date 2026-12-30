@@ -5153,9 +5153,12 @@ function holdAutoPick(d, o){
     if(!pool.length) pool = base.slice();
     const safePool = pool.filter(r => r.safe);
     if(safePool.length) pool = safePool;
-    // 큰 흐름이 꺾이지 않았으면 — 반등이 와서 본전 위 목표까지 갈 수 있는 기준 먼저
+    // 큰 흐름이 꺾이지 않았으면 — 반등이 와서 본전 위 목표까지 갈 수 있는 기준 먼저.
+    //   단, 손절 기준가가 가장 좋은 기준보다 크게 멀어지는(손해가 훨씬 커지는) 기준은 뺀다.
     if(!big.bigDown){
-      const esc = pool.filter(r => r.nums.tp > 0 && r.nums.tp >= beP);
+      const bestStop = Math.max.apply(null, pool.map(r => Number(r.nums.stop) || 0));
+      const nearBest = pool.filter(r => (Number(r.nums.stop) || 0) >= bestStop * 0.8);
+      const esc = nearBest.filter(r => r.nums.tp > 0 && r.nums.tp >= beP);
       if(esc.length) pool = esc;
     }
     pool.sort((a, b) => (b.nums.stop - a.nums.stop) || (b.nums.tp - a.nums.tp));
@@ -5211,9 +5214,14 @@ function holdEscapeVerdict(pick, o){
       reason: '큰 흐름이 살아 있고 지금 흐름도 올라서고 있어요. 본전까지 ' + needTxt + '만 오르면 돼요.' };
   }
   if(escapeNow){
-    const why = dirDown ? '큰 흐름은 살아 있지만 지금은 힘이 약해요.' : ('본전까지 지금보다 ' + needTxt + ' 더 올라야 해요.');
+    if(dca > 0){
+      return { level: 'mid', tone: 'amber', title: '🟡 시간 두고 물타기하면 본전 노려볼 수 있어요',
+        reason: dirDown ? ('큰 흐름은 살아 있지만 지금은 힘이 약해요. 시간을 두고 반등이 오면 본전(지금보다 ' + needTxt + ')을 노려볼 수 있어요.')
+                      : ('본전까지 지금보다 ' + needTxt + ' 더 올라야 해요. 내려올 때 더 사서 평균을 낮추면 본전 탈출이 빨라져요.') };
+    }
     return { level: 'mid', tone: 'amber', title: '🟡 시간 두고 기다리면 본전 노려볼 수 있어요',
-      reason: why + ' 시간을 두고 반등이 오면 본전을 노려볼 수 있어요.' };
+      reason: dirDown ? '큰 흐름은 살아 있지만 지금은 힘이 약해요. 시간을 두고 반등이 오면 본전을 노려볼 수 있어요.'
+                      : ('본전까지 지금보다 ' + needTxt + ' 더 올라야 해요. 시간을 두고 반등이 오면 본전을 노려볼 수 있어요.') };
   }
   if(dcaEscape){
     return { level: 'mid', tone: 'amber', title: '🟡 시간 두고 물타기하면 본전 노려볼 수 있어요',

@@ -835,15 +835,17 @@ details[open]>.gsum::before{content:"▾ "}
       return Object.assign({}, x, {mark:px, upnl:+upnl.toFixed(4), roe: x.margin>0 ? +(upnl/x.margin*100).toFixed(2) : null});
     });
   }
+  window.__PVLOG = [];
   window.fetch = function(path, opts){
     opts = opts || {}; var method = (opts.method || 'GET').toUpperCase();
+    try { window.__PVLOG.push(method + ' ' + String(path).slice(0, 80)); } catch(e){}
     var s = String(path); var qi = s.indexOf('?'); var p = qi<0 ? s : s.slice(0, qi); var qs = qi<0 ? '' : s.slice(qi+1);
     var q = {}; qs.split('&').forEach(function(kv){ var i = kv.indexOf('='); if (i>0) q[decodeURIComponent(kv.slice(0,i))] = decodeURIComponent(kv.slice(i+1)); });
     var b = null; try{ b = opts.body ? JSON.parse(opts.body) : null; }catch(e){}
     if (p === 'api/load') return resp(LOAD);
     if (p === 'api/health') return resp({ok:true, bybit:{ok:false,msg:''}, okx:{ok:true, ms:5}, data_source:'OKX'});
     if (p === 'api/fx') return resp({ok:true, usdkrw:1380});
-    if (p === 'api/analyze'){ var k = 'an_' + q.symbol + '_' + q.mode + '_' + q.tf; return F[k] ? resp(F[k]) : err({ok:false, error:'no fixture'}); }
+    if (p === 'api/analyze'){ var k = 'an_' + q.symbol + '_' + q.mode + '_' + q.tf; try { window.__PVLOG.push('-> ' + k + ' ' + (F[k] ? 'hit' : 'miss')); } catch(e){} return F[k] ? resp(F[k]) : err({ok:false, error:'no fixture ' + k}); }
     if (p === 'api/price'){
       var out = {}; String(q.symbols || 'BTCUSDT').split(',').forEach(function(sm){
         var bb = sm.replace(/USDT$/, '');

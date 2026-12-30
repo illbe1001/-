@@ -6508,6 +6508,19 @@ function switchPickSub(sub){
   else renderPicks();
 }
 
+// 📋 추천 카드 근거 요약 — '[N개 겹침]' + 핵심 상승 근거 최대 3개만 (주의·경고·김치·저시총 같은 중복 꼬리표는 뺀다) · 2026-12-30
+function _pickMetaShort(meta){
+  const s = String(meta || '');
+  const m = s.match(/^\[(\d+)개 겹침\]\s*/);
+  const head = m ? ('[' + m[1] + '개 겹침] ') : '';
+  const body = m ? s.slice(m[0].length) : s;
+  const parts = body.split(/\s+·\s+/).map(x => x.trim()).filter(t => t && !/김치|저시총/.test(t));
+  const warnRe = /주의|위험|경고|꺾임|과열|횡보|약함|이탈|없는 반등|아래 눌림|역배열|하락다이버|와리가리|데이터 부족/;
+  const good = parts.filter(t => !warnRe.test(t));
+  const pick = (good.length ? good : parts).slice(0, 3);
+  return head + pick.join(' · ');
+}
+
 function renderPicks(){
   if(!picksCache || !picksCache[currentPickSub]) return;
   const subData = picksCache[currentPickSub];
@@ -6546,18 +6559,13 @@ function renderPicks(){
           const pickExBadgeHtml = pickExBadge ? `<span class="race-badge ${pickExBadge.indexOf('빗썸')>=0?'ex-bt':'ex'}" style="margin-left:2px">${pickExBadge}</span>` : '';
           const pickKimchiHtml = it.is_kimchi ? `<span class="risk-badge kimchi" title="${it.kimchi_note || '국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요'}">🌶️ 김치</span>` : '';
           const pickMcapHtml = it.mcap_level ? `<span class="risk-badge ${it.mcap_level==='ultra'?'ultra':'low'}" title="${it.mcap_badge || ''}">${it.mcap_level==='ultra' ? '🚨 초저시총' : '⚠️ 저시총'}</span>` : '';
-          const pickRiskLineParts = [];
-          if(it.is_kimchi) pickRiskLineParts.push('🌶️ 김치: 국내 거래소 비중이 높은 코인이라 급등락·세력 장난이 심해요');
-          if(it.mcap_badge) pickRiskLineParts.push(it.mcap_badge);
-          const pickRiskLine = pickRiskLineParts.length ? `<div style="font-size:calc(var(--fs)*15.5px);font-weight:800;color:${it.mcap_level==='ultra'?'var(--red)':'var(--amber)'};margin-top:4px;line-height:1.4">${pickRiskLineParts.join('<br>')}</div>` : '';
           const stColor = it.status_code==='now' ? 'var(--green)' : (it.status_code==='late' ? 'var(--red)' : 'var(--amber)');
           const statusLine = it.status_txt ? `<div style="font-size:calc(var(--fs)*16px);font-weight:800;color:${stColor};margin-top:4px">${it.status_txt}</div>` : '';
           return `<div class="pick-row"><button class="pick-btn" onclick="openFromPick('${it.query}','${kind}')">
             <div style="min-width:0;flex:1">
               <div style="font-size:calc(var(--fs)*18.5px);font-weight:800;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span>${rk} · ${it.name}</span>${pickExBadgeHtml}${pickKimchiHtml}${pickMcapHtml}${probBadge}</div>
               ${statusLine}
-              ${pickRiskLine}
-              <div style="font-size:calc(var(--fs)*16px);color:var(--quiet);margin-top:4px;line-height:1.35">${it.meta}</div>
+              <div style="font-size:calc(var(--fs)*16px);color:var(--quiet);margin-top:4px;line-height:1.35">${_escHtml(_pickMetaShort(it.meta))}</div>
             </div>
             <div style="text-align:right;flex-shrink:0">
               <div style="font-size:calc(var(--fs)*17.5px);font-weight:800">${it.price_txt}</div>
@@ -8824,7 +8832,7 @@ function chApplyRows(){
   CH.rows = CH.rowsRaw.map(r => [r[0], r[1]*m, r[2]*m, r[3]*m, r[4]*m, r[5]]);
 }
 
-let _chDragging = false, _chStartX = 0, _chStartOff = 0;
+let _chDragging = false, _chStartX = 0, _chStartOff = 0, _chLiveBusy = false, _chLiveAt = 0;
 function chartIdxFromX(clientX){
   const wrap = _chEl('ch-main'); if(!wrap) return 0;
   const r = wrap.getBoundingClientRect();
@@ -8855,7 +8863,14 @@ function chartIdxFromX(clientX){
     CH.crossIdx = chartIdxFromX(e.clientX);
     chRender();
   });
-  window.addEventListener('pointerup', function(){ _chDragging = false; });
+  window.addEventListener('pointerup', function(){
+    _chDragging = false;
+    // 드래그하는 동안 받아 둔 실시간 마지막 캔들이 있으면 손을 떼자마자 바로 그린다 (2026-12-30)
+    if(_chLiveAt && (Date.now() - _chLiveAt) < 15000){
+      const v = document.getElementById('view-chart');
+      if(v && !v.classList.contains('hidden')) chRender();
+    }
+  });
   window.addEventListener('resize', function(){
     const v = document.getElementById('view-chart');
     if(v && !v.classList.contains('hidden')) chRender();
@@ -9102,6 +9117,68 @@ function chLiveTick(){
       }catch(_){}
     }, 1000);
   }catch(_){}
+})();
+
+// ⚡ 차트 탭 실시간 마지막 캔들 (2026-12-30) — 5초마다 가벼운 시세(api/price)로 지금 봉의 고가·저가·종가를 갱신
+//    · 모든 시간봉(5분·15분·1시간·4시간·일·주·월봉) 공통 — CH.rows 마지막 봉의 c·h·l 만 바꾸고 캔버스·우측 현재가 라벨·봉 마감 카운트다운을 바로 다시 그린다
+//    · 원화·달러 기준이 섞이지 않게 응답 currency 가 CH.cur 와 같을 때만 반영
+//    · 손가락으로 드래그하는 중(_chDragging)에는 다시 그리지 않고, 봉이 막 마감되면 옛 봉을 건드리지 않고 새 차트를 불러온다
+function _chMarkBarClose(){
+  const lastT = (CH.rowsRaw && CH.rowsRaw.length) ? String(CH.rowsRaw[CH.rowsRaw.length - 1][0] || '') : '';
+  const key = String(CH.q || '').toUpperCase() + '|' + String(CH.tf || '') + '|' + lastT;
+  if(key === CH._liveBarKey && CH._liveCloseAt) return;
+  CH._liveBarKey = key; CH._liveCloseAt = _chLiveNextClose(Date.now()); CH._liveBoundaryTries = 0;
+}
+function chLiveApplyPrice(price, currency){
+  const p = Number(price);
+  if(!(p > 0) || !isFinite(p)) return false;
+  if(currency && CH.cur && String(currency) !== String(CH.cur)) return false;   // 원화·달러 기준이 다르면 섞지 않는다
+  if(!CH.rows || !CH.rows.length) return false;
+  const m = (CH.mult && isFinite(CH.mult) && CH.mult > 0) ? CH.mult : 1;
+  const r = CH.rows[CH.rows.length - 1];
+  r[2] = Math.max(Number(r[2]) || p, p);
+  r[3] = Math.min(Number(r[3]) || p, p);
+  r[4] = p;
+  if(CH.rowsRaw && CH.rowsRaw.length === CH.rows.length){
+    const rr = CH.rowsRaw[CH.rowsRaw.length - 1];
+    rr[2] = Math.max(Number(rr[2]) || p / m, p / m);
+    rr[3] = Math.min(Number(rr[3]) || p / m, p / m);
+    rr[4] = p / m;
+  }
+  return true;
+}
+async function chLiveRefresh(){
+  try{
+    const vc = document.getElementById('view-chart');
+    if(!vc || vc.classList.contains('hidden') || document.hidden) return;
+    if(_chLiveBusy || CH.loading || !CH.rows.length || !CH.ind) return;
+    const q = String(CH.q || '').trim();
+    if(!q) return;
+    const now = Date.now();
+    if(CH._liveCloseAt && now >= CH._liveCloseAt){
+      // 봉이 막 마감돼 새 봉 차례 — 옛 봉은 건드리지 않고 새 차트를 불러온다 (10초 간격 · 최대 6번)
+      if((CH._liveBoundaryTries || 0) < 6 && (now - (CH._liveBoundaryLoadAt || 0)) >= 10000){
+        CH._liveBoundaryLoadAt = now; CH._liveBoundaryTries = (CH._liveBoundaryTries || 0) + 1;
+        chartLoad(false);
+      }
+      return;
+    }
+    _chLiveBusy = true;
+    let j = null;
+    try{ j = await (await fetch('api/price?q=' + encodeURIComponent(q))).json(); }catch(_){ j = null; }
+    _chLiveBusy = false;
+    if(!j || !j.ok || !(Number(j.price) > 0)) return;
+    if(String(CH.q || '').trim() !== q) return;
+    if(!chLiveApplyPrice(Number(j.price), j.currency || '')) return;
+    _chLiveAt = Date.now();
+    if(_chDragging) return;
+    chRender();
+    const pxEl = document.querySelector('#ch-subtitle .ch-sym-px');
+    if(pxEl) pxEl.textContent = chFmtP(CH.rows[CH.rows.length - 1][4]);
+  }catch(_){ _chLiveBusy = false; }
+}
+(function(){
+  try{ setInterval(function(){ chLiveRefresh(); }, 5000); }catch(_){}
 })();
 
 function chartSetTf(tf){
@@ -9392,6 +9469,7 @@ async function chartLoad(force){
     CH.rowsRaw = d.rows;
     CH.mult = (CH.analysis && CH.anq === q.toUpperCase() && CH.analysis.mult) ? CH.analysis.mult : (d.mult || 1);
     CH.tf = d.tf || tf;
+    _chMarkBarClose();
     chApplyRows(); chCompute(); chRender(); chPanel();
     if(CH.kind === 'stock' && CH.cur === 'KRW') chartLoadKrFlow(q, seq);
     else { CH.kr = null; chRenderSupply(); }

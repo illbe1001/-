@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hyodo 390 preview d</title>
+<style>html,body{margin:0;padding:0;background:#0b0e12;overflow:hidden}#wrap{width:390px;height:9000px;border:0;display:block;margin:0}</style>
+</head><body><iframe id="wrap"></iframe>
+<script>
+var off = parseInt((location.hash || '').replace('#',''), 10) || 0;
+var w = document.getElementById('wrap');
+w.style.marginTop = (-off) + 'px';
+w.src = 'https://hyodotajeom.onrender.com/?v=' + Date.now();
+</script>
+</body></html>

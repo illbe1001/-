@@ -1618,6 +1618,34 @@ function _semiRecEntryOpt(mode){
   if(/^split/.test(raw)) return 'split';
   return 't1';
 }
+// 1️⃣ 타점 고르기 — 2026-12-30: 타점(1·2차) 줄 바로 아래로 이동 · 1차 / 2차 / 분할매수 버튼을 타점 보자마자 누르게
+function renderSemiEntryPickerHtml(){
+  if(!lastData || !currentQuery) return '';
+  const mode = currentMode;
+  const semi = loadSemiOrder();
+  const currency = lastData.currency || 'KRW';
+  const opt = _semiEntryOpt(semi, mode);
+  const tiersAll = _semiTierPrices(mode);
+  const isShort = buyModeClass(mode) === 'short';
+  const optDefs = [
+    { id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' },
+    { id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' },
+    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' }
+  ];
+  const recEntryOpt = _semiRecEntryOpt(mode);
+  const optBtns = optDefs.map(o => {
+    const on = opt === o.id;
+    const isRec = o.id === recEntryOpt;
+    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 4px;min-height:66px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
+      <span style="font-size:calc(var(--fs)*16.5px);font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;white-space:normal;word-break:keep-all">${o.label}${_recBadge(isRec, 'calc(var(--fs)*15px)')}</span>
+      <span style="font-size:calc(var(--fs)*16px);font-weight:700;line-height:1.25;opacity:.82;white-space:normal">${o.sub}</span>
+    </button>`;
+  }).join('');
+  return `<div id="semi-step1" style="margin-top:9px;padding:12px 12px;border-radius:14px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
+      <div style="font-size:calc(var(--fs)*18px);font-weight:900;margin-bottom:8px;line-height:1.35">1️⃣ 타점 고르기 <span style="font-size:calc(var(--fs)*15.5px);font-weight:700;color:var(--quiet)">· ${_semiModeLabel(mode)} 기준 · 누르면 아래 주문에 바로 반영</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${optBtns}</div>
+    </div>`;
+}
 function renderSemiOrderHtml(){
   if(!lastData || !currentQuery) return '';
   const mode = currentMode;
@@ -1628,7 +1656,6 @@ function renderSemiOrderHtml(){
   const currency = lastData.currency || 'KRW';
   const opt = _semiEntryOpt(semi, mode);
   const alloc = computeBuyAlloc(mode, opt);
-  const tiersAll = _semiTierPrices(mode);
   const orderTiers = _semiOrderTiers(mode, opt);
   const allocs = _semiAllocs(alloc, orderTiers);
   const isShort = buyModeClass(mode) === 'short';
@@ -1647,22 +1674,7 @@ function renderSemiOrderHtml(){
     fixed: '처음 정한 손절가는 그대로 두고 올리지 않아요.'
   };
 
-  // 1️⃣ 타점 고르기 — 2026-12-28: ⚡ 현재가 버튼 제거(직접 매수는 아래 💼 직접 샀어요 체크) → 1차 · 2차 · 분할 3개
-  const optDefs = [
-    { id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' },
-    { id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' },
-    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' }
-  ];
-  const recEntryOpt = _semiRecEntryOpt(mode);
-  const optBtns = optDefs.map(o => {
-    const on = opt === o.id;
-    const isRec = o.id === recEntryOpt;
-    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 4px;min-height:66px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
-      <span style="font-size:calc(var(--fs)*16.5px);font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;white-space:normal;word-break:keep-all">${o.label}${_recBadge(isRec, 'calc(var(--fs)*15px)')}</span>
-      <span style="font-size:calc(var(--fs)*16px);font-weight:700;line-height:1.25;opacity:.82;white-space:normal">${o.sub}</span>
-    </button>`;
-  }).join('');
-
+  // 1️⃣ 타점 고르기 버튼은 타점 줄 바로 아래 renderSemiEntryPickerHtml() 로 이동 (2026-12-30)
   // 2️⃣ 금액 정하기 — 💰 금액(만 원) ↔ 📊 몇 주(수량) 전환 · 금액은 30·50·100·200만 / 수량은 빠른 칩 + 직접 입력 → 예상 총 금액 자동 계산
   const buyUnit = (cfg.unit === 'qty') ? 'qty' : 'amt';
   const qtyVal = Math.max(0, Number(cfg.qty) || 0);
@@ -1765,12 +1777,7 @@ function renderSemiOrderHtml(){
         <div class="sec-title" style="margin:0">⚡ 반자동 주문</div>
         <span class="badge b-warn" style="font-size:calc(var(--fs)*16.5px);padding:4px 9px">서버 연결 전 · 모의 연습 가능</span>
       </div>
-      <div style="font-size:calc(var(--fs)*17.5px);color:var(--quiet);line-height:1.5;margin-top:4px">타점 고르고 → 금액(또는 수량) 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
-
-      <div id="semi-step1" style="${stepBox}">
-        <div style="font-size:calc(var(--fs)*19px);font-weight:900;margin-bottom:8px">1️⃣ 타점 고르기 <span style="font-size:calc(var(--fs)*16.5px);font-weight:700;color:var(--quiet)">· ${_semiModeLabel(mode)} 기준</span></div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${optBtns}</div>
-      </div>
+      <div style="font-size:calc(var(--fs)*17.5px);color:var(--quiet);line-height:1.5;margin-top:4px">위 1️⃣ 타점 고르고 → 금액(또는 수량) 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
 
       <div id="semi-step2" style="${stepBox}">
         <div style="font-size:calc(var(--fs)*19px);font-weight:900;margin-bottom:8px">2️⃣ 금액 정하기</div>
@@ -2338,13 +2345,16 @@ function renderPlanBox(){
       <div class="row-list">
         <div class="row-item"><span class="row-l">${entryLbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.entry)}</span></div>
         ${buy2Row}
+      </div>
+      ${renderSemiEntryPickerHtml()}
+      <div class="row-list" style="margin-top:9px">
         ${stopRows}
         <div class="row-item"><span class="row-l">익절 목표가${_recBadge(rec && rec.tp === 'tp1')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
       </div>
+      ${timeHtml}
       ${_planRecNoteHtml(m)}
       ${hasBuy2 ? _twoStopNoteHtml() : ''}
-      ${_planFlowNoteHtml(m)}
-      ${timeHtml}`;
+      ${_planFlowNoteHtml(m)}`;
   } else {
     const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
     const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
@@ -2368,15 +2378,18 @@ function renderPlanBox(){
         <div class="row-item"><span class="row-l">${buy1Lbl}${_recBadge(rec && rec.buy === 'buy1')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy1)}</span></div>
         <div class="row-item"><span class="row-l">${buy2Lbl}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.buy2)}</span></div>
         ${buy3Html}
+      </div>
+      ${renderSemiEntryPickerHtml()}
+      <div class="row-list" style="margin-top:9px">
         ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
          <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>`}
       </div>
-      ${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin:0 0 8px;line-height:1.45">${lastData.rule_note}</div>` : ''}
+      ${scHtml}
+      ${timeHtml}
+      ${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin:8px 0 0;line-height:1.45">${lastData.rule_note}</div>` : ''}
       ${_planRecNoteHtml(m)}
       ${m.stop1 ? _twoStopNoteHtml() : ''}
-      ${_planFlowNoteHtml(m)}
-      ${scHtml}
-      ${timeHtml}`;
+      ${_planFlowNoteHtml(m)}`;
   }
 
   box.innerHTML += renderSemiOrderHtml();

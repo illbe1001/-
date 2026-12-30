@@ -7083,7 +7083,7 @@ function renderPaper(){
     const inp = $('#paperBalInput');
     await applyPaperBalance(inp ? inp.value : '');
   }));
-  bindPatternCard();
+  bindPatternCard('paper');
 }
 
 /* ── 매매일지 탭 ─────────────────────────────────────────────────────── */
@@ -7266,30 +7266,38 @@ function patternBodyHtml(P){
   return out.join('');
 }
 function patternCardHtml(srcKind){
+  const sfx = (srcKind === 'paper') ? 'P' : '';   // 모의 탭 카드와 일지 탭 카드가 DOM에 같이 있어도 id가 겹치지 않게 (paper → patCardP 등)
   const loaded = !!(S.journal || S._patTried || (srcKind === 'paper' && S.paper && Array.isArray(S.paper.fills)));
   const T = loaded ? patTrades(srcKind) : [];
   const P = patternCalc(T);
   const open = patIsOpen();
-  const sub = P.n ? ('<span class="card-sub" id="patCore">' + esc(patternCoreAdvice(P)) + '</span>')
-    : ('<span class="card-sub" id="patCore">' + (loaded ? '기록 0건' : '불러오는 중…') + '</span>');
-  const brake = P.lossBrake ? `<div class="warnbox" id="patLossBrake" style="margin-bottom:8px">🛑 오늘 손실 한도 도달 — 내일까지 쉬어 가는 게 좋아요 <span class="tiny faint">(오늘 ${fmtNum(P.todayPnl)} USDT${P.balance > 0 ? ' · 계좌의 ' + (P.todayPnl / P.balance * 100).toFixed(1) + '%' : ''} · 한도 -10%)</span></div>` : '';
+  const sub = P.n ? ('<span class="card-sub" id="patCore' + sfx + '">' + esc(patternCoreAdvice(P)) + '</span>')
+    : ('<span class="card-sub" id="patCore' + sfx + '">' + (loaded ? '기록 0건' : '불러오는 중…') + '</span>');
+  const brake = P.lossBrake ? `<div class="warnbox" id="patLossBrake${sfx}" style="margin-bottom:8px">🛑 오늘 손실 한도 도달 — 내일까지 쉬어 가는 게 좋아요 <span class="tiny faint">(오늘 ${fmtNum(P.todayPnl)} USDT${P.balance > 0 ? ' · 계좌의 ' + (P.todayPnl / P.balance * 100).toFixed(1) + '%' : ''} · 한도 -10%)</span></div>` : '';
   const body = !loaded ? '<div class="patline faint">거래 기록을 불러오는 중…</div>'
     : (!P.n ? '<div class="patline faint">거래 기록이 쌓이면 승률·손익비·패턴을 자동으로 분석해 드려요</div>' : patternBodyHtml(P));
-  return `<div class="card" id="patCard" data-pat-src="${srcKind}">
+  return `<div class="card" id="patCard${sfx}" data-pat-src="${srcKind}">
       ${brake}
-      <button type="button" class="moodh" id="patToggle" aria-expanded="${open ? 'true' : 'false'}" aria-controls="patBody"><span class="card-t">📊 내 매매 패턴 분석</span><span class="moodh-r">${sub}<span class="mood-caret" id="patCaret">${open ? '▴' : '▾'}</span></span></button>
-      <div class="moodbody" id="patBody"${open ? '' : ' style="display:none"'}>${body}</div>
+      <button type="button" class="moodh" id="patToggle${sfx}" aria-expanded="${open ? 'true' : 'false'}" aria-controls="patBody${sfx}"><span class="card-t">📊 내 매매 패턴 분석</span><span class="moodh-r">${sub}<span class="mood-caret" id="patCaret${sfx}">${open ? '▴' : '▾'}</span></span></button>
+      <div class="moodbody" id="patBody${sfx}"${open ? '' : ' style="display:none"'}>${body}</div>
     </div>`;
 }
-function bindPatternCard(){
-  const tg = $('#patToggle'); if (!tg) return;
+function bindPatternCard(srcKind){
+  const sfx = (srcKind === 'paper') ? 'P' : '';
+  const tg = $('#patToggle' + sfx); if (!tg) return;
   tg.addEventListener('click', () => {
     const nxt = !patIsOpen();
     try { localStorage.setItem(PAT_OPEN_KEY, nxt ? '1' : '0'); } catch(e){}
-    const b = $('#patBody'), c = $('#patCaret');
+    const b = $('#patBody' + sfx), c = $('#patCaret' + sfx);
     if (b) b.style.display = nxt ? '' : 'none';
     if (c) c.textContent = nxt ? '▴' : '▾';
     tg.setAttribute('aria-expanded', nxt ? 'true' : 'false');
+    /* 같은 카드가 일지 탭·모의 탭 양쪽에 있으니 반대쪽 카드도 같은 상태로 맞춰 둔다 */
+    const osfx = sfx ? '' : 'P';
+    const ob = $('#patBody' + osfx), oc = $('#patCaret' + osfx), ot = $('#patToggle' + osfx);
+    if (ob) ob.style.display = nxt ? '' : 'none';
+    if (oc) oc.textContent = nxt ? '▴' : '▾';
+    if (ot) ot.setAttribute('aria-expanded', nxt ? 'true' : 'false');
   });
 }
 /* 모의 탭엔 일지 데이터가 없을 수 있어 — 이미 불러온 기록이 있으면 그대로 쓰고, 없을 때만 한 번 불러온다 */
@@ -7489,7 +7497,7 @@ function renderJournal(){
     toast('⚠️ 한 번 더 누르면 매매일지 기록이 모두 지워져요', 'down');
     setTimeout(() => { if (S.journalClearAt === now){ S.journalClearAt = 0; if (S.tab === 'journal' && S.journal) renderJournal(); } }, 4000);
   });
-  bindPatternCard();
+  bindPatternCard('journal');
 }
 function _journalFind(eid){
   return (((S.journal && S.journal.items) || []).find(x => (x.eid === eid) || (x.id === eid && x.src === 'manual'))) || null;

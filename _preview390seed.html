@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hyodo 390 seeded preview</title>
+<style>html,body{margin:0;padding:0;background:#0b0e12;overflow:hidden}#wrap{width:390px;height:12000px;border:0;display:block;margin:0}</style>
+</head><body><iframe id="wrap"></iframe>
+<script>
+var q = location.search || '';
+var m = q.match(/off=(\d+)/);
+var off = parseInt((m && m[1]) || 0, 10) || 0;
+var w = document.getElementById('wrap');
+w.style.marginTop = (-off) + 'px';
+fetch('https://raw.githubusercontent.com/illbe1001/-/main/index.html', {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(html){
+  w.onload = function(){
+    try{
+      var fw = w.contentWindow;
+      var today = fw._paperDateKey();
+      var now = Date.now();
+      var closed = [
+        {name:'이더리움', query:'ETH', mode:'day', modeLabel:'🔥 단타', reason:'자동 익절', entry:4120000, exit:4198000, currency:'KRW', alloc:1000000, retPct:1.8, pnl:17200, entryHour:10, entryTime:'12/30 09:20', closedAt:'12/30 10:05', closedDate:today, closedTs:now-3000},
+        {name:'리플', query:'XRP', mode:'swing', modeLabel:'🌊 스윙', reason:'자동 손절', entry:3120, exit:3005, currency:'KRW', alloc:1000000, retPct:-3.8, pnl:-39000, entryHour:22, entryTime:'12/29 21:00', closedAt:'12/30 09:00', closedDate:today, closedTs:now-2000},
+        {name:'비트코인', query:'BTC', mode:'long', modeLabel:'🏦 장기', reason:'수동 매도', entry:128000000, exit:134000000, currency:'KRW', alloc:1000000, retPct:4.5, pnl:43800, entryHour:14, entryTime:'12/20 13:00', closedAt:'12/30 11:00', closedDate:today, closedTs:now-1000}
+      ];
+      fw.localStorage.setItem('hyodo_paper_v1', JSON.stringify({seed:10000000, cash:10000000, pending:[], open:[], closed:closed, missed:[]}));
+      fw.switchCat('paper');
+      fw.renderPaperJournal();
+    }catch(e){ document.title = 'ERR ' + e.message; }
+  };
+  w.srcdoc = html;
+});
+</script></body></html>

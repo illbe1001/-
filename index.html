@@ -1400,39 +1400,42 @@ function getSessionTimeHint(kind, q){
 }
 
 function _buyTiers(mode, data){
+  // 2026-12-30: 실제 데이터에 있는 타점만 센다(2차까지만 있으면 2개 50%·50%, 3차까지 있으면 3개 40%·30%·30%)
   const D = data || lastData;
   const m = mode || currentMode;
-  const z = (D && D.modes && D.modes[m] && D.modes[m].zones) || {};
+  const _md = (D && D.modes) ? (D.modes[m] || (buyModeClass(m) === 'short' ? (D.modes.day || D.modes.scalp) : (D.modes.long || D.modes.swing_long || D.modes.swing))) : null;
+  const z = (_md && _md.zones) || {};
   if(buyModeClass(m) === 'short'){
     const eMax = Number(z.entry_max || z.entry || 0);
     const eMid = Number(z.entry || eMax);
-    const eMin = Number(z.entry_min || eMid);
-    return [
-      { tier: 1, price: eMax, weight: 0.5, label: '상단' },
-      { tier: 2, price: (eMin > 0 && eMin < eMax) ? eMin : eMid * 0.994, weight: 0.5, label: '하단' },
+    const eMinRaw = Number(z.buy2 || z.entry_min || 0);
+    const t1 = eMax > 0 ? eMax : (eMid > 0 ? eMid : Number(D && D.price_display || 0));
+    const t2 = (eMinRaw > 0 && eMinRaw < t1) ? eMinRaw : 0;
+    if(t1 > 0 && t2 > 0) return [
+      { tier: 1, price: t1, weight: 0.5, label: '상단' },
+      { tier: 2, price: t2, weight: 0.5, label: '하단' },
     ];
+    if(t1 > 0) return [{ tier: 1, price: t1, weight: 1, label: '상단' }];
+    return [];
   }
-  const b1 = Number(z.buy1 || 0), b2 = Number(z.buy2 || 0);
-  if(b1 > 0 && b2 > 0){
-    let b3 = Number(z.buy3 || 0);
-    if(!(b3 > 0)){
-      const stp = Number(z.stop || 0);
-      b3 = b2 * 0.97;
-      if(stp > 0) b3 = Math.max(b3, stp * 1.02);
-      if(b3 >= b2) b3 = b2 * 0.97;
-    }
-    return [
+  const b1 = Number(z.buy1 || 0), b2 = Number(z.buy2 || 0), b3 = Number(z.buy3 || 0);
+  if(b1 > 0 && b2 > 0 && b2 < b1){
+    if(b3 > 0 && b3 < b2) return [
       { tier: 1, price: b1, weight: 0.4, label: '1차' },
       { tier: 2, price: b2, weight: 0.3, label: '2차' },
       { tier: 3, price: b3, weight: 0.3, label: '3차' },
     ];
+    return [
+      { tier: 1, price: b1, weight: 0.5, label: '1차' },
+      { tier: 2, price: b2, weight: 0.5, label: '2차' },
+    ];
   }
+  if(b1 > 0) return [{ tier: 1, price: b1, weight: 1, label: '1차' }];
   // 매수존 데이터가 없으면 현재가 기준 -3%, -6%
   const cur = Number(D && D.price_display || 0);
   return [
-    { tier: 1, price: cur * 0.97, weight: 0.4, label: '1차' },
-    { tier: 2, price: cur * 0.94, weight: 0.3, label: '2차' },
-    { tier: 3, price: cur * 0.91, weight: 0.3, label: '3차' },
+    { tier: 1, price: cur * 0.97, weight: 0.5, label: '1차' },
+    { tier: 2, price: cur * 0.94, weight: 0.5, label: '2차' },
   ];
 }
 // ── ⚡ 반자동 주문 — 타점 고르기 → 금액 정하기 → 익절·손절 체크 → 주문 실행 ──
@@ -1452,7 +1455,7 @@ function loadSemiOrder(){
       // 2026-12-28: 1️⃣ 타점 고르기에서 '⚡ 현재가' 버튼 제거 → 옛 저장값 now 는 tp1(1차 타점)로 폴백
       const e = (p.entry === 'now') ? 't1' : p.entry;
       return {
-        entry: ['t1','t2','split'].includes(e) ? e : '',
+        entry: ['t1','t2','t3','split','split2','split3'].includes(e) ? e : '',
         tp: normTpMode(p.tp, ''),
         sl: normSlMode(p.sl, '')
       };
@@ -1476,13 +1479,30 @@ function saveSemiOrder(patch){
   }
   if(lastData) renderPlanBox();
 }
+function _semiNormEntry(opt, n){
+  // 2026-12-30: 실제 타점 개수(n)에 맞춰 고른 값을 정리한다. 옛 'split' 은 3차가 있으면 split3, 2차까지만 있으면 split2.
+  if(opt === 'split') opt = (n >= 3) ? 'split3' : ((n >= 2) ? 'split2' : 't1');
+  if(opt === 'split3' && n < 3) opt = (n >= 2) ? 'split2' : 't1';
+  if(opt === 'split2' && n < 2) opt = 't1';
+  if(opt === 't3' && n < 3) opt = (n >= 2) ? 't2' : 't1';
+  if(opt === 't2' && n < 2) opt = 't1';
+  return ['t1','t2','t3','split2','split3'].includes(opt) ? opt : 't1';
+}
+function _semiOptLabel(opt){
+  if(opt === 't2') return '🎯 2차 타점';
+  if(opt === 't3') return '🎯 3차 타점';
+  if(opt === 'split2') return '✂️ 1+2차 분할';
+  if(opt === 'split3' || opt === 'split') return '✂️ 1+2+3차 분할';
+  return '🎯 1차 타점';
+}
 function _semiEntryOpt(semi, mode){
   // 2026-12-28: 기본 선택은 ⭐ 추천 배지가 붙은 타점 (예: rec.buy === 'buy2' → 2차 타점).
   //             이 종목·이 모드에서 방금 직접 고른 타점이 있으면 그 선택을 따른다.
   const sc = _semiScopeLoad();
+  const n = _semiTierPrices(mode).length;
   const e = (semi && semi.entry === 'now') ? 't1' : (semi && semi.entry);
-  if(['t1','t2','split'].includes(e) && sc && sc.for === _semiEntryFor(mode)) return e;
-  return _semiRecEntryOpt(mode);
+  if(['t1','t2','t3','split','split2','split3'].includes(e) && sc && sc.for === _semiEntryFor(mode)) return _semiNormEntry(e, n);
+  return _semiNormEntry(_semiRecEntryOpt(mode), n);
 }
 function _semiModeLabel(mode){
   if(mode === 'day_fast') return '⚡ 빠른 단타';
@@ -1492,17 +1512,6 @@ function _semiModeLabel(mode){
 }
 function _semiTierPrices(mode, data){
   const D = data || lastData;
-  const m = (D && D.modes && D.modes[mode]) || {};
-  const z = m.zones || {};
-  const cur = Number(D && D.price_display || 0);
-  if(buyModeClass(mode) === 'short'){
-    const t1 = Number(z.entry_max || z.entry || 0) || cur;
-    const t2 = Number(z.buy2 || z.entry_min || 0) || (t1 > 0 ? t1 * 0.994 : cur * 0.994);
-    return [
-      { tier: 1, price: t1, weight: 0.5, label: '1차 타점' },
-      { tier: 2, price: t2, weight: 0.5, label: '2차 타점' }
-    ];
-  }
   const tiers = _buyTiers(mode, D);
   return tiers.map(t => ({ tier: t.tier, price: Number(t.price) || 0, weight: t.weight, label: t.tier === 1 ? '1차 타점' : (t.tier === 2 ? '2차 타점' : '3차 타점') }));
 }
@@ -1510,10 +1519,16 @@ function _semiOrderTiers(mode, opt, data){
   const D = data || lastData;
   const cur = Number(D && D.price_display || 0);
   const all = _semiTierPrices(mode, D);
+  const one = (idx, label) => [{ tier: 0, price: all[idx] ? all[idx].price : 0, weight: 1, label: label }];
   if(opt === 'now') return [{ tier: 0, price: cur, weight: 1, label: '현재가' }];
-  if(opt === 't2') return [{ tier: 0, price: all[1] ? all[1].price : 0, weight: 1, label: '2차 타점' }];
-  if(opt === 'split') return all.map(t => ({ tier: t.tier, price: t.price, weight: t.weight, label: t.label }));
-  return [{ tier: 0, price: all[0] ? all[0].price : 0, weight: 1, label: '1차 타점' }];
+  if(opt === 't3') return all.length >= 3 ? one(2, '3차 타점') : one(all.length >= 2 ? 1 : 0, all.length >= 2 ? '2차 타점' : '1차 타점');
+  if(opt === 't2') return all.length >= 2 ? one(1, '2차 타점') : one(0, '1차 타점');
+  if(opt === 'split3' || opt === 'split'){
+    if(all.length >= 3) return all.slice(0, 3).map((t, i) => ({ tier: t.tier, price: t.price, weight: [0.4, 0.3, 0.3][i], label: t.label }));
+    if(all.length === 2) return all.map(t => ({ tier: t.tier, price: t.price, weight: 0.5, label: t.label }));
+  }
+  if(opt === 'split2' && all.length >= 2) return all.slice(0, 2).map(t => ({ tier: t.tier, price: t.price, weight: 0.5, label: t.label }));
+  return one(0, '1차 타점');
 }
 function _semiOrderTargets(mode, opt, data){
   const D = data || lastData;
@@ -1522,7 +1537,8 @@ function _semiOrderTargets(mode, opt, data){
   const cur = Number(D && D.price_display || 0);
   let stop = 0, tp = 0, tp2 = 0;
   if(buyModeClass(mode) === 'short'){
-    stop = (opt === 't2' || opt === 'split') ? Number(z.stop2 || z.stop || 0) : Number(z.stop1 || z.stop || 0);
+    const multiOpt = (opt === 't2' || opt === 't3' || opt === 'split' || opt === 'split2' || opt === 'split3');
+    stop = multiOpt ? Number(z.stop2 || z.stop || 0) : Number(z.stop1 || z.stop || 0);
     tp = Number(z.tp || z.tp1 || 0) || Math.round(cur * 1.02);
     tp2 = 0;
   } else {
@@ -1614,11 +1630,13 @@ function _semiRecEntryOpt(mode){
   const m = (lastData && lastData.modes && lastData.modes[mode]) || {};
   const r = m.rec || {};
   const raw = String(m.recommended_entry || (lastData && lastData.recommended_entry) || r.buy || '').toLowerCase();
+  if(/^(buy3|t3|entry3|3)$/.test(raw)) return 't3';
   if(/^(buy2|t2|entry2|2)$/.test(raw)) return 't2';
   if(/^split/.test(raw)) return 'split';
   return 't1';
 }
-// 1️⃣ 타점 고르기 — 2026-12-30: 타점(1·2차) 줄 바로 아래로 이동 · 1차 / 2차 / 분할매수 버튼을 타점 보자마자 누르게
+// 1️⃣ 타점 고르기 — 2026-12-30: 실제 타점 개수(tiersAll.length)에 맞춰 버튼 구성
+//   2차까지만 → 1차 · 2차 · ✂️ 1+2차 분할(50%·50%) / 3차까지 → 1차 · 2차 · 3차 + ✂️ 1+2차 분할 + ✂️ 1+2+3차 분할(40%·30%·30%)
 function renderSemiEntryPickerHtml(){
   if(!lastData || !currentQuery) return '';
   const mode = currentMode;
@@ -1626,24 +1644,29 @@ function renderSemiEntryPickerHtml(){
   const currency = lastData.currency || 'KRW';
   const opt = _semiEntryOpt(semi, mode);
   const tiersAll = _semiTierPrices(mode);
-  const isShort = buyModeClass(mode) === 'short';
-  const optDefs = [
-    { id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' },
-    { id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' },
-    { id: 'split', label: isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할', sub: isShort ? '50% · 50%' : '40% · 30% · 30%' }
-  ];
-  const recEntryOpt = _semiRecEntryOpt(mode);
+  const n = tiersAll.length;
+  const optDefs = [];
+  if(n >= 1) optDefs.push({ id: 't1', label: '🎯 1차 타점', sub: tiersAll[0] ? fmtHoldPrice(tiersAll[0].price, currency) : '-' });
+  if(n >= 2) optDefs.push({ id: 't2', label: '🎯 2차 타점', sub: tiersAll[1] ? fmtHoldPrice(tiersAll[1].price, currency) : '-' });
+  if(n >= 3) optDefs.push({ id: 't3', label: '🎯 3차 타점', sub: tiersAll[2] ? fmtHoldPrice(tiersAll[2].price, currency) : '-' });
+  if(n >= 2) optDefs.push({ id: 'split2', label: '✂️ 1+2차 분할', sub: '50% · 50%', split: true });
+  if(n >= 3) optDefs.push({ id: 'split3', label: '✂️ 1+2+3차 분할', sub: '40% · 30% · 30%', split: true });
+  if(!optDefs.length) optDefs.push({ id: 't1', label: '🎯 1차 타점', sub: '-' });
+  const recEntryOpt = _semiNormEntry(_semiRecEntryOpt(mode), n);
+  const multiRow = optDefs.length > 3;
+  const gridCols = optDefs.length <= 1 ? 'minmax(0,1fr)' : (multiRow ? 'repeat(6,minmax(0,1fr))' : 'repeat(3,minmax(0,1fr))');
   const optBtns = optDefs.map(o => {
     const on = opt === o.id;
     const isRec = o.id === recEntryOpt;
-    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 4px;min-height:66px;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
+    const span = multiRow ? (o.split ? 3 : 2) : 1;
+    return `<button type="button" data-semi-opt="${o.id}" aria-pressed="${on}" onclick="saveSemiOrder({entry:'${o.id}'})" style="appearance:none;border:0;border-radius:14px;padding:10px 4px;min-height:66px;cursor:pointer;width:100%;grid-column:span ${span};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:${on ? 'var(--key)' : 'var(--fill)'};color:${on ? 'var(--on-key)' : 'var(--text)'}">
       <span style="font-size:calc(var(--fs)*16.5px);font-weight:800;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;white-space:normal;word-break:keep-all">${o.label}${_recBadge(isRec, 'calc(var(--fs)*15px)')}</span>
       <span style="font-size:calc(var(--fs)*16px);font-weight:700;line-height:1.25;opacity:.82;white-space:normal">${o.sub}</span>
     </button>`;
   }).join('');
   return `<div id="semi-step1" style="margin-top:9px;padding:12px 12px;border-radius:14px;background:var(--card);border:1px solid rgba(128,128,128,.22)">
       <div style="font-size:calc(var(--fs)*18px);font-weight:900;margin-bottom:8px;line-height:1.35">1️⃣ 타점 고르기 <span style="font-size:calc(var(--fs)*15.5px);font-weight:700;color:var(--quiet)">· ${_semiModeLabel(mode)} 기준 · 누르면 아래 주문에 바로 반영</span></div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${optBtns}</div>
+      <div style="display:grid;grid-template-columns:${gridCols};gap:6px">${optBtns}</div>
     </div>`;
 }
 function renderSemiOrderHtml(){
@@ -1757,7 +1780,7 @@ function renderSemiOrderHtml(){
       </div>` : '';
   const recWhyHtml = `<div id="semi-rec-why" style="margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:calc(var(--fs)*16.5px);color:var(--text);line-height:1.45">${_escHtml(recTpSl.why)}</div>`;
 
-  const optLabel = opt === 't2' ? '🎯 2차 타점' : (opt === 'split' ? (isShort ? '✂️ 1+2차 분할' : '✂️ 1+2+3차 분할') : '🎯 1차 타점');
+  const optLabel = _semiOptLabel(opt);
   const priceTxt = orderTiers.map(t => fmtHoldPrice(t.price, currency)).join(' / ');
   const amtTxt = buyUnit === 'qty'
     ? `수량 ${_fmtSemiQty(qtyVal)}${qtyUnitTxt} · 예상 총 금액 ${fmtMan(alloc)}`
@@ -2233,7 +2256,7 @@ function placeSemiPaperOrder(forceConfirm){
         id: now + i, query: currentQuery, name: lastData.name, kind: lastData.kind,
         currency: lastData.currency || 'KRW', mode, modeLabel: t.label,
         alloc, targetEntry: tr.price, stop: t.stop, tp: t.tp, tp2: t.tp2 || 0,
-        tier: (opt === 'split') ? (tr.tier || (i + 1)) : 0,
+        tier: (tiers.length > 1) ? (tr.tier || (i + 1)) : 0,
         tpMode, stopMode: slMode, entryLabel: tr.label,
         entryKind: 'semi', totalAlloc, createdAt: _paperTime(), createdTs: now
       });
@@ -2328,6 +2351,7 @@ function renderPlanBox(){
   const z = m.zones || {};
   const curP = Number(lastData.price_display || 0);
   const curD = lastData.currency || 'KRW';
+  let afterOrderHtml = '';
 
   if(!m.split){
     const eMin = Number(z.entry_min || 0), eMax = Number(z.entry_max || 0);
@@ -2351,10 +2375,8 @@ function renderPlanBox(){
         ${stopRows}
         <div class="row-item"><span class="row-l">익절 목표가${_recBadge(rec && rec.tp === 'tp1')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
       </div>
-      ${timeHtml}
-      ${_planRecNoteHtml(m)}
-      ${hasBuy2 ? _twoStopNoteHtml() : ''}
-      ${_planFlowNoteHtml(m)}`;
+      ${timeHtml}`;
+    afterOrderHtml = `${_planRecNoteHtml(m)}${hasBuy2 ? _twoStopNoteHtml() : ''}${_planFlowNoteHtml(m)}`;
   } else {
     const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
     const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
@@ -2385,14 +2407,12 @@ function renderPlanBox(){
          <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>`}
       </div>
       ${scHtml}
-      ${timeHtml}
-      ${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin:8px 0 0;line-height:1.45">${lastData.rule_note}</div>` : ''}
-      ${_planRecNoteHtml(m)}
-      ${m.stop1 ? _twoStopNoteHtml() : ''}
-      ${_planFlowNoteHtml(m)}`;
+      ${timeHtml}`;
+    afterOrderHtml = `${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin:8px 0 0;line-height:1.45">${lastData.rule_note}</div>` : ''}${_planRecNoteHtml(m)}${m.stop1 ? _twoStopNoteHtml() : ''}${_planFlowNoteHtml(m)}`;
   }
 
   box.innerHTML += renderSemiOrderHtml();
+  if(afterOrderHtml) box.innerHTML += afterOrderHtml;
   _riskPrefetchPanelData();
 }
 

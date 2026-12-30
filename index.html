@@ -1440,12 +1440,12 @@ function _buyTiers(mode, data){
 }
 // ── ⚡ 반자동 주문 — 타점 고르기 → 금액 정하기 → 익절·손절 체크 → 주문 실행 ──
 const SEMI_ORDER_KEY = 'hyodo_semi_order_v1';
-// 2026-12-28 현물용 정리: 익절 2종(1차에 전량 익절 · 분할 익절) · 손절 3종(처음 손절가 그대로 · 본절만 잠그기 · 목표 코앞 보호)만 남김
-const SEMI_TP_LABELS = { tp1_all: '🎯 1차에 전량 익절', split: '✂️ 분할 익절' };
+// 2026-12-28 현물용 정리: 익절 2종(1차에 전량 익절 · 나눠서 수익 챙기기) · 손절 3종(처음 손절가 그대로 · 본절만 잠그기 · 목표 코앞 보호)만 남김
+const SEMI_TP_LABELS = { tp1_all: '🎯 1차에 전량 익절', split: '✂️ 나눠서 수익 챙기기' };
 const SEMI_SL_LABELS = { fixed: '📌 처음 손절가 그대로', breakeven: '🔒 본절만 잠그기', near_tp: '🎯 목표 코앞 보호' };
 const SEMI_TP_DESC = {
   tp1_all: '1차 목표가에 닿으면 100% 전량 익절해요.',
-  split: '1차 목표가에서 절반 챙기고, 나머지는 2차 목표가까지 나눠 익절해요.'
+  split: '1차 목표가에서 절반 수익을 챙기고, 나머지는 2차 목표가에서 나눠서 챙겨요.'
 };
 function loadSemiOrder(){
   const def = { entry: '', tp: '', sl: '' };
@@ -1558,7 +1558,7 @@ function toggleSemiCriteria(){
   _semiCriteriaOpen = !_semiCriteriaOpen;
   if(lastData) renderPlanBox();
 }
-const SEMI_TP_SUMMARY = { split: '분할 익절', tp1_all: '1차에 전량 익절' };
+const SEMI_TP_SUMMARY = { split: '나눠서 수익 챙기기', tp1_all: '1차에 전량 익절' };
 function _semiSlSummary(id, mode){
   if(id === 'near_tp') return '목표 코앞 보호';
   if(id === 'breakeven') return '본절만 잠그기';
@@ -1567,7 +1567,7 @@ function _semiSlSummary(id, mode){
 }
 // 🎯 장세 종합 동적 ⭐ 추천 (2026-12-28) — 현물용 익절 2종 · 손절 3종 중 지금 종목·모드에 맞는 방식
 //   · 익절: 단타/빠른단타 · 횡보 · 강도 약함(4↓) · 과열 · 비트 하락 중 알트 · 상승확률 60%↓ → 🎯 1차에 전량 익절
-//           스윙/장기이고 파동·추세가 살아 있고 위험 요소가 적을 때 → ✂️ 분할 익절
+//           스윙/장기이고 파동·추세가 살아 있고 위험 요소가 적을 때 → ✂️ 나눠서 수익 챙기기
 //   · 손절: 단타/빠른단타 · 고변동성 · 과열 · 비트 하락 중 알트 → 🎯 목표 코앞 보호
 //           스윙이고 추세·파동 양호 → 🔒 본절만 잠그기
 //           장기 · 큰 파동 변동을 견뎌야 할 때 · 횡보/분석 없음 → 📌 처음 손절가 그대로
@@ -1619,7 +1619,7 @@ function hyodoRecommendTpSl(d, mode, qOverride){
   if(btcAlt) whyBits.push('비트 하락 중 알트');
   if(lowProb) whyBits.push('상승확률 ' + Math.round(prob) + '%로 낮음');
   if(highVol && !isShort) whyBits.push('큰 변동성');
-  const tpName = (tp === 'tp1_all') ? '🎯 1차에 전량 익절' : '✂️ 분할 익절';
+  const tpName = (tp === 'tp1_all') ? '🎯 1차에 전량 익절' : '✂️ 나눠서 수익 챙기기';
   const slName = (sl === 'near_tp') ? '🎯 목표 코앞 보호' : (sl === 'breakeven' ? '🔒 본절만 잠그기' : '📌 처음 손절가 그대로');
   const why = whyBits.length
     ? ('⭐ ' + whyBits.join(' · ') + ' → ' + tpName + ' · ' + slName + ' 추천')
@@ -1717,10 +1717,10 @@ function renderSemiOrderHtml(){
       <span style="font-size:calc(var(--fs)*18px);font-weight:800;color:var(--quiet);flex-shrink:0">만 원</span>
     </div>`;
   const seedBox = `<details style="margin-top:8px">
-      <summary style="cursor:pointer;font-size:calc(var(--fs)*17px);color:var(--quiet);font-weight:700;padding:4px 0">⚙️ 시드 %로 정하기 (내 시드 ${seedMan.toLocaleString()}만 원)</summary>
+      <summary style="cursor:pointer;font-size:calc(var(--fs)*17px);color:var(--quiet);font-weight:700;padding:4px 0">⚙️ 투자할 금액의 %로 정하기 (지금 ${seedMan.toLocaleString()}만 원)</summary>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:calc(var(--fs)*17px);color:var(--quiet)">
-        <span>💰 내 시드</span>
-        <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="내 투자 시드 (만 원)" style="width:96px;padding:6px 8px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);text-align:right;font:800 calc(var(--fs)*18px) Pretendard,sans-serif;min-height:42px" />만 원
+        <span>💰 투자할 금액</span>
+        <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="투자할 금액 (만 원)" style="width:96px;padding:6px 8px;border-radius:8px;border:1.5px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text);text-align:right;font:800 calc(var(--fs)*18px) Pretendard,sans-serif;min-height:42px" />만 원
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${pctBtns}</div>
     </details>`;
@@ -2321,6 +2321,8 @@ function _planWarnHtml(m, d, mode){
 function renderPlanBox(){
   const box = document.getElementById('plan-box');
   if(!box || !lastData) return;
+  // 📖 설명 접기: 종목·모드가 바뀌면 펼침 상태를 지우고 다시 기본 닫힘으로
+  if(_planGuideOpenKey && _planGuideOpenKey !== _planGuideKey()) _planGuideOpenKey = '';
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   const ab = document.getElementById(_isDayFamily(currentMode) ? 'm-day' : ('m-' + currentMode));
   if(ab) ab.classList.add('active');
@@ -2376,7 +2378,8 @@ function renderPlanBox(){
         <div class="row-item"><span class="row-l">익절 목표가${_recBadge(rec && rec.tp === 'tp1')}</span><span class="row-r" style="color:var(--green)">${fmtValHtml(m.target)}</span></div>
       </div>
       ${timeHtml}`;
-    afterOrderHtml = `${_planRecNoteHtml(m)}${hasBuy2 ? _twoStopNoteHtml() : ''}${_planFlowNoteHtml(m)}`;
+    const guideBlocks = [_planRecNoteHtml(m), hasBuy2 ? _twoStopNoteHtml() : '', _planFlowNoteHtml(m)].filter(Boolean).join('');
+    afterOrderHtml = _planGuideFoldHtml(guideBlocks);
   } else {
     const buy1Lbl = _cleanTajLabel(m.buy1_lbl, '1차 타점');
     const buy2Lbl = _cleanTajLabel(m.buy2_lbl, '2차 타점');
@@ -2386,14 +2389,14 @@ function renderPlanBox(){
     const t1Period = isSwingMode ? '1~2주' : (isBtc ? '수개월' : '보통 2주~2개월');
     const t2Period = isSwingMode ? '2~4주' : (isBtc ? '6개월~1년+' : '보통 3~6개월+');
     const scHtml = m.two_way ? `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.sc1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.sc2)}</div>
-      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
-      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
-      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 분할 익절 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.target1)}</div>
-      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 익절 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.target2)}</div>
-      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 대세 반등${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
-      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (돌파 시 일봉 5일선 깨질 때까지 끝까지 홀딩)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 나눠서 수익 챙기기 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.sc1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 수익 챙기기 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.sc2)}</div>
+      ${m.sc3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 큰 반등 목표${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.sc3)}</div>` : ''}
+      ${m.sc4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (뚫고 올라가면 5일 평균선이 깨질 때까지 계속 갖고 가기)</strong><br>${fmtValHtml(m.sc4)}</div>` : ''}` : `
+      <div class="sc-box sc-1"><strong>🟡 1차 목표가 · 나눠서 수익 챙기기 (${t1Period})${_recBadge(rec && rec.tp === 'tp1')}</strong><br>${fmtValHtml(m.target1)}</div>
+      <div class="sc-box sc-2"><strong>🟢 2차 목표가 · 중기 수익 챙기기 (${t2Period})${_recBadge(rec && rec.tp === 'tp2')}</strong><br>${fmtValHtml(m.target2)}</div>
+      ${m.target3 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🔵 3차 목표가 · 큰 반등 목표${_recBadge(rec && rec.tp === 'tp3')}</strong><br>${fmtValHtml(m.target3)}</div>` : ''}
+      ${m.target4 ? `<div class="sc-box sc-2" style="margin-top:6px"><strong>🟣 4차 목표가 · 장기 최종 (뚫고 올라가면 5일 평균선이 깨질 때까지 계속 갖고 가기)</strong><br>${fmtValHtml(m.target4)}</div>` : ''}`;
     box.innerHTML = `
       ${warnHtml}
       <div class="row-list">
@@ -2408,7 +2411,11 @@ function renderPlanBox(){
       </div>
       ${scHtml}
       ${timeHtml}`;
-    afterOrderHtml = `${(!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin:8px 0 0;line-height:1.45">${lastData.rule_note}</div>` : ''}${_planRecNoteHtml(m)}${m.stop1 ? _twoStopNoteHtml() : ''}${_planFlowNoteHtml(m)}`;
+    const guideBlocks = [
+      (!m.mode_note && lastData.rule_note) ? `<div id="rule-note-box" style="line-height:1.6">${_escHtml(_plainRuleNote(lastData.rule_note))}</div>` : '',
+      _planRecNoteHtml(m), m.stop1 ? _twoStopNoteHtml() : '', _planFlowNoteHtml(m)
+    ].filter(Boolean).join('');
+    afterOrderHtml = _planGuideFoldHtml(guideBlocks);
   }
 
   box.innerHTML += renderSemiOrderHtml();
@@ -3017,11 +3024,50 @@ function _sumBlocksHtml(es, d){
   const rbCur = _reboundInfo(d, currentMode);
   return cards + (rbCur ? `<div id="rebound-summary-status" data-rebound="1" data-rebound-label="${_escHtml(rbCur.label || '1차 타점')}" style="margin-top:2px;padding:9px 12px;border-radius:10px;background:var(--fill);border:1px solid rgba(0,208,132,.45);font-size:calc(var(--fs)*16.5px);font-weight:800;line-height:1.5;color:var(--green)">${REBOUND_STATUS_TEXT}</div>` : '');
 }
-// 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 (큰 손 봉 줄은 아일비 지시로 제거 — 데이터·상세 지표에는 유지)
+// 매수존·목표가 카드: 평소 흔들림(ATR) 대비 손절 여유 한 줄 — 어른 눈높이 쉬운 말 (2026-12-30 순화)
+function _plainWhy(kind, txt){
+  let s = String(txt == null ? '' : txt);
+  if(!s) return '';
+  return s
+    .replace(/꼬리에 털릴 걱정/g, '잠깐 출렁거릴 때 억울하게 팔리는 일')
+    .replace(/꼬리 털림을 막아 주는/g, '잠깐 출렁거릴 때 억울하게 팔리는 일을 막아 주는')
+    .replace(/꼬리에 털리지 않는/g, '잠깐 출렁거릴 때 억울하게 팔리지 않도록')
+    .replace(/꼬리에 털리/g, '잠깐 출렁거릴 때 억울하게 팔리')
+    .replace(/꼬리 털림/g, '잠깐 출렁거림')
+    .replace(/하락 압력·횡보라/g, '가격이 내려오거나 제자리걸음 중이라')
+    .replace(/하락 압력·횡보/g, '가격이 내려오거나 제자리걸음 중')
+    .replace(/가까운 저항\(([^()]*)\)이 먼저 막아서/g, '위에서 가격이 막히는 자리($1)가 먼저 막아서')
+    .replace(/저항\(([^()]*)\)/g, '위에서 가격이 막히는 자리($1)')
+    .replace(/바닥 별표/g, '바닥 표시')
+    .replace(/추세가 강해요/g, '오르는 힘이 세요')
+    .replace(/추세 힘·상승확률/g, '오르는 힘과 상승확률')
+    .replace(/분할 손절가/g, '나눠 샀을 때 손절가')
+    .replace(/분할 익절/g, '나눠서 수익 챙기기')
+    .replace(/유효한 자리/g, '좋은 자리')
+    .replace(/유효 자리/g, '좋은 자리')
+    .replace(/짧게 정리해요/g, '짧게 파세요')
+    .replace(/손절 기준 하나만 있어요/g, '손절가는 하나만 있어요')
+    .replace(/전량 정리/g, '전부 팔기');
+}
+// 🌡️ 평소 흔들림: 백엔드 문구(atr_check.text)를 숫자로 다시 쓴 어른 눈높이 문장
+function _plainAtrText(ac){
+  if(!ac) return '';
+  const t = String(ac.type || '');
+  const a = Number(ac.atr_pct), s = Number(ac.stop_pct), r = Number(ac.ratio);
+  const hasN = (ac.atr_pct != null && ac.stop_pct != null && isFinite(a) && isFinite(s));
+  if(hasN){
+    if(t === 'bear' || ac.narrow === true || (!isNaN(r) && r > 0 && r < 0.8))
+      return `보통 가격이 ${a.toFixed(2)}% 정도씩 오르내리는데, 손절 폭은 ${s.toFixed(2)}%로 너무 좁아요. 잠깐 출렁거릴 때 억울하게 팔릴 수 있으니 무리해서 사지 마세요.`;
+    if(t === 'warn' || (!isNaN(r) && r >= 0.8 && r < 1.2))
+      return `보통 가격이 ${a.toFixed(2)}% 정도씩 오르내리는데, 손절 폭은 ${s.toFixed(2)}%로 비슷해요. 손절가 바로 아래에서 출렁이면 억울하게 팔릴 수 있어요.`;
+    return `보통 가격이 ${a.toFixed(2)}% 정도씩 오르내리는데, 손절 폭은 ${s.toFixed(2)}%로 넉넉해요. 잠깐 출렁거릴 때 억울하게 팔리는 일이 적어요.`;
+  }
+  return _plainWhy('flow', ac.text || '');
+}
 function _planFlowNoteHtml(m){
   const ac = (m && m.atr_check) || {};
-  if(!ac.text) return '';
-  return `<div style="font-size:calc(var(--fs)*15px);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)"><div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${ac.text}</div></div>`;
+  if(!ac.text && ac.atr_pct == null) return '';
+  return `<div id="plan-flow-note" style="line-height:1.65"><div style="color:${_flowTone(ac.type)};font-weight:800">🌡️ ${_escHtml(_plainAtrText(ac))}</div></div>`;
 }
 // 타점 라벨은 '1차 타점' / '1차 타점(50%)' / '2차 타점(50%)' / '3차 타점'처럼 이름만 깔끔하게 (괄호 꼬리표 제거 · 2026-12-27)
 function _cleanTajLabel(lbl, fallback){
@@ -3038,23 +3084,68 @@ function _appendInParen(lbl, extra){
   const i = s.lastIndexOf(')');
   return s.slice(0, i) + extra + s.slice(i);
 }
-// 🛡️ 1차만 샀을 때 손절가 · 1·2차 나눠 샀을 때 손절가 두 개를 어른 눈높이로 풀어 주는 한 줄 설명
+// 🛡️ 1차만 샀을 때 손절가 · 1·2차 나눠 샀을 때 손절가 두 개를 어른 눈높이로 풀어 주는 설명 (2026-12-30 순화)
 function _twoStopNoteHtml(){
-  return `<div style="font-size:calc(var(--fs)*15px);color:var(--quiet);margin-top:8px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--fill)">🛡️ <b>1차만 샀을 때 손절가</b>는 1차에만 사고 꺾이면 짧게 자르는 기준이에요 · <b>1·2차 나눠 샀을 때 손절가</b>는 2차까지 나눠 살 때 전량 정리하는 최종 기준이에요.<br>같은 시드를 반반 쪼개서 사면 1차에서 잘려도 손실 금액은 같거나 적어요. (3차가 있으면 3차까지 합친 최종 기준)</div>`;
+  return `<div id="plan-two-stop-note" style="line-height:1.65">🛡️ <b>1차만 샀을 때 손절가</b>는 1차만 사고 가격이 꺾이면 짧게 파는 기준이에요. <b>1·2차 나눠 샀을 때 손절가</b>는 2차까지 나눠 샀을 때 전부 파는 마지막 기준이에요.<br>같은 돈을 반반 나눠서 사면 1차에서 팔려도 잃는 돈은 같거나 더 적어요. (3차가 있으면 3차까지 합친 마지막 기준)</div>`;
 }
 // ⭐ 추천 배지(2026-12-27): 🎯 매수존·목표가 카드에서 가장 알맞은 매수존·손절가·목표가 한 곳씩
 function _recBadge(on, fs){
   return on ? ' <span class="star-rec" style="display:inline-block;margin-left:4px;padding:2px 7px;border-radius:999px;background:var(--amber-bg);color:var(--amber);font-size:' + (fs || 'calc(var(--fs)*14px)') + ';font-weight:900;white-space:nowrap;vertical-align:middle">⭐ 추천</span>' : '';
 }
+// 📖 이 자리 설명 접기 (2026-12-30) — 타점 박스 맨 아래 설명(rule-note · ⭐ 추천 · 🛡️ 두 손절 · 🌡️ 흔들림)을
+// 어른 눈높이 쉬운 말로 다듬어 1개의 접이식 박스로 묶는다. 기본은 접힘(display:none), 같은 종목·모드에서만 펼침 유지
+let _planGuideOpenKey = '';
+function _planGuideKey(){ return String(currentQuery || '') + '|' + String(currentMode || ''); }
+function _planGuideOpenNow(){ return !!currentQuery && _planGuideOpenKey === _planGuideKey(); }
+function togglePlanGuide(){
+  _planGuideOpenKey = _planGuideOpenNow() ? '' : _planGuideKey();
+  const open = _planGuideOpenNow();
+  const body = document.getElementById('plan-guide-body');
+  const btn = document.getElementById('plan-guide-toggle');
+  const arrow = document.getElementById('plan-guide-arrow');
+  if(body) body.style.display = open ? 'block' : 'none';
+  if(arrow) arrow.textContent = open ? '▴' : '▾';
+  if(btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function _planGuideFoldHtml(inner){
+  if(!inner) return '';
+  const open = _planGuideOpenNow();
+  return `<div id="plan-guide-fold" style="margin-top:10px;border-radius:12px;background:var(--fill);border:1px solid rgba(128,128,128,.18);overflow:hidden">
+    <button type="button" id="plan-guide-toggle" aria-expanded="${open ? 'true' : 'false'}" aria-controls="plan-guide-body" onclick="togglePlanGuide()" style="appearance:none;border:0;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;min-height:50px;background:transparent;color:var(--text);cursor:pointer;font:800 calc(var(--fs)*16.5px) Pretendard,sans-serif;line-height:1.4;text-align:left">
+      <span>📖 이 자리 쉽게 풀어서 보기</span><span id="plan-guide-arrow" style="flex-shrink:0;color:var(--key);font-weight:900">${open ? '▴' : '▾'}</span>
+    </button>
+    <div id="plan-guide-body" style="display:${open ? 'block' : 'none'};padding:10px 12px 12px;border-top:1px solid rgba(128,128,128,.16);font-size:calc(var(--fs)*15.5px);color:var(--quiet);line-height:1.65">
+      <div style="display:flex;flex-direction:column;gap:10px">${inner}</div>
+    </div>
+  </div>`;
+}
+// rule_note(백엔드 문구) 어른 눈높이 순화
+function _plainRuleNote(txt){
+  const s = String(txt == null ? '' : txt).trim();
+  if(!s) return '';
+  if(s.indexOf('비트코인') >= 0 && s.indexOf('1·2·3차') >= 0)
+    return '비트코인은 한 달·한 주 단위의 큰 흐름과 되돌림 자리를 보고, 1·2·3차로 나눠 살 가격을 잡았어요.';
+  if(s.indexOf('스윙·장기') >= 0)
+    return '스윙·장기는 한 달·한 주·하루 단위의 큰 흐름과 되돌림 자리를 보고, 1·2·3차로 나눠 살 가격과 손절가를 잡았어요.';
+  if(s.indexOf('천천히 모아가는') >= 0)
+    return '큰 흐름을 보고 1·2·3차로 나눠 천천히 모아 가는 자리예요.';
+  return s
+    .replace(/월봉·주봉 대파동과 피보나치 기준으로/g, '한 달·한 주 단위의 큰 흐름과 되돌림 자리를 보고')
+    .replace(/월·주·일봉 큰 파동 \+ 피보나치 기준으로/g, '한 달·한 주·하루 단위의 큰 흐름과 되돌림 자리를 보고')
+    .replace(/피보나치/g, '되돌림 자리')
+    .replace(/매수존/g, '살 가격')
+    .replace(/대파동/g, '큰 흐름')
+    .replace(/\s*파동/g, ' 흐름');
+}
 function _planRecNoteHtml(m){
   const r = m && m.rec;
   if(!r) return '';
   const items = [];
-  if(r.buy_why) items.push('• <b>매수존</b> ' + r.buy_why);
-  if(r.stop_why) items.push('• <b>손절가</b> ' + r.stop_why);
-  if(r.tp_why) items.push('• <b>목표가</b> ' + r.tp_why);
+  if(r.buy_why) items.push('• <b>살 가격</b> ' + _plainWhy('buy', r.buy_why));
+  if(r.stop_why) items.push('• <b>손절가</b> ' + _plainWhy('stop', r.stop_why));
+  if(r.tp_why) items.push('• <b>목표가</b> ' + _plainWhy('tp', r.tp_why));
   if(!items.length) return '';
-  return `<div style="font-size:calc(var(--fs)*15px);color:var(--quiet);margin-top:8px;line-height:1.55;padding:8px 10px;border-radius:10px;background:var(--fill)">⭐ <b style="color:var(--amber)">추천</b> 표시가 붙은 항목을 먼저 보세요.<br>${items.join('<br>')}</div>`;
+  return `<div id="plan-rec-note" style="line-height:1.65">⭐ <b style="color:var(--amber)">추천</b> 표시가 붙은 가격을 먼저 보세요.<br>${items.join('<br>')}</div>`;
 }
 function _tlUpInZone(d, mode, lo, hi, tol){
   const node = _tlNode(d, mode);
@@ -3346,7 +3437,7 @@ const STOP_MODES = [
 ];
 const TP_MODES = [
   { id: 'tp1_all', icon: '🎯', name: '1차에 전량 익절', short: '1차에 전량 익절', desc: '1차 목표가에 닿으면 100% 전량 정리해요.' },
-  { id: 'split', icon: '✂️', name: '분할 익절', short: '분할 익절', desc: '1차 목표가에서 절반 챙기고, 나머지는 2·3·4차 목표가까지 나눠 익절해요.' },
+  { id: 'split', icon: '✂️', name: '나눠서 수익 챙기기', short: '나눠서 수익 챙기기', desc: '1차 목표가에서 절반 수익을 챙기고, 나머지는 2·3·4차 목표가까지 나눠서 수익을 챙겨요.' },
 ];
 const HOLD_DEF_STOP_KEY = 'hyodo_default_stop_mode_v1';
 const HOLD_DEF_TP_KEY = 'hyodo_default_tp_mode_v1';
@@ -3375,7 +3466,7 @@ function normSlMode(v, fallback){
 // ⚙️ 자동매매 · 전략 설정 — auto_trade_config.json 과 같은 스키마
 //   localStorage(hyodo_auto_settings_v1) 저장 + /api/auto-settings 동기화
 //   2026-12-25 백테스트 결론: 초단타 OFF · 코인 단타 ON · 스윙 ON · 장기 OFF
-//   초단타/단타 = 1차에 전량 익절 + 목표 코앞 보호 / 스윙/장기 = 분할 익절 + 본절만 잠그기
+//   초단타/단타 = 1차에 전량 익절 + 목표 코앞 보호 / 스윙/장기 = 나눠서 수익 챙기기 + 본절만 잠그기
 // ---------------------------------------------------------------------------
 const AUTO_SETTINGS_KEY = 'hyodo_auto_settings_v1';
 const AUTO_SETTINGS_DEFAULTS = {
@@ -3402,12 +3493,12 @@ const AUTO_SETTINGS_DEFAULTS = {
 };
 const AUTO_MODE_INFO = [
   { id: 'day', icon: '🔥', name: '코인 단타 (15분)', desc: '상승장 +12% · 1차 전량 익절 추천', rec: 'ON 추천', recTone: 'on' },
-  { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '승률 80~85% · 분할 익절·본절만 잠그기 추천', rec: 'ON 추천', recTone: 'on' },
+  { id: 'swing', icon: '🌊', name: '스윙 (일봉)', desc: '승률 80~85% · 나눠서 수익 챙기기·본절만 잠그기 추천', rec: 'ON 추천', recTone: 'on' },
   { id: 'long', icon: '🏔️', name: '장기 (월·주봉)', desc: '직접 고른 뒤 분할·손절만 맡기기 추천', rec: '반자동 추천', recTone: 'semi' },
 ];
 const AUTO_TP_CHOICES = [
   { id: 'tp1_all', icon: '🎯', short: '1차에 전량 익절' },
-  { id: 'split', icon: '✂️', short: '분할 익절' },
+  { id: 'split', icon: '✂️', short: '나눠서 수익 챙기기' },
 ];
 const AUTO_SL_CHOICES = [
   { id: 'fixed', icon: '📌', short: '처음 손절가 그대로' },
@@ -3635,7 +3726,7 @@ function renderAutoSettingsBox(){
     <div style="font-size:calc(var(--fs)*16.5px);font-weight:900;margin:14px 0 4px">2) 기본 익절 · 손절 방식</div>
     ${tpSlBlock('day', '🔥 단타', cfg.modes.day.tp, cfg.modes.day.sl)}
     ${tpSlBlock('swing', '🌊 스윙 (🏔️ 장기 포함)', cfg.modes.swing.tp, cfg.modes.swing.sl)}
-    <div style="font-size:calc(var(--fs)*15px);color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>분할 익절</strong>: 1차 목표가에서 절반 챙기고, 나머지는 2차 목표가에서 정리해요.<br>🎯 <strong>1차에 전량 익절</strong>: 1차 목표가에 닿으면 100% 전량 정리해요.<br>📌 <strong>처음 손절가 그대로</strong> · 🔒 <strong>본절만 잠그기</strong> · 🎯 <strong>목표 코앞 보호</strong>: 손절선을 그대로 두거나, 본전·목표 코앞 약익절 자리로 올려 잠가요.</div>
+    <div style="font-size:calc(var(--fs)*15px);color:var(--quiet);margin-top:7px;line-height:1.5">✂️ <strong>나눠서 수익 챙기기</strong>: 1차 목표가에서 절반 수익을 챙기고, 나머지는 2차 목표가에서 나눠 챙겨요.<br>🎯 <strong>1차에 전량 익절</strong>: 1차 목표가에 닿으면 100% 다 팔아요.<br>📌 <strong>처음 손절가 그대로</strong> · 🔒 <strong>본절만 잠그기</strong> · 🎯 <strong>목표 코앞 보호</strong>: 손절선을 그대로 두거나, 본전·목표 코앞 약익절 자리로 올려 잠가요.</div>
     <div style="font-size:calc(var(--fs)*16.5px);font-weight:900;margin:14px 0 6px">3) 진입 기준 수치</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
       ${numBox('상승확률', 'min_prob', en.min_prob, '% 이상', 1, 30, 99)}
@@ -4635,7 +4726,7 @@ function getWaveOutlook(d, isGain){
     if(isBase) return '🟡 바닥·조정 다지는 중이라 시간 두고 분할 물타기하면 탈출 노려볼 수 있어요.';
     return '🔴 큰 파동이 하락 중이라 본전 회복까지 시간이 꽤 오래 걸릴 수 있어요.';
   } else {
-    if(isBull) return '🟢 상승 파동이 살아 있어서 목표가까지 분할 익절하며 들고 가기 좋아요.';
+    if(isBull) return '🟢 상승 파동이 살아 있어서 목표가까지 나눠서 수익 챙기며 들고 가기 좋아요.';
     return '🟡 큰 파동이 아직 조정·하락 쪽이라 수익 줄 때 절반 이상 먼저 챙기세요.';
   }
 }
@@ -5036,11 +5127,11 @@ function renderHoldSettingsBox(){
     <div style="padding:12px 13px;border-radius:14px;background:var(--fill);margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div>
-          <div style="font-size:calc(var(--fs)*16.5px);font-weight:800">💰 내 투자 시드 (만 원)</div>
+          <div style="font-size:calc(var(--fs)*16.5px);font-weight:800">💰 투자할 금액 (만 원)</div>
           <div style="font-size:calc(var(--fs)*15px);color:var(--quiet);margin-top:2px;line-height:1.4">10% = ${fmtMan(Math.round(seedWon * 0.1))} 기준으로 매수 비중을 계산해요.</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
-          <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="내 투자 시드 (만 원)" style="width:120px;padding:10px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right;font:800 calc(var(--fs)*18.5px) Pretendard,sans-serif;min-height:44px" />
+          <input type="number" inputmode="numeric" min="1" step="10" value="${seedMan}" onchange="setUserSeedMan(this.value)" aria-label="투자할 금액 (만 원)" style="width:120px;padding:10px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right;font:800 calc(var(--fs)*18.5px) Pretendard,sans-serif;min-height:44px" />
           <span style="font-size:calc(var(--fs)*16.5px);font-weight:700;color:var(--quiet)">만 원</span>
         </div>
       </div>

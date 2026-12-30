@@ -490,7 +490,7 @@ small{font-size:.9em}
     </div>
   </div>
 
-  <div id="top-time-banner" aria-live="off" style="margin-bottom:8px;padding:8px 12px;border-radius:12px;background:var(--fill);font-size:calc(var(--fs)*15.5px);font-weight:700;color:var(--quiet);line-height:1.4;word-break:keep-all;display:flex;align-items:center;gap:6px"></div>
+  <div id="top-time-banner" aria-live="off" style="margin-bottom:8px;padding:7px 10px;border-radius:12px;background:var(--fill);font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block"></div>
   <div id="top-alert-banner" class="hidden" style="margin-bottom:10px"></div>
 
   <div id="view-main">
@@ -9843,36 +9843,37 @@ function _topTimeLine(mkt){
   const k = _topTimeKstNow(), hm = k.hm, wd = k.wd;
   const head = k.txt + ' · ';
   if(mkt === 'kr_stocks'){
-    if(wd === 0 || wd === 6) return head + '한국주식 주말 휴장이에요 (월요일 09:00 개장)';
-    if(hm < 9 * 60) return head + '한국주식 장 시작 전이에요 (09:00 개장)';
-    if(hm < 11 * 60 + 30) return head + '한국주식 오전 장이에요 (거래가 활발해요)';
-    if(hm < 13 * 60) return head + '한국주식 점심시간대예요 (거래가 한산해요)';
-    if(hm < 14 * 60 + 30) return head + '한국주식 오후 장이에요';
-    if(hm < 15 * 60 + 30) return head + '한국주식 장 마감 전이에요 (15:30 마감)';
-    return head + '한국주식 장 마감 후예요 (' + (wd === 5 ? '월요일' : '내일') + ' 09:00 개장)';
+    if(wd === 0 || wd === 6) return head + '한국주식 주말 휴장';
+    if(hm < 9 * 60) return head + '한국주식 장 전 (09:00)';
+    if(hm < 11 * 60 + 30) return head + '한국주식 오전장';
+    if(hm < 13 * 60) return head + '한국주식 점심 · 한산';
+    if(hm < 14 * 60 + 30) return head + '한국주식 오후장';
+    if(hm < 15 * 60 + 30) return head + '한국주식 마감 전';
+    return head + '한국주식 마감 후';
   }
   const us = _topTimeUsKstOpenClose(k);
   if(mkt === 'us_stocks'){
     const inSess = (wd >= 1 && wd <= 5 && hm >= us.open) || (wd >= 2 && wd <= 6 && hm < us.close);
     if(inSess){
       const left = ((us.close - hm) + 1440) % 1440;
-      if(left <= 60) return head + '미국장 마감 전이에요 (' + _hmTxt(us.close) + ' 마감)';
-      return head + '미국장 정규장 진행 중이에요 (' + _hmTxt(us.close) + ' 마감)';
+      if(left <= 60) return head + '미국장 곧 마감';
+      return head + '미국장 진행 중';
     }
-    if(wd === 0 || (wd === 6 && hm >= us.close)) return head + '미국 주말 휴장이에요 (월요일 ' + _hmTxt(us.open) + ' 개장)';
-    return head + '미국장 개장 전 대기 시간이에요 (' + _hmTxt(us.open) + ' 개장)';
+    if(wd === 0 || (wd === 6 && hm >= us.close)) return head + '미국 주말 휴장';
+    return head + '미국장 개장 전 (' + _hmTxt(us.open) + ')';
   }
   // 코인 (24시간 거래)
   const usSess = (wd >= 1 && wd <= 5 && hm >= us.open) || (wd >= 2 && wd <= 6 && hm < us.close);
-  if(usSess) return head + '코인 미국장 시간이에요 (변동성이 커요)';
-  if(hm < 6 * 60) return head + '코인 새벽 시간대예요 (거래량이 적어 조용한 편이에요)';
-  if(hm < 9 * 60) return head + '코인 아침 시간대예요 (거래량이 조금씩 살아나요)';
-  if(hm < 12 * 60) return head + '코인 오전 시간대예요 (보통 흐름이에요)';
-  if(hm < 15 * 60) return head + '코인 낮 시간대라 거래량이 적어 조용한 편이에요';
-  if(hm < 18 * 60) return head + '코인 오후 시간대예요 (유럽장이 열리며 자금이 들어와요)';
-  if(hm < 21 * 60) return head + '코인 저녁 시간대예요 (유럽장이 활발해요)';
-  return head + '코인 미국장 개장 전이에요 (' + _hmTxt(us.open) + ' 개장)';
+  if(usSess) return head + '코인 미국장 · 변동 큼';
+  if(hm < 6 * 60) return head + '코인 새벽 · 한산';
+  if(hm < 9 * 60) return head + '코인 아침 · 거래 증가';
+  if(hm < 12 * 60) return head + '코인 오전 · 보통';
+  if(hm < 15 * 60) return head + '코인 낮 · 거래 적음';
+  if(hm < 18 * 60) return head + '코인 오후 · 유럽장';
+  if(hm < 21 * 60) return head + '코인 저녁 · 유럽장 활발';
+  return head + '미국장 개장 전 (' + _hmTxt(us.open) + ')';
 }
+
 function _topTimeMarket(){
   if(currentCat === 'scalp' || currentCat === 'swing' || currentCat === 'long_picks'){
     if(currentPickSub === 'coins' || currentPickSub === 'kr_stocks' || currentPickSub === 'us_stocks') _topTimeLastMkt = currentPickSub;

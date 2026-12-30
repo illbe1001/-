@@ -211,6 +211,16 @@ body{
 .row-l{font-size:calc(var(--fs)*17.5px);color:var(--quiet);line-height:1.35}
 .row-r{font-size:calc(var(--fs)*18.5px);font-weight:800;text-align:right;line-height:1.35}
 
+/* 🌍 시장 분위기 접기/펼치기 (2026-12-30) — 헤더 전체가 버튼 · 기본 접힘 · 열어 둔 상태는 새로고침·종목/모드 변경에도 유지 */
+.mood-card{padding:6px 14px 8px}
+.moodh{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;border:0;background:transparent;color:inherit;font-family:inherit;padding:0 4px;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.moodh:active{opacity:.7}
+.moodh-t{font-size:calc(var(--fs)*19.5px);font-weight:800;line-height:1.3;white-space:nowrap;flex-shrink:0}
+.moodh-r{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;flex:1}
+.mood-s{display:inline-flex;align-items:center;min-width:0;padding:3px 9px;border-radius:999px;font:800 calc(var(--fs)*14px)/1.25 Pretendard,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mood-caret{flex:0 0 auto;font-size:calc(var(--fs)*15px);font-weight:900;color:var(--quiet);width:14px;text-align:center}
+.mood-body{padding-top:4px;padding-bottom:4px}
+
 /* 🎯 타점·손절가·목표가 가운데 정렬·큰 글씨 (2026-12-30) — 제목 줄과 가격 줄을 위아래로 나눠 가운데 모으고 핵심 가격을 한눈에 크게 */
 .plan-row{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;padding:12px 14px}
 .plan-row .row-l{font-weight:700;text-align:center;line-height:1.4}
@@ -3305,6 +3315,17 @@ function renderGapsCard(d){
     + '</details>';
 }
 
+// 🌍 시장 분위기 접기/펼치기 (2026-12-30) — 기본 접힘 · 열어 둔 상태(_moodOpen)는 60초 새로고침·종목/모드 변경에도 그대로 유지
+let _moodOpen = false;
+function toggleMoodCard(){
+  _moodOpen = !_moodOpen;
+  const b = document.getElementById('moodBody');
+  if(b) b.style.display = _moodOpen ? '' : 'none';
+  const c = document.getElementById('moodCaret');
+  if(c) c.textContent = _moodOpen ? '▴' : '▾';
+  const t = document.getElementById('moodToggle');
+  if(t) t.setAttribute('aria-expanded', _moodOpen ? 'true' : 'false');
+}
 function renderResult(d){
   try{ renderTopTimeBanner(); }catch(_){}
   const body = document.getElementById('body');
@@ -3381,6 +3402,11 @@ function renderResult(d){
       </div>
       <div class="macro-msg" style="font-size:calc(var(--fs)*18px);color:var(--quiet);padding:0 4px;line-height:1.55;font-weight:600">${_colorizeMacroText(v.msg)}</div>`;
   }
+  // 🌍 시장 분위기 한 줄 요약 — 기본 접힘 헤더에 VIX 값과 상태 배지로 보여준다
+  const _vixM = macro.vix || {};
+  const _vixHas = (_vixM.val !== null && _vixM.val !== undefined);
+  const _vixLbl = _vixM.tone === 'bull' ? '아주 평온' : (_vixM.tone === 'neu' ? '무난' : (_vixM.tone === 'warn' ? '불안' : '공포'));
+  const _moodSum = _vixHas ? ('VIX ' + _vixM.val + ' · ' + (_vixLbl === '아주 평온' ? '평온' : _vixLbl)) : '확인 중';
 
   const btcDownAltState = (isCoin && !_isBtcQuery(currentQuery) && d.name !== '비트코인') ? _btcDownStateOf(d) : { down: false, why: [] };
   const btcDownAltHtml = btcDownAltState.down ? `<div id="alt-btc-down-badge" style="margin:0 0 12px;padding:13px 14px;border-radius:14px;background:var(--red-bg);color:var(--red);border:1.5px solid rgba(225,29,72,.55);font-size:calc(var(--fs)*18.5px);font-weight:900;line-height:1.4">⚠️ 비트코인 하락 중 — 알트 추격 주의, 손절 꼭 지키세요<div style="margin-top:4px;font-size:calc(var(--fs)*15.5px);font-weight:700;color:var(--quiet);line-height:1.45">${_btcDownWhyTxt(btcDownAltState)}</div></div>` : '';
@@ -3436,9 +3462,14 @@ function renderResult(d){
       <div id="hold-result" style="margin-top:10px"></div>
     </div>
 
-    <div class="card">
-      <h3 class="sec-title">시장 자금 분위기 · 공포지수(VIX)</h3>
-      <div class="row-list">${moodHtml}</div>
+    <div class="card mood-card">
+      <button type="button" class="moodh" id="moodToggle" onclick="toggleMoodCard()" aria-expanded="${_moodOpen ? 'true' : 'false'}" aria-controls="moodBody">
+        <span class="moodh-t">🌍 시장 분위기</span>
+        <span class="moodh-r"><span class="mood-s ${bClass(_vixM.tone)}">${_moodSum}</span><span class="mood-caret" id="moodCaret">${_moodOpen ? '▴' : '▾'}</span></span>
+      </button>
+      <div class="mood-body" id="moodBody"${_moodOpen ? '' : ' style="display:none"'}>
+        <div class="row-list">${moodHtml}</div>
+      </div>
     </div>
 
     <div class="card">

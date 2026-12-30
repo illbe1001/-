@@ -4952,17 +4952,28 @@ function holdBigTilesHtml(o){
     const sellGuide = hitTp ? (split ? '절반 챙기고 나머지 지켜보기' : '지금 수익 챙기기') : (split ? '절반 챙기고 나머지 지켜보기' : '이 가격 오면 수익 챙기기');
     const keepBig = stop > 0 ? fmtHoldPrice(stop, cur) : '-';
     const keepGuide = breached ? '이미 깨졌어요 · 정리 확인' : (o.isRaised ? '수익 보호선 · 깨지면 챙겨 정리' : '이 가격 깨지면 정리하기');
+    // 모든 모드 공통 — 백엔드가 계산해 준 목표가(tp1~tp4 · sc1~sc4)를 있는 대로 전부 (2026-12-30)
+    const z = holdModeZones(o.d, mk);
+    const tgs = [];
     if(mk === 'day'){
+      if(tp1 > 0) tgs.push({ n: 1, v: tp1 });
+    } else {
+      const t1 = tp1 > 0 ? tp1 : _holdBullTarget(o.d, z, 'tp1', 'sc1', 0);
+      const t2 = _holdBullTarget(o.d, z, 'tp2', 'sc2', 1);
+      const t3 = _holdBullTarget(o.d, z, 'tp3', 'sc3', 2);
+      const t4 = _holdBullTarget(o.d, z, 'tp4', 'sc4', 3);
+      if(t1 > 0) tgs.push({ n: 1, v: t1 });
+      if(t2 > 0) tgs.push({ n: 2, v: t2 });
+      if(t3 > 0) tgs.push({ n: 3, v: t3 });
+      if(t4 > 0) tgs.push({ n: 4, v: t4 });
+    }
+    if(mk === 'day' || tgs.length <= 1){
       return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
         ${tile('sell', '🎯 팔 가격 (익절)', sellBig, sellGuide, 'var(--green)', false)}
         ${tile('keep', '🛡️ 지킬 가격 (손절)', keepBig, keepGuide, 'var(--red)', false)}
       </div>`;
     }
-    // 🌊 스윙(일봉) · 🏦 장기(주봉·월봉) 수익 중 — 1차 + 2차·신고갱 목표가 + 🛡️ 수익 보호선 (2026-12-30)
-    const z = holdModeZones(o.d, mk);
-    const tp2 = _holdBullTarget(o.d, z, 'tp2', 'sc2', 1);
-    const tp3 = _holdBullTarget(o.d, z, 'tp3', 'sc3', 2);
-    const nextTp = tp2 > 0 ? tp2 : tp3;
+    // 🌊 스윙(일봉) · 🏦 장기(주봉·월봉) 수익 중 — 1차~4차 목표가 전부 + 🛡️ 수익 보호선 (2026-12-30)
     const prot = holdGainProtectPrice(o.d, mk, curP, avg);
     const protP = (prot && prot.price > 0) ? prot.price : stop;
     const protBig = protP > 0 ? fmtHoldPrice(protP, cur) : '-';
@@ -4971,23 +4982,22 @@ function holdBigTilesHtml(o){
       : keepGuide;
     const protLabel = (prot && prot.price > 0) ? '🛡️ 지킬 가격 (수익 보호선)' : '🛡️ 지킬 가격 (손절)';
     const protExtra = (prot && prot.price > 0 && prot.src) ? '기준: ' + _escHtml(prot.src) : '';
-    const tp1Guide = hitTp ? '1차 돌파! 다음 목표까지 보유' : (split ? '30% 먼저 챙기기' : '이 가격 오면 수익 챙기기');
-    const tp2Guide = nextTp > 0
-      ? ((curP > 0 && curP >= nextTp) ? '2차도 돌파! 30% 더 챙기고, 나머지 40%는 주봉 추세 꺾일 때까지 끝까지 보유' : '30% 더 챙기고, 나머지 40%는 주봉 추세 꺾일 때까지 끝까지 보유')
-      : '';
-    const sellWide = `<div id="hold-tile-sell${sfx}" data-strat-tile="sell" data-recommended="0" style="padding:12px 11px;border-radius:14px;background:var(--card);border:1.5px solid rgba(128,128,128,.28);min-width:0;text-align:center">
-      <div style="font-size:calc(var(--fs)*15.5px);font-weight:800;color:var(--quiet);line-height:1.35">🎯 팔 가격 (익절)</div>
-      <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(128,128,128,.3)">
-        <div style="font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet)">1차 목표</div>
-        <div style="font-size:calc(var(--fs)*20.5px);font-weight:900;line-height:1.2;color:var(--green);overflow-wrap:anywhere">${tp1 > 0 ? fmtHoldPrice(tp1, cur) : '-'}</div>
-        <div style="font-size:calc(var(--fs)*14.5px);font-weight:700;color:var(--quiet);line-height:1.35">${tp1Guide}</div>
-      </div>
-      <div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(128,128,128,.3)">
-        <div style="font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet)">2차·신고갱 목표</div>
-        <div style="font-size:calc(var(--fs)*20.5px);font-weight:900;line-height:1.2;color:var(--green);overflow-wrap:anywhere">${nextTp > 0 ? fmtHoldPrice(nextTp, cur) : '-'}</div>
-        <div style="font-size:calc(var(--fs)*14.5px);font-weight:700;color:var(--quiet);line-height:1.35">${nextTp > 0 ? tp2Guide : '2차 목표가가 아직 없어요'}</div>
-      </div>
-      ${(tp3 > 0 && tp2 > 0) ? `<div style="margin-top:6px;font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet);line-height:1.4">🚀 그 위 3차·신고갱 목표 ${fmtHoldPrice(tp3, cur)}까지 열려 있어요</div>` : ''}
+    const has3plus = tgs.some(t => t.n >= 3);
+    const tgGuide = (n, v) => {
+      const hit = curP > 0 && curP >= v;
+      if(n === 1) return hit ? '1차 돌파! 다음 목표까지 보유' : (split ? '30% 먼저 챙기기' : '이 가격 오면 수익 챙기기');
+      if(n === 2) return hit ? '2차 돌파! 다음 목표까지 보유' : (has3plus ? '30% 더 챙기고, 나머지 40%는 3·4차 신고갱 목표까지 주봉 추세 꺾일 때까지 끝까지 보유' : '30% 더 챙기고, 나머지 40%는 주봉 추세 꺾일 때까지 끝까지 보유');
+      if(n === 3) return hit ? '3차 돌파! 나머지는 주봉 추세 꺾일 때까지 끝까지 보유' : '신고갱 확장 목표 · 20% 챙기고 나머지 20%는 주봉 추세 꺾일 때까지 끝까지 보유';
+      return hit ? '4차 돌파! 주봉 추세 꺾일 때까지 끝까지 보유' : '신고갱 확장 목표 · 나머지 20%는 주봉 추세 꺾일 때까지 끝까지 보유';
+    };
+    const tgsHtml = tgs.map((t, i) => `<div data-gain-target="${t.n}" style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(128,128,128,.3)">
+        <div style="font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet)">${t.n}차 목표${t.n >= 3 ? ' · 신고갱' : ''}</div>
+        <div style="font-size:calc(var(--fs)*20.5px);font-weight:900;line-height:1.2;color:var(--green);overflow-wrap:anywhere">${fmtHoldPrice(t.v, cur)}</div>
+        <div style="font-size:calc(var(--fs)*14.5px);font-weight:700;color:var(--quiet);line-height:1.35">${tgGuide(t.n, t.v)}</div>
+      </div>`).join('');
+    const sellWide = `<div id="hold-tile-sell${sfx}" data-strat-tile="sell" data-target-count="${tgs.length}" data-recommended="0" style="padding:12px 11px;border-radius:14px;background:var(--card);border:1.5px solid rgba(128,128,128,.28);min-width:0;text-align:center">
+      <div style="font-size:calc(var(--fs)*15.5px);font-weight:800;color:var(--quiet);line-height:1.35">🎯 팔 가격 (익절) · ${tgs.length}개 목표</div>
+      ${tgsHtml}
     </div>`;
     return `${sellWide}
     <div style="margin-top:8px">${tile('keep', protLabel, protBig, protGuide, 'var(--red)', false, protExtra)}</div>`;

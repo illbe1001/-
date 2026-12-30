@@ -2342,11 +2342,11 @@ function renderPlanBox(){
         ? '⏱️ <b>권장 보유 시간:</b> 보통 30분~4시간 안에 정리 (2시간 넘기면 정리 권장 · 5분봉 자리 기준 · 주식은 오늘 장 끝나기 전 꼭 정리)'
         : '');
   const swingHoldHint = (currentMode === 'swing')
-    ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가 도달 시 분할 정리'
+    ? '⏳ <b>예상 보유 기간:</b> 보통 <b>1~4주</b> 안에 1·2차 목표가에 닿으면 나눠서 수익 챙기기'
     : (currentMode === 'long' || currentMode === 'swing_long')
         ? (isBtc
-            ? '⏳ <b>예상 보유 기간:</b> 보통 <b>6개월~1년 이상</b> 월봉 대파동 기준 천천히 모아가기'
-            : '⏳ <b>예상 보유 기간:</b> 보통 <b>3~6개월 이상</b> 월봉·주봉 큰 바닥 기준 분할 매집')
+            ? '⏳ <b>예상 보유 기간:</b> 보통 <b>6개월~1년 이상</b> 한 달 봉 큰 흐름 기준 천천히 모아 가기'
+            : '⏳ <b>예상 보유 기간:</b> 보통 <b>3~6개월 이상</b> 한 달·한 주 흐름의 큰 바닥 기준 나눠서 모으기')
         : '';
   const hintParts = [shortHoldHint, timeHint, swingHoldHint].filter(Boolean);
   const timeHtml = hintParts.length ? `<div style="font-size:calc(var(--fs)*15.5px);padding:8px 10px;border-radius:10px;background:var(--fill);color:var(--text);margin-bottom:8px;line-height:1.45">${hintParts.join('<br>')}</div>` : '';
@@ -2363,8 +2363,8 @@ function renderPlanBox(){
       ? `<div class="row-item"><span class="row-l">${_cleanTajLabel(m.buy2_lbl, '2차 타점')}${_recBadge(rec && rec.buy === 'buy2')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.buy2)}</span></div>`
       : '';
     const stopRows = hasBuy2
-      ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
-         <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
+      ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차만 샀으면 여기서 짧게 파세요)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1 || m.stop)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ 1·2차 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(2차까지 나눠 샀을 때 전부 파는 기준)</small></span><span class="row-r" style="color:var(--red)">${fmtValHtml(m.stop2 || m.stop)}</span></div>`
       : `<div class="row-item"><span class="row-l">손절가${_recBadge(rec && rec.stop === 'stop')}</span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop)}</span></div>`;
     box.innerHTML = `
       ${warnHtml}
@@ -2406,8 +2406,8 @@ function renderPlanBox(){
       </div>
       ${renderSemiEntryPickerHtml()}
       <div class="row-list" style="margin-top:9px">
-        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차에만 샀으면 여기서 짧게 정리)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
-         <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전량 정리 기준)</small></span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>`}
+        ${m.stop1 ? `<div class="row-item"><span class="row-l">🛡️ 1차만 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop1')}<br><small>(1차만 샀으면 여기서 짧게 파세요)</small></span><span class="row-r" style="color:var(--blue)">${fmtValHtml(m.stop1)}</span></div>
+         <div class="row-item"><span class="row-l">🛡️ ${m.buy3 ? '1·2·3차' : '1·2차'} 나눠 샀을 때 손절가${_recBadge(rec && rec.stop === 'stop2')}<br><small>(${m.buy3 ? '3차까지' : '2차까지'} 나눠 샀을 때 전부 파는 기준)</small></span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>` : `<div class="row-item"><span class="row-l">손절 기준${_recBadge(rec && rec.stop === 'stop' || rec && rec.stop === 'stop2')}</span><span class="row-r" style="color:var(--red);font-size:calc(var(--fs)*16.5px)">${fmtValHtml(m.stop)}</span></div>`}
       </div>
       ${scHtml}
       ${timeHtml}`;
@@ -3436,7 +3436,7 @@ const STOP_MODES = [
   { id: 'near_tp', icon: '🎯', name: '목표 코앞 보호', short: '목표 코앞 보호', desc: '목표가의 75% 이상(목표 수익의 3/4)까지 오르면 손절선을 본전(수수료 포함) ~ 목표 수익의 10% 약익절 자리로 올려 잠가요. 목표가 바로 밑에서 떨어져도 손해를 막아줘요. 한 번 올라간 보호선은 다시 내려가지 않아요.' },
 ];
 const TP_MODES = [
-  { id: 'tp1_all', icon: '🎯', name: '1차에 전량 익절', short: '1차에 전량 익절', desc: '1차 목표가에 닿으면 100% 전량 정리해요.' },
+  { id: 'tp1_all', icon: '🎯', name: '1차에 전량 익절', short: '1차에 전량 익절', desc: '1차 목표가에 닿으면 100% 다 팔아요.' },
   { id: 'split', icon: '✂️', name: '나눠서 수익 챙기기', short: '나눠서 수익 챙기기', desc: '1차 목표가에서 절반 수익을 챙기고, 나머지는 2·3·4차 목표가까지 나눠서 수익을 챙겨요.' },
 ];
 const HOLD_DEF_STOP_KEY = 'hyodo_default_stop_mode_v1';

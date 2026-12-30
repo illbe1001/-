@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=390,initial-scale=1"><title>타점 프로 390 미리보기 · limit_zone</title><style>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=390,initial-scale=1"><title>타점 프로 390 미리보기 · plan</title><style>
 :root{
   --bg:#0A0D11; --panel:#131922; --panel2:#1A222D; --panel3:#212B38; --line:#273342;
   --text:#E8EDF4; --dim:#93A0B4; --faint:#647186;
@@ -6416,7 +6416,7 @@ function renderLimitSheet(){
       <div class="tiny faint" style="margin-top:6px;line-height:1.5">모의 잔고 ${avail != null ? fmtNum(avail) + ' USDT' : '—'} 기준 — ${l.tranches ? `1·2차 분할 진입 — ${l.tranches.map((t, i) => (i + 1) + '차 ' + fmtP(t.p) + '(' + t.share + '%)').join(' · ')} 가격에 지정가 대기 주문이 따로 걸려요. 1차가 먼저 닿으면 체결되고, 2·3차는 그 가격에 닿을 때 순서대로 체결돼요.` : (pendCond ? '현재가와 다르니 ⏳ 지정가 대기 주문으로 저장돼요(증거금 예약). 현재가가 지정가에 닿으면 자동 체결·대기 취소 가능.' : '현재가와 같아 바로 체결 조건이에요.')} 메이커 ${S.settings.fee_rate}% 적용.</div>
     </div>
     ${gw.length ? `<div class="warnbox guardwarn" id="limGuardWarn">⚠️ 진입 전 확인(${l.side === 'short' ? '숏' : '롱'} 타점): ${esc(gw.join(' · '))}${l.ack ? ' — 그래도 진행할까요?' : ''}</div>` : ''}
-    ${o.invalid ? `<div class="warnbox">${esc(o.invalid)}</div>` : ''}
+    ${o.invalid ? `<div class="warnbox" id="limInvalid">${esc(o.invalid)}</div>` : ''}
     <div class="grid2" id="limActBtns">
       <button type="button" class="btn primary" id="btnLimOk" ${o.invalid ? 'disabled' : ''}>${gw.length && l.ack ? '⚠️ 그래도 진행' : '🎮 모의 진입'}</button>
       <button type="button" class="btn" id="btnLimJournal" ${o.invalid ? 'disabled' : ''}>📒 실제 매매</button>
@@ -6525,6 +6525,9 @@ function limitPatchLive(){
   $h('limTp1Pnl', h(p1)); $h('limTp2Pnl', h(p2)); $h('limTotalPnl', h(tot)); $h('limSlPnl', h(pS));
   $$('[data-limpct]', panel).forEach(b => b.classList.toggle('on', Math.abs(pctNow - (+b.dataset.limpct)) <= 2));
   const rg = $('#limPctRange', panel); if (rg && +rg.value !== pctNow) rg.value = String(pctNow);
+  const inv = $('#limInvalid', panel);
+  if (inv){ inv.innerHTML = o.invalid || ''; inv.style.display = o.invalid ? '' : 'none'; }
+  ['btnLimOk', 'btnLimJournal'].forEach(id => { const b = $('#' + id, panel); if (b) b.disabled = !!o.invalid; });
 }
 async function doLimitEnter(){
   const l = S.ch.lim; if (!l) return;
@@ -7736,7 +7739,7 @@ init();
 </script>
 <script>
 window.addEventListener('load', function(){
-  var acts = [function(){document.querySelector('#btnPlanLimit').click()},function(){setTimeout(function(){var r=document.querySelector('#limPctRange'); if(r){ r.value='50'; r.dispatchEvent(new Event('input',{bubbles:true})); }}, 500)},function(){setTimeout(function(){var e=document.querySelector('#limPctRange'); if(e) e.scrollIntoView({block:'center'});}, 300)}]; var i = 0;
+  var acts = [function(){setTimeout(function(){var e=document.querySelector('#btnPlanJournal'); if(e) e.scrollIntoView({block:'center'});}, 500)}]; var i = 0;
   function step(){
     if (i >= acts.length) return;
     var fn = acts[i++];

@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>tp390 wrapper</title>
+<style>html,body{margin:0;padding:0;background:#0b0e12;overflow:hidden}#wrap{width:390px;border:0;display:block;margin:0}</style>
+</head><body><iframe id="wrap"></iframe>
+<script>
+var q = location.search || '';
+function qp(k){ var m = q.match(new RegExp('[?&]' + k + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+var s = qp('s') || 'plan';
+var h = parseInt(qp('h') || '1100', 10) || 1100;
+var off = parseInt(qp('off') || '0', 10) || 0;
+var w = document.getElementById('wrap');
+w.style.height = h + 'px';
+w.style.marginTop = (-off) + 'px';
+w.src = 'https://htmlpreview.github.io/?https://raw.githubusercontent.com/illbe1001/-/main/tp390/app_' + s + '.html';
+</script></body></html>

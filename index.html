@@ -635,9 +635,6 @@ small{font-size:.9em}
   </div>
 
   <div id="view-paper" class="hidden">
-    <div class="card" id="paper-winrate-card">
-      <div id="paper-winrate-box"></div>
-    </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">🎮 모의매매 연습장</h3>
@@ -646,7 +643,7 @@ small{font-size:.9em}
           <button class="chip" onclick="resetPaperPractice()">초기화</button>
         </div>
       </div>
-      <div style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 앱이 켜져 있는 동안 1분마다·새로고침할 때 타점에 닿으면 <strong>자동 매수 · 자동 익절/손절</strong>되고, 언제든 <strong>수동 매도</strong>도 할 수 있어요. 청산된 거래는 아래 <strong>📒 모의매매 일지</strong>에 날짜별로 자동으로 쌓여요. (실제 계좌 매매는 <strong>📒 매매일지</strong> 탭에 따로 남아요.)</div>
+      <div style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장되는 연습장이에요. 타점에 닿으면 <strong>자동 매수·익절/손절</strong>되고, 청산 거래는 아래 <strong>📒 모의매매 일지</strong>에 쌓여요.</div>
       <div id="paper-seed-box" style="margin-bottom:12px;padding:12px 13px;border-radius:14px;background:var(--fill);border:1.5px solid rgba(128,128,128,.25)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div style="font-size:calc(var(--fs)*18px);font-weight:900">💰 모의 시작 잔고</div>
@@ -665,8 +662,10 @@ small{font-size:.9em}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <h3 class="sec-title" style="margin:0">📒 모의매매 일지</h3>
       </div>
-      <div style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-bottom:10px;line-height:1.45">모의매매 연습장에서 <strong>청산된 거래만</strong> 날짜별로 모아 보여줘요. 매수가 → 청산가·청산 사유·승률·총 손익을 한눈에 복기해 보세요.</div>
       <div id="paper-journal-body"></div>
+    </div>
+    <div class="card" id="paper-winrate-card">
+      <div id="paper-winrate-box"></div>
     </div>
   </div>
 
@@ -6177,6 +6176,7 @@ function posTp2Txt(p){
 }
 // 📒 모의매매 일지 — 모의매매 연습장(hyodo_paper_v1)에서 청산된 거래만 날짜별로 모아 본다
 let paperJournalDate = '';
+let paperJournalFilter = 'all';
 function _paperClosedList(st){
   const list = [].concat(Array.isArray(st.closed) ? st.closed : [], Array.isArray(st.history) ? st.history : []);
   const seen = new Set();
@@ -6193,6 +6193,7 @@ function _paperClosedList(st){
   return out;
 }
 function setPaperJournalDate(v){ if(v){ paperJournalDate = v; renderPaperJournal(); } }
+function setPaperJournalFilter(v){ paperJournalFilter = v || 'all'; renderPaperJournal(); }
 function renderPaperJournal(){
   const box = document.getElementById('paper-journal-body');
   if(!box) return;
@@ -6208,14 +6209,21 @@ function renderPaperJournal(){
   closed.forEach(c => { (byDate[c._date] = byDate[c._date] || []).push(c); });
   if(!paperJournalDate || !byDate[paperJournalDate]) paperJournalDate = byDate[today] ? today : Object.keys(byDate).sort().reverse()[0];
   const dayAll = byDate[paperJournalDate] || [];
+  const cnt = { all: dayAll.length, day: 0, swing: 0, long: 0, other: 0 };
+  dayAll.forEach(e => { const k = _tradeWinModeKey(e); if(cnt[k] !== undefined) cnt[k] += 1; });
+  const dayEntries = paperJournalFilter === 'all' ? dayAll : dayAll.filter(e => _tradeWinModeKey(e) === paperJournalFilter);
+  const filterBtns = [
+    { id: 'all', label: '전체', n: cnt.all }, { id: 'day', label: '⚡ 단타', n: cnt.day },
+    { id: 'swing', label: '🌊 스윙', n: cnt.swing }, { id: 'long', label: '🏦 장기', n: cnt.long }
+  ].map(f => `<button class="chip journal-filter-btn ${paperJournalFilter === f.id ? 'active' : ''}" onclick="setPaperJournalFilter('${f.id}')"><span class="jfl">${f.label}</span><span class="jfc">${f.n}</span></button>`).join('');
   const sumPnl = arr => arr.reduce((s, e) => s + (Number(e.pnl) || 0), 0);
   const stat = arr => {
     const wins = arr.filter(e => (Number(e.pnl) || 0) > 0).length;
     return { wins, losses: arr.length - wins, rate: arr.length ? ((wins / arr.length) * 100).toFixed(1) + '%' : '-', pnl: sumPnl(arr) };
   };
-  const ds = stat(dayAll), as = stat(closed);
+  const ds = stat(dayEntries), as = stat(closed);
   const otherDates = Object.keys(byDate).filter(d => d !== paperJournalDate).sort().reverse();
-  const rows = dayAll.map(e => {
+  const rows = dayEntries.map(e => {
     const pnl = Number(e.pnl) || 0, ret = Number(e.retPct) || 0;
     const color = pnl >= 0 ? 'var(--red)' : 'var(--blue)';
     return `<div class="row-item" style="flex-direction:column;align-items:stretch;gap:5px;padding:11px 13px">
@@ -6256,12 +6264,13 @@ function renderPaperJournal(){
       </div>
       <span style="font-size:calc(var(--fs)*14.5px);color:var(--quiet)">누적 ${closed.length}건 · 승률 ${as.rate} · ${as.pnl >= 0 ? '+' : ''}${as.pnl.toLocaleString()}원</span>
     </div>
+    <div class="journal-filter-row">${filterBtns}</div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*14.5px);color:var(--quiet)">총 손익</div><div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-top:2px;color:${ds.pnl >= 0 ? 'var(--red)' : 'var(--blue)'}">${ds.pnl >= 0 ? '+' : ''}${ds.pnl.toLocaleString()}원</div></div>
       <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*14.5px);color:var(--quiet)">승률 (${ds.wins}승 ${ds.losses}패)</div><div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-top:2px">${ds.rate}</div></div>
-      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*14.5px);color:var(--quiet)">청산 건수</div><div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-top:2px">${dayAll.length}건</div></div>
+      <div style="padding:9px 10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*14.5px);color:var(--quiet)">청산 건수</div><div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-top:2px">${dayEntries.length}건</div></div>
     </div>
-    <div class="row-list" style="margin-top:8px">${rows}</div>
+    ${dayEntries.length ? `<div class="row-list" style="margin-top:8px">${rows}</div>` : `<div style="font-size:calc(var(--fs)*16px);color:var(--quiet);padding:10px 0;line-height:1.5">이 구분의 기록이 없어요.</div>`}
     ${prevHtml}`;
 }
 async function renderPaperPractice(refreshPrices = false, qMap = null){

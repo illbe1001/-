@@ -490,7 +490,7 @@ small{font-size:.9em}
     </div>
   </div>
 
-  <div id="top-time-banner" aria-live="off" style="margin-bottom:8px;padding:7px 10px;border-radius:12px;background:var(--fill);font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block"></div>
+  <div id="top-time-banner" aria-live="off" style="margin-bottom:8px;padding:7px 10px;border-radius:12px;background:var(--fill);font-size:calc(var(--fs)*14.5px);font-weight:800;color:var(--quiet);line-height:1.4;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;display:block"></div>
   <div id="top-alert-banner" class="hidden" style="margin-bottom:10px"></div>
 
   <div id="view-main">
@@ -637,24 +637,20 @@ small{font-size:.9em}
   <div id="view-paper" class="hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-        <h3 class="sec-title" style="margin:0">🎮 모의매매 연습장</h3>
+        <h3 class="sec-title" style="margin:0">🎮 모의매매</h3>
         <div style="display:flex;gap:6px">
           <button class="chip" onclick="renderPaperPractice(true)">🔄 시세체크</button>
           <button class="chip" onclick="resetPaperPractice()">초기화</button>
         </div>
       </div>
-      <div style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-bottom:10px;line-height:1.45">내 폰에만 저장 · 타점에 닿으면 자동 매수·익절/손절, 청산은 아래 <strong>📒 모의매매 일지</strong>로.</div>
       <div id="paper-seed-box" style="margin-bottom:12px;padding:12px 13px;border-radius:14px;background:var(--fill);border:1.5px solid rgba(128,128,128,.25)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div style="font-size:calc(var(--fs)*18px);font-weight:900">💰 모의 시작 잔고</div>
-          <div id="paper-seed-cur" style="font-size:calc(var(--fs)*16px);font-weight:700;color:var(--quiet)"></div>
-        </div>
+        <div style="font-size:calc(var(--fs)*18px);font-weight:900">💰 모의 시작 잔고</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:9px">
           <input id="paper-seed-input" type="number" inputmode="numeric" min="1" step="10" placeholder="예: 500" aria-label="모의 시작 잔고 (만 원)" oninput="this.dataset.dirty='1'" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(128,128,128,.3);background:var(--card);color:var(--text);text-align:right;font:900 calc(var(--fs)*19.5px) Pretendard,sans-serif;min-height:48px" />
           <span style="font-size:calc(var(--fs)*17px);font-weight:800;color:var(--quiet);flex-shrink:0">만 원</span>
           <button type="button" id="paper-seed-apply" class="chip" onclick="applyPaperBalanceInput()" style="font-size:calc(var(--fs)*17.5px);font-weight:900;padding:10px 16px;min-height:48px;flex-shrink:0;background:var(--key);color:var(--on-key);border:0">적용</button>
         </div>
-        <div id="paper-seed-msg" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-top:8px;line-height:1.5">원하는 시작 금액을 <strong>만 원</strong> 단위로 넣고 [적용]을 누르세요. 예) 500 = 500만 원 · 바꾸면 모의매매 기록(보유·대기·청산)은 새로 시작해요.</div>
+        <div id="paper-seed-msg" style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);margin-top:8px;line-height:1.5">만원 단위 입력 · 바꾸면 기록이 새로 시작돼요</div>
       </div>
       <div id="paper-practice-box"></div>
     </div>
@@ -1806,17 +1802,6 @@ function renderSemiOrderHtml(){
     ? `수량 ${_fmtSemiQty(qtyVal)}${qtyUnitTxt} · 예상 총 금액 ${fmtMan(alloc)}`
     : `금액 ${fmtMan(alloc)}`;
 
-  const lm = getLockedMeta(currentQuery);
-  const isLockedHere = !!(lm && lm.locked && lm.mode === mode);
-  const modeNames = { scalp: '🔥 단타', day: '🔥 단타', day_fast: '⚡ 빠른 단타', swing: '🌊 스윙', long: '🏦 장기', swing_long: '🏦 장기' };
-  // 💼 지금 가격으로 직접 샀어요 (2026-12-30): 제목은 짧게 · 부제는 현재가 + 모드 손절·목표가 저장 + (금액 입력 시) 투자 금액
-  const modePlain = { scalp: '단타', day: '단타', day_fast: '빠른 단타', swing: '스윙', long: '장기', swing_long: '장기' };
-  const lockModeNow = (isLockedHere && lm.mode) ? lm.mode : mode;
-  const lockPxNow = (isLockedHere && Number(lm.avg) > 0) ? Number(lm.avg) : cur;
-  const holdSaveSub = `현재가 ${fmtStock(lockPxNow, currency)} · ${modePlain[lockModeNow] || lockModeNow} 손절·목표가 저장${alloc > 0 ? ` · 투자 금액 ${fmtMan(alloc)}` : ''}`;
-  const otherLockedNote = (lm && lm.locked && lm.mode !== mode)
-    ? `<div style="font-size:calc(var(--fs)*17px);color:var(--warn);margin-top:4px">현재 '${modeNames[lm.mode] || lm.mode}'로 보유 저장돼 있어요. 체크하면 이 탭 타점으로 바뀌어요.</div>`
-    : '';
   const stepBox = 'margin-top:10px;padding:12px 12px;border-radius:14px;background:var(--card);border:1px solid rgba(128,128,128,.22)';
 
   return `
@@ -1825,7 +1810,7 @@ function renderSemiOrderHtml(){
         <div class="sec-title" style="margin:0">⚡ 반자동 주문</div>
         <span class="badge b-warn" style="font-size:calc(var(--fs)*16.5px);padding:4px 9px">서버 연결 전 · 모의 연습 가능</span>
       </div>
-      <div style="font-size:calc(var(--fs)*17.5px);color:var(--quiet);line-height:1.5;margin-top:4px">위 1️⃣ 타점 고르고 → 금액(또는 수량) 정하고 → 🎮 모의 주문 걸기 한 번이면 돼요.</div>
+      <div style="font-size:calc(var(--fs)*17.5px);color:var(--quiet);line-height:1.5;margin-top:4px">위 1️⃣ 타점 고르고 → 금액(또는 수량) 정하고 → 아래 📒 타점 매매 · ⚡ 현재가 매매 · 🎮 모의 주문 중 하나를 누르면 돼요.</div>
 
       <div id="semi-step2" style="${stepBox}">
         <div style="font-size:calc(var(--fs)*19px);font-weight:900;margin-bottom:8px">2️⃣ 금액 정하기</div>
@@ -1847,19 +1832,14 @@ function renderSemiOrderHtml(){
           주문 요약: <strong>${optLabel}</strong> ${priceTxt}<br>${amtTxt}${allocBreak ? ` (${allocBreak})` : ''} · 익절 <strong>${SEMI_TP_LABELS[tpMode]}</strong> · 손절 <strong>${SEMI_SL_LABELS[slMode]}</strong>
         </div>
         <div id="semi-risk-warn"></div>
-        <button type="button" id="semi-paper-btn" onclick="placeSemiPaperOrder()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:15px 10px;min-height:58px;font:900 calc(var(--fs)*20px) Pretendard,sans-serif;border-radius:14px;background:var(--key);color:var(--on-key);cursor:pointer">🎮 모의 주문 걸기</button>
-        <div style="font-size:calc(var(--fs)*16.5px);color:var(--quiet);margin-top:7px;line-height:1.45;text-align:center">⏳ 오라클 서버 연결 후 실전 자동 주문 지원 예정</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button type="button" id="semi-tier-btn" onclick="placeSemiTierBuy()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:15px 10px;min-height:58px;font:900 calc(var(--fs)*20px) Pretendard,sans-serif;border-radius:14px;background:var(--key);color:var(--on-key);cursor:pointer">📒 타점 매매</button>
+          <button type="button" id="semi-now-btn" onclick="placeSemiNowBuy()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:15px 10px;min-height:58px;font:900 calc(var(--fs)*20px) Pretendard,sans-serif;border-radius:14px;background:var(--fill);color:var(--text);border:1.5px solid rgba(128,128,128,.32);cursor:pointer">⚡ 현재가 매매</button>
+          <button type="button" id="semi-paper-btn" onclick="placeSemiPaperOrder()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:15px 10px;min-height:58px;font:900 calc(var(--fs)*20px) Pretendard,sans-serif;border-radius:14px;background:var(--fill);color:var(--text);border:1.5px solid rgba(128,128,128,.32);cursor:pointer">🎮 모의 주문</button>
+        </div>
       </div>
 
       <div id="paper-action-msg" style="font-size:calc(var(--fs)*17px);color:var(--green);margin-top:9px;font-weight:700;line-height:1.5"></div>
-      <label style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer;border:1.5px solid ${isLockedHere ? 'var(--green)' : 'rgba(128,128,128,.22)'}">
-        <input type="checkbox" ${isLockedHere ? 'checked' : ''} onchange="toggleModePosition('${mode}', this.checked)" style="width:24px;height:24px;accent-color:var(--green);cursor:pointer;flex-shrink:0" />
-        <div style="flex:1;min-width:0">
-          <div style="font-size:calc(var(--fs)*18.5px);font-weight:800;line-height:1.35">${isLockedHere ? `💼 지금 가격으로 직접 샀어요 (저장됨 · ${lm.lockedAt || ''})` : '💼 지금 가격으로 직접 샀어요'}</div>
-          <div style="font-size:calc(var(--fs)*17px);color:var(--quiet);margin-top:3px;line-height:1.45">${holdSaveSub}</div>
-          ${otherLockedNote}
-        </div>
-      </label>
     </div>`;
 }
 // ── 🛡️ 급락·급등 예방 체크 4종 (2026-12-28) ───────────────────────────────
@@ -2216,7 +2196,7 @@ function clearSemiRiskWarning(){
   const el = document.getElementById('semi-risk-warn');
   if(el) el.innerHTML = '';
   const btn = document.getElementById('semi-paper-btn');
-  if(btn) btn.textContent = '🎮 모의 주문 걸기';
+  if(btn) btn.textContent = '🎮 모의 주문';
 }
 function placeSemiPaperOrder(forceConfirm){
   if(!lastData || !currentQuery) return;
@@ -2299,6 +2279,72 @@ function placeSemiPaperOrder(forceConfirm){
   } else {
     setMsg(`🎯 <strong>${lastData.name}</strong> 반자동 모의 주문 예약 완료! ${labelTxt}에 닿으면 <strong>${fmtMan(pendAmt)}</strong> 체결돼요.<br>${modeTxt} 기준으로 익절·손절을 챙겨줘요.`, 'var(--green)');
   }
+}
+
+// 📒 타점 매매 (2026-12-30) — 고른 타점(분할이면 가중 평균) 가격·금액/수량·모드·손절/익절 기준 그대로 💼 보유 중에 저장 → 📒 매매일지로 이동
+function placeSemiTierBuy(){
+  if(!lastData || !currentQuery) return;
+  const msgEl = document.getElementById('paper-action-msg');
+  const setMsg = (txt, color) => { if(msgEl){ msgEl.style.color = color || 'var(--green)'; msgEl.innerHTML = txt; } };
+  const mode = currentMode;
+  const semi = loadSemiOrder();
+  const opt = _semiEntryOpt(semi, mode);
+  const totalAlloc = computeBuyAlloc(mode, opt);
+  if(!(totalAlloc > 0)){
+    setMsg('매수 금액이 0원이에요. 2️⃣ 금액 정하기에서 💰 금액으로(직접 입력)나 📊 몇 주로(수량)를 정해 주세요.', 'var(--red)');
+    return;
+  }
+  const tiers = _semiOrderTiers(mode, opt);
+  if(tiers.some(t => !(t.price > 0))){
+    setMsg('타점 가격을 불러오지 못했어요. 잠시 후 새로고침해서 다시 눌러 주세요.', 'var(--red)');
+    return;
+  }
+  const avgPx = _semiWeightedPrice(tiers);
+  if(!(avgPx > 0)){
+    setMsg('매수가를 계산하지 못했어요. 잠시 후 다시 눌러 주세요.', 'var(--red)');
+    return;
+  }
+  const t = _semiOrderTargets(mode, opt);
+  const cur = lastData.currency || 'KRW';
+  const fx = (cur === 'USD') ? (Number(lastData.fx_usdkrw || USDKRW_RATE || 0) || 1360) : 1;
+  const investAmt = cur === 'USD' ? Math.round(totalAlloc / fx * 100) / 100 : Math.round(totalAlloc);
+  const qty = _roundHoldQty(investAmt / avgPx);
+  const recTpSl = hyodoRecommendTpSl(lastData, mode);
+  const vpSemi = _semiViewPickState(mode);
+  const tpMode = (vpSemi.tp && TP_MODES.some(x => x.id === vpSemi.tp)) ? vpSemi.tp : recTpSl.tp;
+  const slMode = (vpSemi.sl && STOP_MODES.some(x => x.id === vpSemi.sl)) ? vpSemi.sl : recTpSl.sl;
+  const m = (lastData.modes && lastData.modes[mode]) || {};
+  const z = m.zones || {};
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const modeNames = { scalp: '단타', day: '단타', day_fast: '빠른 단타', swing: '스윙', long: '장기', swing_long: '장기' };
+  const meta = {
+    query: currentQuery, name: lastData.name || currentQuery, avg: avgPx, investAmt, qty,
+    currency: cur, kind: lastData.kind || 'coin', locked: true, mode,
+    modeLabel: modeNames[mode] || mode, lockedAt: `${hh}:${mm}`, lockedTs: Date.now(),
+    lockedStop: t.stop || z.stop || null, lockedTp1: t.tp || z.tp || z.tp1 || z.sc1 || null,
+    lockedTp2: t.tp2 || z.tp2 || z.sc2 || null, stopMode: slMode, tpMode,
+    peakPrice: avgPx, raisedStop: 0, raisedReason: '',
+    lockedEntryText: _semiOptLabel(opt), lockedStopText: m.stop || '',
+    lockedTargetText: m.target || m.sc1 || m.target1 || '', lockedTarget2Text: m.sc2 || m.target2 || ''
+  };
+  try{
+    const prev = getLockedMeta(currentQuery) || {};
+    localStorage.setItem('hold_avg_' + currentQuery, String(avgPx));
+    localStorage.setItem('hold_meta_' + currentQuery, JSON.stringify({ ...prev, ...meta }));
+  }catch(_){}
+  try{ _holdFocusQuery = currentQuery; }catch(_){}
+  try{ _hdrRefreshToast('📒 타점 매매로 보유 중에 등록했어요!'); }catch(_){}
+  try{ switchCat('journal'); }catch(_){}
+}
+// ⚡ 현재가 매매 (2026-12-30) — 지금 현재가·선택 금액/수량·현재 모드 손절/익절 기준 그대로 💼 보유 중에 저장 → 📒 매매일지로 이동
+function placeSemiNowBuy(){
+  if(!lastData || !currentQuery) return;
+  try{ toggleModePosition(currentMode, true); }catch(_){}
+  try{ _holdFocusQuery = currentQuery; }catch(_){}
+  try{ _hdrRefreshToast('📒 현재가 매매로 보유 중에 등록했어요!'); }catch(_){}
+  try{ switchCat('journal'); }catch(_){}
 }
 
 // ⚠️ 주의·과열 판정 (2026-12-28 수정) — 진짜 과열만 경고: 모드 대표 요약(signal·title·desc) · m.warn · 그 모드 핵심 시간봉(단타 5·15분, 스윙 4시간·일봉, 장기 주·월봉)의 과열 지표(rsi·bb·stoch·macd_bar·macd, ADX 제외)에서 '과열'(과열 아님·과열 아니·과열 없이·과열 해소·과열 구간에 가까워지고 제외)이 보일 때만. 횡보장 '방향이 없어 추격 금지'·'힘 빠짐 · 추격 주의'·'가짜 돌파 · 추격 주의'는 과열 아님
@@ -5557,11 +5603,9 @@ function _paperRecordsCount(st){
   return ((st.open || []).length) + ((st.pending || []).length) + ((st.closed || []).length) + ((st.missed || []).length);
 }
 function renderPaperSeedBox(){
-  const curEl = document.getElementById('paper-seed-cur');
   const inp = document.getElementById('paper-seed-input');
   const st = loadPaperState();
   const seed = Math.max(0, Number(st.seed || getPaperSeedWon() || 0));
-  if(curEl) curEl.innerHTML = `지금 시작 잔고 <strong style="color:var(--text)">${fmtMan(seed)}</strong> <span style="font-weight:600">(${seed.toLocaleString()}원)</span>`;
   if(inp){
     let focused = false;
     try{ focused = (typeof document !== 'undefined' && document.activeElement === inp); }catch(_){}
@@ -5847,10 +5891,6 @@ function _paperDateKey(ts){
   const kst = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
   return `${kst.getFullYear()}-${String(kst.getMonth()+1).padStart(2,'0')}-${String(kst.getDate()).padStart(2,'0')}`;
 }
-let paperPeriod = 'day';
-let paperDayVal = _paperDateKey();
-function setPaperPeriod(p){ paperPeriod = p; renderPaperPractice(false); }
-function setPaperDay(v){ if(v){ paperDayVal = v; renderPaperPractice(false); } }
 function cancelPaperPending(id){
   const st = loadPaperState();
   st.pending = st.pending.filter(x => x.id !== id);
@@ -6202,7 +6242,7 @@ function renderPaperJournal(){
   renderTradeWinSummary();
   const today = _paperDateKey();
   if(!closed.length){
-    box.innerHTML = `<div style="font-size:calc(var(--fs)*16px);color:var(--quiet);padding:8px 0;line-height:1.5">아직 모의매매 청산 기록이 없어요. 모의매매 연습장에서 자동 익절·손절 또는 수동 매도하면 여기에 날짜별로 쌓여요.</div>`;
+    box.innerHTML = `<div style="font-size:calc(var(--fs)*16px);color:var(--quiet);padding:8px 0;line-height:1.5">아직 모의매매 청산 기록이 없어요. 🎮 모의매매에서 자동 익절·손절 또는 수동 매도하면 여기에 날짜별로 쌓여요.</div>`;
     return;
   }
   const byDate = {};
@@ -6284,17 +6324,10 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
     openEval += p.alloc + Math.round(p.alloc * (((cur - p.entry) / p.entry) - getFeeRate(p.kind, p.currency)));
   });
   const totalAsset = st.cash + openEval;
-  const totalPnl = totalAsset - st.seed;
-  const totalPct = (totalPnl / st.seed) * 100;
-  const wins = st.closed.filter(c => c.pnl > 0).length;
-  const losses = st.closed.filter(c => c.pnl <= 0).length;
-  const winRate = st.closed.length ? ((wins / st.closed.length) * 100).toFixed(1) + '%' : '-';
 
   let html = `
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px">
       <div style="padding:10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*15px);color:var(--quiet)">총 모의자산 (시드 ${fmtMan(st.seed)})</div><div style="font-size:calc(var(--fs)*17.5px);font-weight:800;margin-top:2px">${totalAsset.toLocaleString()}원</div></div>
-      <div style="padding:10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*15px);color:var(--quiet)">누적 수익률 · 손익</div><div style="font-size:calc(var(--fs)*17.5px);font-weight:800;margin-top:2px;color:${totalPnl>=0?'var(--red)':'var(--blue)'}">${totalPct>=0?'+':''}${totalPct.toFixed(2)}% (${totalPnl>=0?'+':''}${totalPnl.toLocaleString()}원)</div></div>
-      <div style="padding:10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*15px);color:var(--quiet)">승률 (${wins}승 ${losses}패)</div><div style="font-size:calc(var(--fs)*17.5px);font-weight:800;margin-top:2px">${winRate}</div></div>
       <div style="padding:10px;border-radius:12px;background:var(--fill)"><div style="font-size:calc(var(--fs)*15px);color:var(--quiet)">남은 예수금</div><div style="font-size:calc(var(--fs)*17.5px);font-weight:800;margin-top:2px">${st.cash.toLocaleString()}원</div></div>
     </div>`;
 
@@ -6346,130 +6379,10 @@ async function renderPaperPractice(refreshPrices = false, qMap = null){
       }).join('') + `</div>`;
   }
 
-  if(st.closed.length || (st.missed && st.missed.length)){
-    const todayKey = _paperDateKey();
-    const weekAgo = Date.now() - 7 * 86400000;
-    const monthPrefix = todayKey.slice(0, 7);
-    const filtered = st.closed.filter(c => {
-      const dk = c.closedDate || todayKey;
-      if(paperPeriod === 'day') return dk === (paperDayVal || todayKey);
-      if(paperPeriod === 'week') return (c.closedTs || Date.now()) >= weekAgo;
-      if(paperPeriod === 'month') return dk.startsWith(monthPrefix);
-      return true;
-    });
-    const filteredMissed = (st.missed || []).filter(m => {
-      const dk = m.missedDate || todayKey;
-      if(paperPeriod === 'day') return dk === (paperDayVal || todayKey);
-      if(paperPeriod === 'week') return (m.missedTs || Date.now()) >= weekAgo;
-      if(paperPeriod === 'month') return dk.startsWith(monthPrefix);
-      return true;
-    });
-    const pWins = filtered.filter(c => c.pnl > 0).length;
-    const pLosses = filtered.filter(c => c.pnl <= 0).length;
-    const pPnl = filtered.reduce((s, c) => s + Number(c.pnl || 0), 0);
-    const pRate = filtered.length ? ((pWins / filtered.length) * 100).toFixed(1) + '%' : '-';
-    const pTabs = [
-      {id:'day', lbl:'일별'}, {id:'week', lbl:'주별'}, {id:'month', lbl:'월별'}, {id:'all', lbl:'전체'}
-    ];
-    html += `
-      <div style="margin-top:12px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <div style="font-size:calc(var(--fs)*16px);font-weight:800">🧾 기간별 청산·복기 내역</div>
-          ${paperPeriod === 'day' ? `<input type="date" value="${paperDayVal}" onchange="setPaperDay(this.value)" style="font-size:calc(var(--fs)*15px);padding:4px 8px;border-radius:8px;border:1px solid rgba(128,128,128,.3);background:var(--fill);color:var(--text)" />` : ''}
-        </div>
-        <div class="mode-tabs" style="margin-bottom:8px">
-          ${pTabs.map(t => `<button class="mode-btn ${paperPeriod===t.id?'active':''}" style="padding:7px 4px;font-size:calc(var(--fs)*15.5px)" onclick="setPaperPeriod('${t.id}')">${t.lbl}</button>`).join('')}
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:calc(var(--fs)*15.5px);font-weight:700;margin-bottom:8px">
-          <span>승률 ${pRate} (${pWins}승 ${pLosses}패 · 놓침 ${filteredMissed.length}건)</span>
-          <span style="color:${pPnl>=0?'var(--red)':'var(--blue)'}">실현 ${pPnl>=0?'+':''}${pPnl.toLocaleString()}원</span>
-        </div>
-        ${filtered.length ? `<div class="row-list">` + filtered.slice(0, 30).map(c => `
-          <div class="row-item">
-            <span class="row-l">${c.name} <small style="color:var(--quiet)">(${c.reason} · ${c.closedAt})</small></span>
-            <span class="row-r" style="color:${c.pnl>=0?'var(--red)':'var(--blue)'}">${c.retPct>=0?'+':''}${c.retPct}% (${c.pnl>=0?'+':''}${c.pnl.toLocaleString()}원)</span>
-          </div>`).join('') + `</div>` : ''}
-        ${(filtered.length || filteredMissed.length) ? renderPaperReview(filtered, filteredMissed) : `<div style="font-size:calc(var(--fs)*15.5px);color:var(--quiet);padding:6px 0">선택한 기간에는 청산·지나감 내역이 없어요.</div>`}
-      </div>`;
-  }
-
   if(!st.pending.length && !st.open.length && !st.closed.length){
-    html += `<div style="font-size:calc(var(--fs)*16px);color:var(--quiet);padding:8px 0">아직 연습 매수한 종목이 없어요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 타점·금액을 고르고 <strong>🎮 모의 주문 걸기</strong>를 눌러 보세요!</div>`;
+    html += `<div style="font-size:calc(var(--fs)*16px);color:var(--quiet);padding:8px 0">아직 연습 매수한 종목이 없어요. 종목 화면 아래 <strong>⚡ 반자동 주문</strong>에서 타점·금액을 고르고 <strong>🎮 모의 주문</strong>을 눌러 보세요!</div>`;
   }
   box.innerHTML = html;
-}
-
-function _statLine(arr, label){
-  if(!arr.length) return `${label}: 없음`;
-  const w = arr.filter(x => x.pnl > 0).length;
-  const pnl = arr.reduce((s, x) => s + Number(x.pnl || 0), 0);
-  const rate = ((w / arr.length) * 100).toFixed(0);
-  return `${label} ${arr.length}전 ${w}승 (${rate}% · ${pnl>=0?'+':''}${pnl.toLocaleString()}원)`;
-}
-
-function renderPaperReview(list, missedList = []){
-  if((!list || !list.length) && (!missedList || !missedList.length)) return '';
-  const uniqueMissedNames = [...new Set((missedList || []).map(m => m.name))];
-  if(!list || !list.length){
-    return `
-      <div style="margin-top:12px;padding:14px;border-radius:14px;background:var(--fill);font-size:calc(var(--fs)*16.5px);line-height:1.65">
-        <div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-bottom:8px">📊 내 매매 돌아보기</div>
-        <div><strong>⏭️ 아쉽게 놓친 종목:</strong> ${missedList.length}건 (${uniqueMissedNames.slice(0,5).join(', ')})</div>
-        <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 한 줄 조언: 내 타점까지 안 내려오고 목표가까지 먼저 올라간 종목이 있어요. 급하게 따라 사기보단 다음 눌림을 기다리는 게 안전해요.</div>
-      </div>`;
-  }
-  const sigBull = list.filter(x => x.signalTone === 'bull');
-  const sigWait = list.filter(x => x.signalTone !== 'bull');
-
-  const byMode = {
-    '⚡ 초단타': list.filter(x => (x.modeLabel || '').includes('초단타')),
-    '🔥 단타': list.filter(x => (x.modeLabel || '') === '🔥 단타'),
-    '🌊 스윙·장기': list.filter(x => (x.modeLabel || '').includes('스윙')),
-  };
-  const modeStr = Object.entries(byMode).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' · ') || '-';
-
-  const slotOf = h => (h >= 8 && h < 12) ? '오전' : (h >= 12 && h < 18) ? '낮' : (h >= 18 || h < 2) ? '밤' : '새벽';
-  const slots = {'오전':[], '낮':[], '밤':[], '새벽':[]};
-  list.forEach(x => { const s = slotOf(Number(x.entryHour ?? 12)); slots[s].push(x); });
-  const timeStr = Object.entries(slots).filter(([,a]) => a.length).map(([k,a]) => _statLine(a, k)).join(' · ') || '-';
-
-  const winArr = list.filter(x => x.pnl > 0);
-  const lossArr = list.filter(x => x.pnl <= 0);
-  const avgWin = winArr.length ? (winArr.reduce((s,x)=>s+x.retPct,0) / winArr.length) : 0;
-  const avgLoss = lossArr.length ? Math.abs(lossArr.reduce((s,x)=>s+x.retPct,0) / lossArr.length) : 0;
-  const cntAutoTp = list.filter(x => x.reason === '자동 익절').length;
-  const cntAutoSl = list.filter(x => x.reason === '자동 손절').length;
-  const cntManual = list.filter(x => x.reason === '수동 매도').length;
-
-  const tips = [];
-  if(sigWait.length > sigBull.length && sigWait.reduce((s,x)=>s+x.pnl,0) < 0){
-    tips.push('초록불(좋은 자리)이 뜨기 전에 미리 들어가 손실이 늘었어요. 초록불 뜰 때까지 조금만 더 기다려 보세요.');
-  }
-  if(avgLoss > 0 && avgWin > 0 && avgWin < avgLoss){
-    tips.push(`평균 수익(+${avgWin.toFixed(1)}%)보다 평균 손실(-${avgLoss.toFixed(1)}%)이 더 커요. 익절은 목표가까지 기다리고 손절은 빠르게 끊어 보세요.`);
-  }
-  if(byMode['⚡ 초단타'].length >= 4 && byMode['⚡ 초단타'].reduce((s,x)=>s+x.pnl,0) < 0){
-    tips.push('초단타를 너무 자주 들어가서 수수료와 작은 손실이 쌓였어요. 단타·스윙 비중을 조금 늘려 보세요.');
-  }
-  if(missedList.length >= 2){
-    tips.push(`타점까지 안 내려오고 먼저 올라가 놓친 종목이 ${missedList.length}건 있어요. 아까워도 추격 매수는 조심하세요.`);
-  }
-  if(!tips.length){
-    tips.push(list.reduce((s,x)=>s+x.pnl,0) >= 0 ? '지금처럼 좋은 자리만 골라 들어가시면 수익 관리가 아주 잘 돼요!' : '손실을 줄이려면 초록불(진입 유리)이 뜬 자리만 골라 들어가 보세요.');
-  }
-  const missedLine = missedList.length
-    ? `<div><strong>4. 아쉽게 놓친 종목:</strong> ${missedList.length}건 (${uniqueMissedNames.slice(0,5).join(', ')})</div>`
-    : `<div><strong>4. 아쉽게 놓친 종목:</strong> 없음</div>`;
-
-  return `
-    <div style="margin-top:12px;padding:14px;border-radius:14px;background:var(--fill);font-size:calc(var(--fs)*16.5px);line-height:1.65">
-      <div style="font-size:calc(var(--fs)*17px);font-weight:800;margin-bottom:8px">📊 내 매매 돌아보기</div>
-      <div><strong>1. 신호대로 샀을 때:</strong> ${_statLine(sigBull, '🟢 좋은 자리')} · ${_statLine(sigWait, '🟡🔴 급한 자리')}</div>
-      <div><strong>2. 언제 잘 벌었나:</strong> ${modeStr} <span style="color:var(--quiet)">(${timeStr})</span></div>
-      <div><strong>3. 익절 · 손절 결과:</strong> 익절 ${cntAutoTp}번(평균 +${avgWin.toFixed(1)}%) · 손절 ${cntAutoSl}번(평균 -${avgLoss.toFixed(1)}%)${cntManual ? ` · 수동 ${cntManual}번` : ''}</div>
-      ${missedLine}
-      <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid rgba(128,128,128,.2);font-weight:700">💡 한 줄 조언: ${tips.join(' ')}</div>
-    </div>`;
 }
 
 function renderHoldingResult(avg){
@@ -9851,36 +9764,39 @@ function _hmTxt(m){ m = ((m % 1440) + 1440) % 1440; const p2 = n => String(n).pa
 function _topTimeLine(mkt){
   const k = _topTimeKstNow(), hm = k.hm, wd = k.wd;
   const head = k.txt + ' · ';
+  const isWeekday = (wd >= 1 && wd <= 5);
   if(mkt === 'kr_stocks'){
-    if(wd === 0 || wd === 6) return head + '한국주식 주말 휴장';
-    if(hm < 9 * 60) return head + '한국주식 장 전 (09:00)';
-    if(hm < 11 * 60 + 30) return head + '한국주식 오전장';
-    if(hm < 13 * 60) return head + '한국주식 점심 · 한산';
-    if(hm < 14 * 60 + 30) return head + '한국주식 오후장';
-    if(hm < 15 * 60 + 30) return head + '한국주식 마감 전';
-    return head + '한국주식 마감 후';
+    if(!isWeekday) return head + '🌙 한국장 마감 · 다음 장 열릴 때 타점을 보세요';
+    if(hm >= 9 * 60 && hm < 10 * 60) return head + '🔔 한국장 초반 — 시작 직후 출렁임 조심, 자리 확인 후 진입';
+    if(hm >= 10 * 60 && hm < 11 * 60 + 30) return head + '📈 한국장 오전 — 비교적 차분한 흐름이에요';
+    if(hm >= 11 * 60 + 30 && hm < 13 * 60 + 30) return head + '🍚 한국장 점심 시간 · 거래가 조용한 한산 구간이에요';
+    if(hm >= 13 * 60 + 30 && hm < 15 * 60 + 20) return head + '⚡ 한국장 오후장 — 마감 전 수급이 붙을 수 있어요';
+    if(hm >= 15 * 60 + 20 && hm < 15 * 60 + 30) return head + '🏁 한국장 마감 직전(동시호가) · 무리한 진입 금지';
+    return head + '🌙 한국장 마감 · 다음 장 열릴 때 타점을 보세요';
   }
   const us = _topTimeUsKstOpenClose(k);
+  const inSess = (wd >= 1 && wd <= 5 && hm >= us.open) || (wd >= 2 && wd <= 6 && hm < us.close);
+  const sinceOpen = ((hm - us.open) + 1440) % 1440;
+  const leftToOpen = ((us.open - hm) + 1440) % 1440;
   if(mkt === 'us_stocks'){
-    const inSess = (wd >= 1 && wd <= 5 && hm >= us.open) || (wd >= 2 && wd <= 6 && hm < us.close);
     if(inSess){
-      const left = ((us.close - hm) + 1440) % 1440;
-      if(left <= 60) return head + '미국장 곧 마감';
-      return head + '미국장 진행 중';
+      if(sinceOpen < 60) return head + '🔥 미국장 개장 직후 · 거래 폭발, 추격 매수 주의하세요';
+      return head + '🇺🇸 미국장 진행 중 · 흐름이 잡히는 시간대예요';
     }
-    if(wd === 0 || (wd === 6 && hm >= us.close)) return head + '미국 주말 휴장';
-    return head + '미국장 개장 전 (' + _hmTxt(us.open) + ')';
+    if(isWeekday && leftToOpen > 0 && leftToOpen <= 30) return head + '🇺🇸 곧 미국장 개장 — 시작 직후 15분은 변동성 주의';
+    if(isWeekday && hm < us.open && hm >= us.open - 330) return head + '🌅 미국 프리마켓 · 거래 적어 호가가 튈 수 있어요';
+    return head + '🌙 미국장 휴장 · 다음 개장 전까지 타점만 미리 보세요';
   }
   // 코인 (24시간 거래)
-  const usSess = (wd >= 1 && wd <= 5 && hm >= us.open) || (wd >= 2 && wd <= 6 && hm < us.close);
-  if(usSess) return head + '코인 미국장 · 변동 큼';
-  if(hm < 6 * 60) return head + '코인 새벽 · 한산';
-  if(hm < 9 * 60) return head + '코인 아침 · 거래 증가';
-  if(hm < 12 * 60) return head + '코인 오전 · 보통';
-  if(hm < 15 * 60) return head + '코인 낮 · 거래 적음';
-  if(hm < 18 * 60) return head + '코인 오후 · 유럽장';
-  if(hm < 21 * 60) return head + '코인 저녁 · 유럽장 활발';
-  return head + '미국장 개장 전 (' + _hmTxt(us.open) + ')';
+  if(inSess){
+    if(sinceOpen < 60) return head + '🔥 미장 개장 직후 · 코인도 같이 출렁이니 추격 금지!';
+    return head + '🌙 새벽·미국장 시간 · 거래량이 살아있어요';
+  }
+  if(isWeekday && leftToOpen > 0 && leftToOpen <= 30) return head + '🇺🇸 곧 미장 개장 — 급변동 주의하세요';
+  if(hm >= 15 * 60 + 30 && hm < us.open - 30) return head + '🌆 코인 오후 · 미국장 열리기 전 눈치싸움 구간이에요';
+  if(hm >= 9 * 60 && hm < 15 * 60 + 30) return head + '☀️ 코인 낮 시간 · 거래가 조용해요, 기다린 타점만 보세요';
+  if(hm >= 6 * 60 && hm < 9 * 60) return head + '🌅 코인 아침(09시 일봉 마감 전후) · 방향이 바뀌기 쉬워요';
+  return head + '🌙 새벽·미국장 시간 · 거래량이 살아있어요';
 }
 
 function _topTimeMarket(){

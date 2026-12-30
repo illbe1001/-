@@ -5022,11 +5022,11 @@ function holdBigTilesHtml(o){
     exitBig = fmtHoldPrice(beP, cur);
     exitGuide = '여기까지 반등하면 본전 · 나눠서 탈출' + (tp1 > 0 ? ' (1차 목표 ' + fmtHoldPrice(tp1, cur) + '부터 일부 정리)' : '');
   }
-  let html = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+  let html = `<div style="display:flex;flex-direction:column;gap:8px">
     ${tile('keep', '🛡️ 지킬 가격 (손절·정리)', keepBig, keepGuide, 'var(--red)', recId === 'stop')}
     ${tile('dca', '🪜 물타기 후 탈출 자리', dcaBig, dcaGuide, dcaColor, recId === 'dca', dcaExtra)}
-  </div>
-  <div style="margin-top:8px">${tile('sell', '🚪 본전·탈출 목표가', exitBig, exitGuide, 'var(--green)', recId === 'wait')}</div>`;
+    ${tile('sell', '🚪 본전·탈출 목표가', exitBig, exitGuide, 'var(--green)', recId === 'wait')}
+  </div>`;
   if(rec && rec.dcaNo){
     html += `<div id="hold-dca-warn${sfx}" data-dca-warn="1" style="margin-top:8px;padding:9px 11px;border-radius:11px;background:var(--red-bg);border:1.5px solid rgba(225,29,72,.45);color:var(--red);font-size:calc(var(--fs)*15.5px);font-weight:900;line-height:1.45">⛔ 물타기 금지 · 반등 시 비중 줄이기</div>`;
   }

@@ -7736,7 +7736,7 @@ init();
 </script>
 <script>
 window.addEventListener('load', function(){
-  var acts = [function(){document.querySelector('#btnLimitNowLong').click()},function(){setTimeout(function(){var r=document.querySelector('#limPctRange'); if(r){ r.value='25'; r.dispatchEvent(new Event('input',{bubbles:true})); }}, 500)}]; var i = 0;
+  var acts = [function(){document.querySelector('#btnLimitNowLong').click()},function(){setTimeout(function(){var r=document.querySelector('#limPctRange'); if(r){ r.value='25'; r.dispatchEvent(new Event('input',{bubbles:true})); }}, 500)},function(){setTimeout(function(){var e=document.querySelector('#limPctRange'); if(e) e.scrollIntoView({block:'center'});}, 300)}]; var i = 0;
   function step(){
     if (i >= acts.length) return;
     var fn = acts[i++];

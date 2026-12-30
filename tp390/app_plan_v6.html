@@ -7736,7 +7736,7 @@ init();
 </script>
 <script>
 window.addEventListener('load', function(){
-  var acts = [function(){setTimeout(function(){var e=document.querySelector('#planCard'); if(e) e.scrollIntoView({block:'end'});}, 400)}]; var i = 0;
+  var acts = [function(){setTimeout(function(){var e=document.querySelector('#btnPlanJournal'); if(e) e.scrollIntoView({block:'center'});}, 500)}]; var i = 0;
   function step(){
     if (i >= acts.length) return;
     var fn = acts[i++];

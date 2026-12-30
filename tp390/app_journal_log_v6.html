@@ -7749,7 +7749,7 @@ init();
 </script>
 <script>
 window.addEventListener('load', function(){
-  var acts = [function(){setTimeout(function(){var t=document.querySelector('#patToggle'); if(t) t.click();}, 700)},function(){setTimeout(function(){var e=document.querySelector('#patCard'); if(e) e.scrollIntoView({block:'start'});}, 900)}]; var i = 0;
+  var acts = [function(){setTimeout(function(){var t=document.querySelector('#patToggle'); if(t) t.click();}, 800)},function(){setTimeout(function(){var e=document.querySelector('#patCard'); if(e) e.scrollIntoView({block:'start'});}, 400)}]; var i = 0;
   function step(){
     if (i >= acts.length) return;
     var fn = acts[i++];

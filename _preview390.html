@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hyodo 390 preview</title>
+<style>html,body{margin:0;padding:0;background:#0b0e12;overflow:hidden}#wrap{width:390px;height:16000px;border:0;display:block;margin:0}</style>
+</head><body><iframe id="wrap"></iframe>
+<script>
+var q = location.search || '';
+function qp(k){ var m = q.match(new RegExp('[?&]' + k + '=([^&]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+var off = parseInt(qp('off') || '0', 10) || 0;
+var sample = qp('sample');
+if(sample === '1'){
+  try{
+    var d = new Date(); var p2 = function(n){ return String(n).padStart(2,'0'); };
+    var today = d.getFullYear() + '-' + p2(d.getMonth()+1) + '-' + p2(d.getDate());
+    localStorage.setItem('hyodo_paper_seed_won_v1', '10000000');
+    localStorage.setItem('hyodo_paper_v1', JSON.stringify({seed:10000000, cash:4000000,
+      pending:[{id:11, query:'ETH', name:'이더리움', kind:'coin', currency:'KRW', mode:'day', modeLabel:'🔥 단타', alloc:1000000, targetEntry:3000000, stop:2900000, tp:3300000, tp2:0, tier:0, tpMode:'tp1_all', stopMode:'near_tp', entryKind:'semi', createdAt:'12/30 10:00', createdTs:Date.now()}],
+      open:[{id:12, query:'BTC', name:'비트코인', kind:'coin', currency:'KRW', mode:'swing', modeLabel:'🌊 스윙', alloc:3000000, entry:60000000, lastPrice:62000000, tp:70000000, stop:55000000, tpMode:'split', stopMode:'fixed', tiers:1}],
+      closed:[{name:'리플', query:'XRP', mode:'day', modeLabel:'🔥 단타', reason:'자동 익절', entry:3000, exit:3050, currency:'KRW', alloc:1000000, retPct:1.6, pnl:16000, closedAt:'12/30 09:00', closedDate:today, closedTs:Date.now()-1000}],
+      missed:[]}));
+  }catch(e){ }
+}
+var w = document.getElementById('wrap');
+w.style.marginTop = (-off) + 'px';
+w.src = '/?pv=' + Date.now();
+w.addEventListener('load', function(){
+  var cat = qp('cat');
+  setTimeout(function(){
+    try{
+      var cw = w.contentWindow;
+      if(cat) cw.switchCat(cat);
+    }catch(e){ }
+  }, 500);
+});
+</script>
+</body></html>

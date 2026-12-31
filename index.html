@@ -6836,7 +6836,7 @@ const CH_WAVE_TF = {monthly:'1M', weekly:'1w', daily:'1d', m15:'15m'};
 const CH_WAVE_TFLABEL = {monthly:'월봉', weekly:'주봉', daily:'일봉', m15:'15분봉'};
 const CH_SUBS = [['rsi','RSI+CCI'],['stoch3','Stoch 3중'],['macd','MACD'],['vol','거래량+MFI'],['adx','ADX+ATR'],['obv','OBV+CVD']];
 const CH_LAYERS = [['s_trend','맥박선'],['div','다이버전스'],['s_zone','핵심 지지·저항'],['ma','이평선'],['bb','볼린저'],['cloud','구름대'],['st','슈퍼트렌드'],['vwap','VWAP'],['vp_box','🟨 핵심존'],['s_turn','◆ 유턴 신호'],['vpvr','매물대'],['fib','피보나치'],['fib_tb','추세기반 피보'],['tl','추세선'],['channel','평행 채널'],['zone','타점'],['liq','청산 자석'],['pat','📐 차트 모양']];
-const CH_DEF_LAYERS = {s_trend:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vp_box:true, s_turn:true, vpvr:false, fib:false, fib_tb:false, tl:true, channel:false, zone:true, liq:false, pat:true};
+const CH_DEF_LAYERS = {s_trend:true, div:true, s_zone:true, ma:false, bb:false, cloud:false, st:false, vwap:false, vp_box:true, s_turn:true, vpvr:false, fib:false, fib_tb:false, tl:false, channel:false, zone:false, liq:false, pat:false};
 const CH_MAIN_LAYERS = ['zone','s_zone','vp_box','s_turn','tl','pat'];
 // 세부 지표 패널 = 4개 종류별 소제목 그룹 (기본 상단 줄 레이어도 포함해 양쪽 ON/OFF 동기화)
 const CH_DETAIL_GROUPS = [
@@ -6857,9 +6857,11 @@ let CH = { q:'BTC', tf:'15m', kind:'coin', cur:'KRW', mult:1, rowsRaw:[], rows:[
   if(c && !c._liqDefOff){ CH.layers.liq = false; }
   if(c && !c._detOffV2){ CH.detailOpen = false; }
   if(c && !c._chOffV2){ CH.layers.channel = false; }
-  if(c && (!c._liqDefOff || !c._detOffV2 || !c._chOffV2)) _chSaveCfg();
+  // 1회성 기본값 정리(2026-12-31): 차트 기본 ON 6개(맥박 컬러·맥박선·핵심 지지·저항·핵심존·◆ 유턴 신호·다이버전스)만 — 옛 기본값으로 켜져 있던 타점·추세선·차트 모양도 한 번에 새 기본값으로
+  if(c && !c._def6V3){ CH.layers = Object.assign({}, CH_DEF_LAYERS); CH.colorMode = true; }
+  if(c && (!c._liqDefOff || !c._detOffV2 || !c._chOffV2 || !c._def6V3)) _chSaveCfg();
 } }catch(_){}})();
-function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, patOpen: CH.patOpen, detailOpen: CH.detailOpen, _liqDefOff: true, _detOffV2: true, _chOffV2: true})); }catch(_){} }
+function _chSaveCfg(){ try{ localStorage.setItem('hyodo_chart_cfg_v1', JSON.stringify({layers: CH.layers, colorMode: CH.colorMode, subs: CH.subs, patOpen: CH.patOpen, detailOpen: CH.detailOpen, _liqDefOff: true, _detOffV2: true, _chOffV2: true, _def6V3: true})); }catch(_){} }
 function _chEl(id){ return document.getElementById(id); }
 // 🏷️ 차트 헤더 종목명 정리 (2026-12-28) — '화신 (010690.KS)'→'화신', 'AAPL (애플)'→'애플', 코드만 오면 빈 이름으로 보고 분석 응답 이름으로 폴백
 function _chCleanName(raw, q){

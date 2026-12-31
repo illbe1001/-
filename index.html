@@ -590,8 +590,8 @@ small{font-size:.9em}
       <summary style="font-size:calc(var(--fs)*16.5px);font-weight:800;cursor:pointer;list-style:none">📖 차트·지표 보는 법 (눌러서 접기/펼치기)</summary>
       <div style="margin-top:10px;font-size:calc(var(--fs)*15.5px);line-height:1.65;color:var(--quiet);display:flex;flex-direction:column;gap:9px">
         <div><b style="color:#D99A00">1. 맥박 컬러 · 하단 모멘텀 띠 (가격 힘 게이지)</b><br>• 쉽게 말해 <b style="color:var(--text)">“지금 위로/아래로 미는 힘”</b>을 색으로 보여 주는 거예요<br>• <span style="color:#00A870">초록</span> 올라가는 힘 강함 · <span style="color:#E5484D">빨강</span> 내려가는 힘 강함 · <span style="color:#64748B">회색</span> 힘 빠진 횡보<br>• <span style="color:#0E9BB8">하늘</span> 너무 많이 빠짐(반등 기대) · <span style="color:#D99A00">노랑</span> 너무 많이 오름(눌림 주의)<br>• 차트 맨 아래 띠 색이 <b style="color:var(--text)">하늘/빨강 → 초록</b>으로 바뀌면 매수 타이밍, <b style="color:var(--text)">노랑/초록 → 빨강</b>이면 매도 타이밍!</div>
-        <div><b style="color:#059669">2. 맥박선 2줄 (방향 · 거래량 · 횡보 · 타점)</b><br>• <b style="color:var(--text)">얇은 실선</b> = 지금 봉 추세선 (20선·60선 이평선(EMA 20·60 포함) + VWAP 중심으로 합체)<br>• <b style="color:var(--text)">굵은 점선</b> = 한 단계 큰 봉 추세선 (5분→15분, 15분→1시간, 1시간→4시간)<br>• <b style="color:var(--text)">둘 다 초록</b> = 진짜 상승(매수 유리) · <b style="color:var(--text)">둘 다 빨강</b> = 진짜 하락(매도 유리) · <b style="color:var(--text)">색 다름</b> = 속임수 조심<br>• <b style="color:var(--text)">선 타고 가기</b> = 초록 선 위 지지 눌림 매수 타점 · 빨강 선 아래 저항 반등 매도 타점<br>• <b style="color:var(--text)">추세 끝 신호</b> = 꼬리 말고 몸통째 선 반대편 마감 (진한 반대색 전환 시 확정)<br>• <b style="color:#00A870">진한 색 + 굵은 선</b> = 거래량 평소 1.15배↑ 진짜 움직임 · <span style="color:#059669">연한 색</span> = 거래량 부족 주의 · <span style="color:#64748B">회색</span> = 횡보(ADX 18 미만, 관망 추천!)<br>• <b style="color:var(--text)">가짜 전환 막기</b> = 단타는 거래량 1.15배↑, 스윙·장기는 거래량+3봉 기울기까지 확인해 가짜 전환을 막아 줘요</div>
-        <div><b style="color:#00A870">3. 맥박 트리거 (기본 ON · 2단계 표시)</b><br>• <b style="color:var(--text)">진한 매수 / 매도 배지</b> = 스윕·돌파 · 반전 · 모멘텀 꺾임 · 다이버전스 4개 중 2개↑ 동시 충족 (강한 자리)<br>• <b style="color:var(--text)">작은 ▲ / ▼</b> = 배지 없는 봉 중 ① 스윕·돌파·반전 단독 ② 두 맥박선 + 맥박 컬러 캔들이 처음 일치한 첫 봉 (8봉 쿨타임 · 직전 3봉 깜빡임 제거 · RSI 32/68 바닥·꼭지 차단)</div>
+        <div><b style="color:#059669">2. 맥박선 2줄 (방향 · 거래량 · 횡보 · 타점)</b><br>• <b style="color:var(--text)">얇은 실선</b> = 지금 봉 추세선 (20선·60선 이평선(EMA 20·60 포함) + VWAP 중심으로 합체)<br>• <b style="color:var(--text)">15분봉 맥박선</b>은 너무 짧은 5·10선을 빼고 <b style="color:var(--text)">MA20·MA60·EMA20·EMA60·VWAP 5선 평균</b>으로 더 차분하게 그려요 (5분봉·1시간 이상 봉은 그대로)<br>• <b style="color:var(--text)">굵은 점선</b> = 한 단계 큰 봉 추세선 (5분→15분, 15분→1시간, 1시간→4시간)<br>• <b style="color:var(--text)">둘 다 초록</b> = 진짜 상승(매수 유리) · <b style="color:var(--text)">둘 다 빨강</b> = 진짜 하락(매도 유리) · <b style="color:var(--text)">색 다름</b> = 속임수 조심<br>• <b style="color:var(--text)">선 타고 가기</b> = 초록 선 위 지지 눌림 매수 타점 · 빨강 선 아래 저항 반등 매도 타점<br>• <b style="color:var(--text)">추세 끝 신호</b> = 꼬리 말고 몸통째 선 반대편 마감 (진한 반대색 전환 시 확정)<br>• <b style="color:#00A870">진한 색 + 굵은 선</b> = 거래량 평소 1.15배↑ 진짜 움직임 · <span style="color:#059669">연한 색</span> = 거래량 부족 주의 · <span style="color:#64748B">회색</span> = 횡보(ADX 18 미만, 관망 추천!)<br>• <b style="color:var(--text)">가짜 전환 막기</b> = 단타는 거래량 1.15배↑, 스윙·장기는 거래량+3봉 기울기까지 확인해 가짜 전환을 막아 줘요</div>
+        <div><b style="color:#00A870">3. 맥박 트리거 (기본 ON · 유턴 신호 3모양)</b><br>• <b style="color:var(--text)">◆ 유턴 (작은 마름모)</b> = 밴드 밖까지 빠졌다가 너무 많이 빠진(과열) 자리에서 몸통이 돌아선 봉 → <b style="color:var(--text)">반등·하락 시작</b>을 알려 줘요<br>• <b style="color:var(--text)">⚡ 헌팅 (중간 번개)</b> = 직전 고점·저점을 긴 꼬리로 찔렀다가 다시 안으로 돌아온 봉 → <b style="color:var(--text)">흔들기 후 회복</b> 자리예요<br>• <b style="color:var(--text)">★ 강한 유턴 (큰 별)</b> = 유턴 + 헌팅 + 추정 수급(CVD · 체결 흐름) 급반전이 한 번에 겹친 자리 → <b style="color:var(--text)">강한 반등·하락 자리</b>예요<br>• <b style="color:#00A870">캔들 아래 초록</b> = 매수 반등 신호 · <b style="color:#FF4D6D">캔들 위 빨강</b> = 매도 하락 신호 (같은 방향 신호가 3봉 안에 겹치면 큰 모양 하나만 남겨요)</div>
         <div><b style="color:#C026D3">4. 다이버전스 (일반 · 과장 · 히든 · 중첩 · ★)</b><br>• <b style="color:var(--text)">일반</b>(추세 반전) · <b style="color:var(--text)">히든</b>(추세 지속) · <b style="color:var(--text)">과장</b>(이중 바닥·천장 반전: 가격은 비슷한데 RSI 힘이 빠지거나 버팀)<br>• <b style="color:var(--text)">2중 / 3중 / 4중(중첩)</b> = 반전 다이버전스가 연속으로 뜰수록 반전 신뢰도 ↑<br>• <b style="color:var(--text)">★ 표시</b> = RSI 30 이하 / 70 이상 과매도·과매수 구간에서 뜬 고신뢰 신호</div>
         <div><b style="color:#0891B2">5. 핵심 지지·저항 (바닥1~6 / 천장1~6)</b><br>• <b style="color:var(--text)">천장1~6</b>은 지금 가격 위에서 막아주는 저항(가까운 순서), <b style="color:var(--text)">바닥1~6</b>은 아래에서 받쳐주는 지지(가까운 순서)예요 — 천장을 뚫으면 그 자리가 다시 바닥이 돼요<br>• <b style="color:var(--text)">지지·저항 선</b> = 파동 스윙 + 피보 되돌림 + 추세기반/확산 피보 + 매물대 + 청산 자석 기준 (전고/전저·시가·VWAP·라운드 넘버는 겹칠 때만 힘 보탬)<br>• <b style="color:var(--text)">점선</b> = 참고만 · <b style="color:var(--text)">★ 실선(2중)</b> = 강한 벽 · <b style="color:var(--text)">★★ 굵은 실선(3중+)</b> = 핵심 자리</div>
         <div><b style="color:#D99A00">6. 핵심존 (노란 박스: 핵심 아래 ~ 핵심 위 · 중심가)</b><br>• <b style="color:var(--text)">핵심존 (노란 박스: 핵심 아래 ~ 핵심 위 · 중심가)</b> = 최근 120봉에서 <b style="color:var(--text)">전체 거래량의 70%가 몰린 핵심 가격대</b>예요. 사람들이 가장 많이 사고판 자리라서 이 안에서는 가격이 오래 머물고, 밖으로 나가면 훅 빨리 움직여요<br>• 쉽게 말해 핵심존은 최근 120봉 거래량 70%가 몰린 구간(핵심 아래~핵심 위)이에요<br>• <b style="color:var(--text)">노란 박스 (핵심 아래 ~ 핵심 위)</b> = 그 70%가 몰린 구간의 <b style="color:var(--text)">아랫선(핵심 아래)</b>과 <b style="color:var(--text)">윗선(핵심 위)</b>예요<br>• <b style="color:var(--text)">중심가 (노란 굵은 점선)</b> = 그중에서도 <b style="color:var(--text)">돈·거래가 가장 많이 터진 중심 가격</b>이에요 — 현재가가 중심가 <b style="color:var(--text)">위</b>에 있으면 든든한 <b style="color:var(--text)">지지</b>(받쳐줌), <b style="color:var(--text)">아래</b>에 있으면 강한 <b style="color:var(--text)">저항</b>(막아줌)<br>• <b style="color:var(--text)">실전 해석 — 돌파·이탈 때</b>: ① <b style="color:var(--text)">핵심 위(윗선)</b>를 거래량 실리며 뚫고 <b style="color:var(--text)">안착</b>하면 새 상승 추세예요. 뚫었다가 박스 안으로 <b style="color:var(--text)">다시 밀리면 가짜 돌파</b>이니 따라 사지 말고 조심! ② <b style="color:var(--text)">핵심 아래(아랫선)</b> 아래로 <b style="color:var(--text)">이탈</b>하면 아래 지지선(바닥1~6)까지 더 밀릴 수 있어요. 잠깐 깨졌다가 박스 안으로 <b style="color:var(--text)">다시 올라오면 가짜 이탈(반등)</b> 가능!<br>• 상단 <b style="color:var(--text)">핵심존</b> 버튼(또는 세부 지표 → 🧱 자리·선·피보)으로 노란 박스(핵심존)를 켜고 꺼요</div>
@@ -600,7 +600,7 @@ small{font-size:.9em}
         <div><b style="color:#7C3AED">9. 하모닉 패턴 6종</b><br>• 하모닉 6종(가틀리·배트·버터플라이·크랩·샤크·사이퍼 — X→A→B→C→D 점을 이은 꺾은선)<br>• <b style="color:var(--text)">오를 자리(상승 기대)</b> = 가격이 그 구간까지 <b style="color:var(--text)">내려오면 다시 위로 꺾여 오를 자리</b>예요<br>• <b style="color:var(--text)">내릴 자리(하락 주의)</b> = 가격이 그 구간까지 <b style="color:var(--text)">올라가면 다시 아래로 꺾여 내릴 자리</b>예요<br>• 목록에는 현재가와 비교해 <b style="color:var(--text)">아직 안 온 자리 / 지금 구간 안 / 이미 지나간 자리</b>인지 적어 줘요 — 이미 지나간 자리면 몇 봉 지났는지(D 자리 지나온 뒤 N봉째)와 “반등이 나왔는지 확인 필요”를 같이 적어요</div>
         <div><b style="color:#00A870">10. 타점 · 매수존</b><br>• <b style="color:var(--text)">1·2·3차 타점</b>(초록) = 살 자리 · 매수존 구간은 <b style="color:var(--text)">연한 초록 박스 + 가운데 초록 점선</b>으로 표시해요</div>
         <div><b style="color:#E5484D">11. 손절가 · 목표가</b><br>• <b style="color:var(--text)">손절가</b>(빨강) = 잘라낼 자리 · <b style="color:var(--text)">목표가</b>(초록 실선) = 익절 자리</div>
-        <div><b style="color:#D99A00">12. 🕯️ 바닥 확인 캔들</b><br>• 🕯️ 바닥 확인: 가격이 1·2차 타점 안에 들어왔을 때, 떨어지기만 하지 않고 실제로 받쳐 주며 돌리는 캔들이 나왔다는 확인 신호예요.</div>
+        <div><b style="color:#D99A00">12. 🕯️ 바닥 확인 캔들</b><br>• 🕯️ 바닥 확인: 가격이 1·2차 타점 안에 들어왔을 때, 떨어지기만 하지 않고 실제로 받쳐 주며 돌리는 캔들이 나왔다는 확인 신호예요.<br>• <b style="color:var(--text)">5분·15분봉 단타</b>는 더 깐깐하게 봐요 — 타점 구간 <b style="color:var(--text)">±0.5% 안</b> + 거래량이 평소(20봉 평균)의 <b style="color:var(--text)">1.2배 이상</b>일 때만 떠요 (스윙·장기 시간봉은 ±1% · 1.0배 그대로)</div>
         <div><b style="color:#E5484D">13. 청산 자석</b><br>• 코인은 위·아래 <b style="color:var(--text)">청산 자석</b>(주황 띠) = 큰 돈이 청산당하기 쉬운 자리라 가격이 끌리는 곳이에요<br>• 큰 돈의 매수·매도 손절·강제청산이 몰릴 수 있는 추정 구간 (자석처럼 끌렸다가 튕기기 쉬움)</div>
         <div><b style="color:#C026D3">14. RSI (상대강도지수)</b> — 위쪽 <b style="color:var(--text)">RSI(14)</b>(분홍선). 14봉 동안 얼마나 과하게 올랐는지(70 이상)·내렸는지(30 이하)를 보여줘요. 거래소 차트처럼 아래 CCI(14)(주황선 + 0 기준 점선)와 한 칸에 같이 표시해요.</div>
         <div><b style="color:#C026D3">15. CCI (상품채널지수)</b> — 아래쪽 <b style="color:var(--text)">CCI(14)</b>(주황선 + 0 기준 점선). 0 위면 상승 힘, 0 아래면 하락 힘. +100 위는 너무 올랐음, -100 아래는 너무 빠졌음을 뜻해요.</div>
@@ -1703,6 +1703,45 @@ function renderSemiEntryPickerHtml(){
       <div style="display:grid;grid-template-columns:${gridCols};gap:6px">${optBtns}</div>
     </div>`;
 }
+// ⚠️ 주문 전 주의 안내 (2026-12-31 · 어른 눈높이 쉬운 말)
+//   ① 이미 가지고 있는 종목(매매일지 · 모의매매)을 다시 살 때 ② ADX<20 방향 없는 횡보장 ③ 5m·15m 단타 새벽/횡보 흔들림 주의
+function _semiOrderWatchInfo(mode){
+  const q = String(currentQuery || '').trim().toUpperCase();
+  const out = { dup: [], chop: false, adx: null, wiggle: false, wiggleWhy: '' };
+  if(!q) return out;
+  try{
+    if(getAllHoldings().some(h => String(h.query || '').trim().toUpperCase() === q)) out.dup.push('매매일지');
+  }catch(_){}
+  try{
+    const st = loadPaperState();
+    if((st.open || []).some(x => String(x.query || '').trim().toUpperCase() === q)) out.dup.push('모의매매');
+  }catch(_){}
+  const fl = (lastData && lastData.flow) || {};
+  const fm = fl[mode] || fl[_anSupModeKey(mode)] || fl.day || {};
+  const av = fm && fm.adx ? Number(fm.adx.adx) : NaN;
+  if(isFinite(av)){ out.adx = av; if(av < 20) out.chop = true; }
+  if(mode === 'day' || mode === 'day_fast' || mode === 'scalp'){
+    const kp = _kstParts(Date.now());
+    const dawn = (kp.h >= 1 && kp.h < 7);
+    const sm = (typeof _sumForMode === 'function') ? _sumForMode(lastData, mode) : {};
+    const chp = out.chop || !!(sm && sm.chop);
+    if(dawn || chp){
+      out.wiggle = true;
+      out.wiggleWhy = dawn ? '새벽 한산 시간이라 가격이 잘 출렁여요' : '방향 없이 제자리걸음이라 가격이 잘 출렁여요';
+    }
+  }
+  return out;
+}
+function _semiOrderWatchHtml(mode){
+  const w = _semiOrderWatchInfo(mode);
+  const big = 'padding:9px 12px;border-radius:10px;background:var(--amber-bg);border:1.5px solid var(--amber);font-size:calc(var(--fs)*16.5px);font-weight:800;line-height:1.45;color:var(--text)';
+  const lines = [];
+  if(w.dup.length) lines.push(`<div id="semi-dup-hold-warn" data-warn="dup-hold" data-dup-hold="${_escHtml(w.dup.join(','))}" style="${big}">⚠️ 이미 가지고 있는 종목이에요 · 더 사기 전에 비중 확인하세요</div>`);
+  if(w.chop) lines.push(`<div id="semi-chop-warn" data-warn="chop" data-adx="${w.adx.toFixed(1)}" style="${big}">⚠️ 방향 없는 흔들림 구간 — 잠깐 쉬었다 보세요</div>`);
+  if(w.wiggle) lines.push(`<div id="semi-wiggle-warn" data-warn="wiggle" style="padding:6px 10px;border-radius:9px;background:var(--amber-bg);border:1px solid var(--amber);font-size:calc(var(--fs)*15.5px);font-weight:800;line-height:1.4;color:var(--text)">⚠️ 흔들림 주의 <span style="font-weight:700;color:var(--quiet)">· ${_escHtml(w.wiggleWhy)}</span></div>`);
+  if(!lines.length) return '';
+  return `<div id="semi-order-watch" style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px">${lines.join('')}</div>`;
+}
 function renderSemiOrderHtml(){
   if(!lastData || !currentQuery) return '';
   const mode = currentMode;
@@ -1841,6 +1880,7 @@ function renderSemiOrderHtml(){
         <div style="font-size:calc(var(--fs)*17px);color:var(--text);background:var(--fill);border-radius:10px;padding:10px 12px;line-height:1.6;margin-bottom:9px">
           주문 요약: <strong>${optLabel}</strong> ${priceTxt}<br>${amtTxt}${allocBreak ? ` (${allocBreak})` : ''} · 익절 <strong>${SEMI_TP_LABELS[tpMode]}</strong> · 손절 <strong>${SEMI_SL_LABELS[slMode]}</strong>
         </div>
+        ${_semiOrderWatchHtml(mode)}
         <div id="semi-risk-warn"></div>
         <div style="display:flex;flex-direction:column;gap:8px">
           <button type="button" id="semi-tier-btn" onclick="placeSemiTierBuy()" style="appearance:none;border:0;display:block;width:100%;text-align:center;padding:15px 10px;min-height:58px;font:900 calc(var(--fs)*20px) Pretendard,sans-serif;border-radius:14px;background:var(--key);color:var(--on-key);cursor:pointer">📒 타점 매매</button>
@@ -7282,9 +7322,12 @@ function chCompute(){
   const channel = chCalcChannel(cs);
 
   // 맥박선 (현재봉 가중 밴드 + 상위봉 MTF 점선)
+  // 2026-12-31 (아일비님 확정 #26500): 15m는 MA5·MA10을 빼고 MA20·MA60·EMA20·EMA60·VWAP 5선 단순 평균으로 (5m·1h↑는 그대로)
   const tMid = cl.map((_,i) => {
     // 20선(단기 생명선)·60선(중기 수급선, EMA 20·60 포함) + VWAP을 핵심 가중치로
-    const pairs = [
+    const pairs = (CH.tf === '15m')
+      ? [[ma20[i], 1], [ma60[i], 1], [e20[i], 1], [e60[i], 1], [vwap[i], 1]]
+      : [
       [ma5[i], 0.4], [ma10[i], 0.6], [ma20[i], 1.8], [ma60[i], 1.6], [ma120[i], 0.8], [ma200[i], 0.8],
       [e20[i], 1.8], [e60[i], 1.6], [e200[i], 0.8], [vwap[i], 1.8]
     ];
@@ -7351,25 +7394,35 @@ function chCompute(){
     if(cnt > 0) comboMom[i] = sum / cnt;
   }
 
-  // 맥박 트리거 (2개↑ 동시 충족)
-  const sigMarks = [];
+  // 유턴 3모양 벡터 신호 (2026-12-31) — ◆ 유턴 · ⚡ 헌팅 · ★ 강한 유턴 (아래 초록 = 매수 반등 / 위 빨강 = 매도 하락)
+  //  ◆ 유턴 : 밴드 이탈 + 과매도/과열 반전 마감(atroSig) · ⚡ 헌팅 : 직전 고·저점을 긴 꼬리로 찌르고 되돌린 봉(ugaSig ±1)
+  //  ★ 강한 유턴 : 유턴 + 헌팅 + 추정 CVD 급반전이 같은 봉에서 한 번에 맞을 때
+  const cvdRev = new Array(n).fill(0);
+  for(let i=21;i<n;i++){
+    const d0 = cvd[i-1] - cvd[i-2], d1 = cvd[i] - cvd[i-1];
+    let sAbs = 0; for(let j=i-20;j<i;j++) sAbs += Math.abs(cvd[j] - cvd[j-1]);
+    const avgAbs = sAbs / 20;
+    if(!(avgAbs > 0)) continue;
+    if(d0 < 0 && d1 > 0 && (d1 - d0) >= avgAbs * 0.8) cvdRev[i] = 1;
+    else if(d0 > 0 && d1 < 0 && (d0 - d1) >= avgAbs * 0.8) cvdRev[i] = -1;
+  }
+  const sig3 = [];
+  const sig3Rank = {turn: 1, hunt: 2, star: 3};
   for(let i=20;i<n;i++){
-    let bull=0, bear=0;
-    const tagsB=[], tagsS=[];
-    if(ugaSig[i] > 0){ bull++; tagsB.push('스윕'); }
-    if(ugaSig[i] < 0){ bear++; tagsS.push('스윕'); }
-    if(atroSig[i] === 1){ bull++; tagsB.push('반전'); }
-    if(atroSig[i] === -1){ bear++; tagsS.push('반전'); }
-    if(comboMom[i]!==null && comboMom[i-1]!==null){
-      if(comboMom[i-1] < -45 && comboMom[i] > comboMom[i-1] + 6){ bull++; tagsB.push('과매도'); }
-      if(comboMom[i-1] > 45 && comboMom[i] < comboMom[i-1] - 6){ bear++; tagsS.push('과열'); }
+    const turn = atroSig[i] || 0;
+    const hunt = (ugaSig[i] === 1 || ugaSig[i] === -1) ? ugaSig[i] : 0;
+    if(!turn && !hunt) continue;
+    let kind = '', dir = 0;
+    if(turn !== 0 && turn === hunt && cvdRev[i] === turn){ kind = 'star'; dir = turn; }
+    else if(hunt !== 0){ kind = 'hunt'; dir = hunt; }
+    else { kind = 'turn'; dir = turn; }
+    // 같은 방향이 3봉 안에 또 나오면 큰 모양 하나만 남긴다 (★ > ⚡ > ◆)
+    const prev = sig3[sig3.length-1];
+    if(prev && prev.dir === dir && i - prev.i <= 3 && prev.kind !== 'star'){
+      if(sig3Rank[kind] > sig3Rank[prev.kind]) sig3[sig3.length-1] = {i:i, dir:dir, kind:kind};
+      continue;
     }
-    if(divs.some(d => d.b === i && d.type.indexOf('bull') >= 0)){ bull++; tagsB.push('다이버'); }
-    if(divs.some(d => d.b === i && d.type.indexOf('bear') >= 0)){ bear++; tagsS.push('다이버'); }
-    const lastMark = sigMarks[sigMarks.length-1];
-    if(lastMark && i - lastMark.i < 5) continue;
-    if(bull >= 2 && bull > bear) sigMarks.push({i:i, side:'L', txt:'매수', reason:tagsB.join('+')});
-    else if(bear >= 2 && bear > bull) sigMarks.push({i:i, side:'S', txt:'매도', reason:tagsS.join('+')});
+    sig3.push({i:i, dir:dir, kind:kind});
   }
   const pulseAlign = new Array(n).fill(0);
   const pulseBull = i => {
@@ -7523,7 +7576,7 @@ function chCompute(){
     bbU:bbU, bbL:bbL, kcU:kcU, kcL:kcL, st:st, vwap:vwap,
     rsi:rsi, cci:cci, cci14:cci14, macd:macd, stoch3:stoch3, mfi:mfi, adx:adx, atr:atr, obv:obv, cvd:cvd, volSma:volSma,
     ugaSig:ugaSig, atroSig:atroSig, pulseAlign:pulseAlign, barMood:barMood, divs:divs, fib:fib, fibExp:fibExp, fibTb:fibTb, channel:channel,
-    tMid:tMid, tDir:tDir, tVolStrong:tVolStrong, tMidMtf:tMidMtf, tDirMtf:tDirMtf, mtfLbl:mtfLbl, comboMom:comboMom, sigMarks:sigMarks, keyZones:keyZones, vpArea:vpArea,
+    tMid:tMid, tDir:tDir, tVolStrong:tVolStrong, tMidMtf:tMidMtf, tDirMtf:tDirMtf, mtfLbl:mtfLbl, comboMom:comboMom, cvdRev:cvdRev, sig3:sig3, keyZones:keyZones, vpArea:vpArea,
     score:score, reasons:reasons
   };
 }
@@ -7662,15 +7715,19 @@ function _reboundFromCandles(cs, zones, tf, now){
     // ② (d) 2봉 연속 지지 버팀 캔들: 전 봉 저점을 깨지 않고(c.l ≥ p.l × 0.998) 양봉으로 전 봉 종가 이상 마감
     const twoSupport = p.l > 0 && c.c > c.o && c.l >= p.l * 0.998 && c.c >= p.c;
     if(!beauty && !dojiBounce && !twoSupport) return null;
-    // ③ 거래량: 직전 20봉 평균 거래량 이상(≥ 1.0배)
+    // 2026-12-31 (아일비님 확정): 5m·15m 단타는 더 깐깐하게 — 타점 구간 ±0.5% + 거래량 1.2배↑ (그 외 시간봉은 기존 ±1% · 1.0배)
+    const _tight = (tf === '5m' || tf === '15m');
+    const _tol = _tight ? 0.005 : REBOUND_ZONE_TOL;
+    const _volMult = _tight ? 1.2 : 1.0;
+    // ③ 거래량: 직전 20봉 평균 거래량 이상(≥ 1.0배 · 5m·15m 단타는 1.2배↑)
     let sum = 0;
     for(let j = idx - 20; j < idx; j++) sum += _rebNum(cs[j]).v;
     const avg = sum / 20;
-    if(!(avg > 0 && c.v >= avg)) return null;
-    // ① 타점 구간(매수존 내부 또는 ±1% 이내)에서 발생 (도지 후 반등·2봉 연속 버팀은 전 봉(p)도 같은 ±1% 구간과 겹치거나 근접)
+    if(!(avg > 0 && c.v >= avg * _volMult)) return null;
+    // ① 타점 구간(매수존 내부 또는 ±0.5% / ±1% 이내)에서 발생 (도지 후 반등·2봉 연속 버팀은 전 봉(p)도 같은 구간과 겹치거나 근접)
     let best = null, bestD = 1e30, bestSup = null, bestSupD = 1e30;
     for(const z of zones){
-      const loExt = z.lo * (1 - REBOUND_ZONE_TOL), hiExt = z.hi * (1 + REBOUND_ZONE_TOL);
+      const loExt = z.lo * (1 - _tol), hiExt = z.hi * (1 + _tol);
       const cOk = c.l <= hiExt && c.c >= loExt;
       const pOk = p.l > 0 && p.l <= hiExt && p.c >= loExt;
       const d = Math.abs(c.c - z.price);
@@ -7842,9 +7899,33 @@ function chRender(){
     if(inY(yPoc)){ ctx.beginPath(); ctx.moveTo(padL, yPoc); ctx.lineTo(w - padR, yPoc); ctx.stroke(); }
     ctx.restore();
     const vpFont = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    if(inY(yPoc)) rLbl(yPoc, '중심가 ' + chFmtP(va.poc), '#FDE047', {pri: 2, pill: 'rgba(15,23,42,0.9)', font: vpFont, maxShift: 48});
+    if(inY(yPoc)) rLbl(yPoc, '중심가', '#FDE047', {pri: 2, pill: 'rgba(15,23,42,0.9)', font: vpFont, maxShift: 48});
     if(inY(yVah)) rLbl(yVah, '핵심 위', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.85)', font: vpFont, maxShift: 48});
     if(inY(yVal)) rLbl(yVal, '핵심 아래', '#FACC15', {pri: 3, pill: 'rgba(15,23,42,0.85)', font: vpFont, maxShift: 48});
+    // 🟨 오른쪽 가격축(숫자 영역)에 핵심 위 · 중심가 · 핵심 아래 가격을 노란 작은 태그로 (타점 프로와 같은 모양 · 겹침 방지 간격 · 현재가 박스는 이 뒤에 그려져 항상 위에 올라옴)
+    {
+      const axT = padT + 7, axB = h - padB - 7;
+      const axTags = [];
+      const pushAxTag = (v, y, col) => { if(inY(y) && isFinite(v) && v > 0) axTags.push({v: v, y: y, col: col}); };
+      pushAxTag(va.vah, yVah, '#facc15'); pushAxTag(va.poc, yPoc, '#fde047'); pushAxTag(va.val, yVal, '#facc15');
+      axTags.sort((a, b) => a.y - b.y);
+      axTags.forEach((t, i) => { t.ly = Math.max(axT, Math.min(axB, t.y)); if(i > 0 && t.ly < axTags[i - 1].ly + 11) t.ly = axTags[i - 1].ly + 11; });
+      for(let i = axTags.length - 1; i >= 0; i--){
+        if(axTags[i].ly > axB) axTags[i].ly = axB;
+        if(i < axTags.length - 1 && axTags[i].ly > axTags[i + 1].ly - 11) axTags[i].ly = axTags[i + 1].ly - 11;
+      }
+      if(axTags.length){
+        ctx.save();
+        ctx.font = 'bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+        axTags.forEach(t => {
+          ctx.fillStyle = '#0A0D11'; ctx.fillRect(w - padR + 1, t.ly - 5, padR - 3, 10);
+          ctx.fillStyle = 'rgba(250,204,21,0.18)'; ctx.fillRect(w - padR + 1, t.ly - 5, padR - 3, 10);
+          ctx.strokeStyle = 'rgba(250,204,21,0.8)'; ctx.lineWidth = 0.8; ctx.strokeRect(w - padR + 1.5, t.ly - 4.5, padR - 4, 9);
+          ctx.fillStyle = t.col; ctx.fillText(chFmtP(t.v), w - padR / 2, t.ly + 0.3);
+        });
+        ctx.restore();
+      }
+    }
   }
 
   // 매물대 (VPVR 거래량 막대)
@@ -8176,53 +8257,55 @@ function chRender(){
     ctx.textAlign = 'left';
   }
 
-  // 맥박 트리거 (매수/매도 배지 + ▲▼)
-  if(CH.layers.s_sig && ind.sigMarks){
-    const badgeIdx = new Set();
-    for(const sm of ind.sigMarks){
-      badgeIdx.add(sm.i);
-      if(dense || sm.i < start || sm.i >= end) continue;
-      const x = toX(sm.i);
-      const isL = sm.side === 'L';
-      const y = isL ? Math.min(h - padB - 16, toY(cs[sm.i][3]) + 19) : Math.max(padT + 16, toY(cs[sm.i][2]) - 19);
-      ctx.font = "bold 11px Pretendard, sans-serif";
-      const pw = Math.max(38, Math.ceil(ctx.measureText(sm.txt).width) + 12), ph = 17;
-      ctx.fillStyle = isL ? '#00E699' : '#FF3366';
+  // 유턴 3모양 벡터 신호 (2026-12-31) — ◆ 유턴(작게) · ⚡ 헌팅(중간) · ★ 강한 유턴(크게 + 발광)
+  //   캔들 아래 초록(#00F5A0) = 매수 반등 신호 / 캔들 위 빨강(#FF4D6D) = 매도 하락 신호
+  if(CH.layers.s_sig && ind.sig3){
+    const drawStar3 = (x, y, R, r) => {
       ctx.beginPath();
-      if(ctx.roundRect) ctx.roundRect(x - pw/2, y - ph/2, pw, ph, 5);
-      else ctx.rect(x - pw/2, y - ph/2, pw, ph);
-      ctx.fill();
-      ctx.fillStyle = '#061016';
-      ctx.textAlign = 'center';
-      ctx.fillText(sm.txt, x, y + 3.5);
-    }
-    let lastTriIdx = -999;
-    for(let i=20;i<cs.length;i++){
-      if(badgeIdx.has(i)){ lastTriIdx = i; continue; }
-      let isL = ind.ugaSig[i] > 0 || ind.atroSig[i] === 1 || (ind.pulseAlign && ind.pulseAlign[i] === 1);
-      let isS = ind.ugaSig[i] < 0 || ind.atroSig[i] === -1 || (ind.pulseAlign && ind.pulseAlign[i] === -1);
-      const r = ind.rsi ? ind.rsi[i] : null;
-      if(r !== null){
-        if(isS && r < 32) isS = false;
-        if(isL && r > 68) isL = false;
+      for(let k=0;k<10;k++){
+        const rr = (k % 2 === 0) ? R : r;
+        const a = -Math.PI/2 + k * Math.PI/5;
+        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        if(k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
-      if(!isL && !isS) continue;
-      if(i - lastTriIdx < 8) continue;
-      lastTriIdx = i;
-      if(i < start || i >= end) continue;
-      const x = toX(i);
-      if(isL){
-        const y = Math.min(h - padB - 10, toY(cs[i][3]) + 10);
-        ctx.fillStyle = '#00F5A0';
-        ctx.beginPath(); ctx.moveTo(x, y-6); ctx.lineTo(x-5, y+3); ctx.lineTo(x+5, y+3);
-        ctx.closePath(); ctx.fill();
+      ctx.closePath();
+    };
+    for(const sm of ind.sig3){
+      if(sm.i < start || sm.i >= end) continue;
+      const x = toX(sm.i);
+      const isBull = sm.dir > 0;
+      const size = sm.kind === 'star' ? 7 : (sm.kind === 'hunt' ? 4.8 : 3.0);   // 지름 ★ 14 · ⚡ 10 · ◆ 7px
+      const gap = size + 5;
+      const y = isBull ? Math.min(h - padB - size - 2, toY(cs[sm.i][3]) + gap) : Math.max(padT + size + 2, toY(cs[sm.i][2]) - gap);
+      const col = isBull ? '#00F5A0' : '#FF4D6D';
+      ctx.save();
+      ctx.fillStyle = col; ctx.strokeStyle = 'rgba(6,16,22,0.85)'; ctx.lineWidth = 1; ctx.lineJoin = 'round';
+      if(sm.kind === 'star'){
+        ctx.shadowColor = col; ctx.shadowBlur = 9;
+        drawStar3(x, y, size + 0.5, (size + 0.5) * 0.46);
+        ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+        drawStar3(x, y, size + 0.5, (size + 0.5) * 0.46); ctx.stroke();
+      } else if(sm.kind === 'hunt'){
+        ctx.shadowColor = col; ctx.shadowBlur = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + size * 0.2, y - size);
+        ctx.lineTo(x - size * 0.85, y + size * 0.12);
+        ctx.lineTo(x - size * 0.05, y + size * 0.12);
+        ctx.lineTo(x - size * 0.25, y + size);
+        ctx.lineTo(x + size * 0.85, y - size * 0.18);
+        ctx.lineTo(x + size * 0.05, y - size * 0.18);
+        ctx.closePath();
+        ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
       } else {
-        const y = Math.max(padT + 10, toY(cs[i][2]) - 10);
-        ctx.fillStyle = '#FF3366';
-        ctx.beginPath(); ctx.moveTo(x, y+6); ctx.lineTo(x-5, y-3); ctx.lineTo(x+5, y-3);
-        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x, y - size * 1.15); ctx.lineTo(x + size * 1.15, y); ctx.lineTo(x, y + size * 1.15); ctx.lineTo(x - size * 1.15, y);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
       }
+      ctx.restore();
     }
+    ctx.textAlign = 'left';
   }
 
   // 1·2·3차 타점 · 손절가 · 목표가 선 (매수존 구간은 연한 초록 박스 + 가운데 초록 점선 · 🟨 핵심존 노란 박스와 색 구분)
@@ -9984,7 +10067,18 @@ function _reboundInfo(d, mk){
   const ms = (d && d.modes) || {};
   const m = ms[k] || ms.swing_long || ms.long || ms.day || null;
   const rb = m && m.rebound;
-  return (rb && rb.hit) ? rb : null;
+  if(!(rb && rb.hit)) return null;
+  // 2026-12-31: 5m·15m 단타(단타·빠른 단타)는 더 깐깐하게 — 거래량 1.2배↑ + 타점 구간 ±0.5% (스윙·장기는 그대로)
+  if(k === 'day' || k === 'day_fast'){
+    if(!(Number(rb.vol_ratio || 0) >= 1.2)) return null;
+    const lo = Number(rb.zone_lo || 0), hi = Number(rb.zone_hi || 0);
+    const low = Number(rb.low || 0), close = Number(rb.close || 0);
+    if(lo > 0 && hi > 0 && low > 0 && close > 0){
+      const zLo = Math.min(lo, hi), zHi = Math.max(lo, hi);
+      if(!(low <= zHi * 1.005 && close >= zLo * 0.995)) return null;
+    }
+  }
+  return rb;
 }
 // ── 2026-12-29 아일비 요청: 🟨 핵심존 상태 안내·알림(_corezoneInfo · _corezoneStatusText · _corezoneStatusHtml · 핵심존 돌파 알림)은 효도타점 화면에서 제거 ──
 //   차트 캔버스의 노란 박스 그림(핵심존 핵심 아래~핵심 위 · 중심가)만 그대로 두고, 텍스트 안내·알림은 쓰지 않는다.
